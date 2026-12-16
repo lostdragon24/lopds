@@ -109,7 +109,7 @@ int is_path_safe(const char *path, Config *config) {
     return 0;
   }
 
-  // ИСПРАВЛЕНО: Проверка на directory traversal
+  // Проверка на directory traversal
   // Ищем ".." как отдельный компонент пути, а не как часть слова
   const char *p = path;
   while ((p = strstr(p, "..")) != NULL) {
@@ -140,17 +140,9 @@ int is_path_safe(const char *path, Config *config) {
     p += 2; // Продолжаем поиск
   }
 
-  // Проверка на null bytes
-  if (memchr(path, '\0', strlen(path)) != NULL) {
-    if (config) {
-      log_message(config, "WARNING", "Path contains null bytes: %s", path);
-    } else {
-      fprintf(stderr, "WARNING: Path contains null bytes: %s\n", path);
-    }
-    return 0;
-  }
+  // Проверка на null bytes невозможна для строки (strlen останавливается
+  // на первом '\0'), поэтому полагаемся на is_path_safe выше.
 
-  // Остальные проверки...
   // Проверка на управляющие символы
   const unsigned char *p2 = (const unsigned char *)path;
   while (*p2) {

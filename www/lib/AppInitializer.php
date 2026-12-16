@@ -1,8 +1,8 @@
 <?php
 
-require_once __DIR__.'/EnvLoader.php';
-require_once __DIR__.'/PathManager.php';
-require_once __DIR__.'/SessionManager.php';
+require_once __DIR__ . '/EnvLoader.php';
+require_once __DIR__ . '/PathManager.php';
+require_once __DIR__ . '/SessionManager.php';
 
 class AppInitializer
 {

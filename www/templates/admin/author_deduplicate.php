@@ -4,7 +4,7 @@
 $stats = $stats ?? [];
 $history = $history ?? [];
 $csrf_token = $csrf_token ?? '';
-$threshold = $threshold ?? 70;
+$threshold = $threshold ?? 85;
 ?>
 
 <h1 class="mb-4">
@@ -52,12 +52,10 @@ $threshold = $threshold ?? 70;
         <div class="row g-3 align-items-end">
             <div class="col-md-3">
                 <label class="form-label"><?php echo __('author_deduplicate_threshold'); ?></label>
-                <div class="input-group">
-                    <input type="range" class="form-range" id="thresholdRange" 
-                           min="50" max="95" step="5"
-                           value="<?php echo $threshold; ?>"
-                           oninput="document.getElementById('thresholdValue').textContent = this.value + '%'">
-                    <span class="ms-3" id="thresholdValue"><?php echo $threshold; ?>%</span>
+                <div class="d-flex align-items-center">
+                    <input type="range" class="form-range" id="thresholdRange"
+                           min="50" max="99" step="1" value="<?php echo $threshold; ?>">
+                    <span class="ms-3 fw-bold" id="thresholdValue"><?php echo $threshold; ?>%</span>
                 </div>
             </div>
             
@@ -118,17 +116,18 @@ $threshold = $threshold ?? 70;
         <!-- Таблица авторов -->
         <div class="table-responsive" id="authorsTableContainer">
             <table class="table table-hover" id="authorsTable">
-                <thead>
-                    <tr>
-                        <th><?php echo __('author_deduplicate_author'); ?></th>
-                        <th><?php echo __('books'); ?></th>
-                        <th><?php echo __('author_deduplicate_similar'); ?></th>
-                        <th><?php echo __('actions'); ?></th>
-                    </tr>
-                </thead>
+<thead>
+    <tr>
+        <th style="width:40px;"></th>
+        <th><?php echo __('author_deduplicate_author'); ?></th>
+        <th style="width:80px;"><?php echo __('books'); ?></th>
+        <th><?php echo __('author_deduplicate_similar'); ?></th>
+        <th style="width:280px;"><?php echo __('actions'); ?></th>
+    </tr>
+</thead>
                 <tbody id="authorsList">
                     <tr>
-                        <td colspan="4" class="text-center text-muted py-4">
+                        <td colspan="5" class="text-center text-muted py-4">
                             <i class="fas fa-info-circle me-2"></i>
                             <?php echo __('author_deduplicate_start_hint'); ?>
                         </td>
@@ -146,7 +145,7 @@ $threshold = $threshold ?? 70;
 </div>
 
 <!-- История объединений -->
-<?php if (!empty($history)): ?>
+<?php if (!empty($history)) { ?>
     <div class="card shadow-sm mt-4">
         <div class="card-header bg-light">
             <h6 class="mb-0">
@@ -166,20 +165,20 @@ $threshold = $threshold ?? 70;
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($history as $entry): ?>
+                        <?php foreach ($history as $entry) { ?>
                             <tr>
                                 <td><?php echo $entry['date']; ?></td>
                                 <td><code><?php echo htmlspecialchars($entry['from']); ?></code></td>
                                 <td><code class="text-success"><?php echo htmlspecialchars($entry['to']); ?></code></td>
                                 <td><span class="badge bg-primary"><?php echo $entry['count']; ?></span></td>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php } ?>
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
-<?php endif; ?>
+<?php } ?>
 
 <!-- Модальное окно для подтверждения объединения -->
 <div class="modal fade" id="mergeModal" tabindex="-1">
@@ -222,6 +221,44 @@ $threshold = $threshold ?? 70;
     </div>
 </div>
 
+<!-- Модальное окно для подтверждения удаления автора -->
+<div class="modal fade" id="deleteAuthorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-trash me-2 text-danger"></i>
+                    <?php echo __('author_deduplicate_delete_confirm_title'); ?>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><?php echo __('author_deduplicate_delete_confirm_text'); ?></p>
+                <div class="alert alert-warning">
+                    <strong><?php echo __('author_deduplicate_author'); ?>:</strong>
+                    <code id="deleteAuthorName"></code>
+                    <br>
+                    <strong><?php echo __('books'); ?>:</strong>
+                    <span id="deleteAuthorBooks">0</span>
+                </div>
+                <p class="text-danger small mb-0">
+                    <i class="fas fa-exclamation-triangle me-1"></i>
+                    <?php echo __('author_deduplicate_delete_warning'); ?>
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <?php echo __('cancel'); ?>
+                </button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteAuthorBtn">
+                    <i class="fas fa-trash me-1"></i>
+                    <?php echo __('author_deduplicate_delete_author'); ?>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 // ============================================
 // СОСТОЯНИЕ
@@ -236,59 +273,52 @@ let currentThreshold = <?php echo $threshold; ?>;
 let currentBatchSize = 500;
 let pendingMerges = [];
 let searchTimeout = null;
-
-// ============================================
-// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-// ============================================
-function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
-
-function showNotification(message, type = 'info') {
-    // Используем стандартную функцию уведомлений из админки
-    if (typeof showAdminMessage === 'function') {
-        showAdminMessage(message, type);
-    } else {
-        const alertDiv = document.createElement('div');
-        alertDiv.className = 'alert alert-' + type + ' alert-dismissible fade show';
-        alertDiv.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
-        document.querySelector('.container-fluid').prepend(alertDiv);
-        setTimeout(() => {
-            alertDiv.classList.remove('show');
-            setTimeout(() => alertDiv.remove(), 300);
-        }, 5000);
-    }
-}
+const AUTHOR_DEDUP_CSRF = <?php echo json_encode($csrf_token ?? ''); ?>;
 
 // ============================================
 // AJAX ЗАПРОСЫ (без jQuery)
 // ============================================
-function ajaxRequest(url, method, data, callback) {
+function ajaxRequest(url, method, data, callback, timeout) {
     const xhr = new XMLHttpRequest();
+    let finished = false;
     xhr.open(method, url, true);
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-    
+    xhr.timeout = timeout || 60000;
+
     if (method === 'POST') {
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     }
-    
+
+    function done(response) {
+        if (finished) return;
+        finished = true;
+        callback(response);
+    }
+
     xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
+            let response;
             if (xhr.status === 200) {
                 try {
-                    const response = JSON.parse(xhr.responseText);
-                    callback(response);
+                    response = JSON.parse(xhr.responseText);
                 } catch (e) {
-                    callback({ success: false, message: 'Invalid JSON response' });
+                    response = { success: false, message: 'Invalid JSON response' };
                 }
             } else {
-                callback({ success: false, message: 'HTTP error: ' + xhr.status });
+                response = { success: false, message: 'HTTP error: ' + xhr.status };
             }
+            done(response);
         }
     };
-    
+
+    xhr.ontimeout = function() {
+        done({ success: false, message: 'Request timeout' });
+    };
+
+    xhr.onerror = function() {
+        done({ success: false, message: 'Network error' });
+    };
+
     if (method === 'POST' && data) {
         xhr.send(new URLSearchParams(data));
     } else if (method === 'GET' && data) {
@@ -315,9 +345,9 @@ function loadAuthors(page = 1) {
         <tr>
             <td colspan="4" class="text-center py-4">
                 <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Загрузка...</span>
+                    <span class="visually-hidden"><?php echo __('author_deduplicate_loading'); ?></span>
                 </div>
-                <p class="mt-2 text-muted">Загрузка списка авторов...</p>
+                <p class="mt-2 text-muted"><?php echo __('author_deduplicate_load_auth_list'); ?></p>
             </td>
         </tr>
     `;
@@ -326,7 +356,7 @@ function loadAuthors(page = 1) {
         if (response.success) {
             renderAuthors(response.data);
         } else {
-            showNotification('Ошибка загрузки данных: ' + response.message, 'danger');
+            showNotification('<?php echo __('author_deduplicate_error_load_data'); ?> ' + response.message, 'danger');
         }
     });
 }
@@ -343,7 +373,7 @@ function renderAuthorsWithSimilar(data) {
     if (data.authors.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="4" class="text-center text-muted py-4">
+                <td colspan="5" class="text-center text-muted py-4">
                     <i class="fas fa-info-circle me-2"></i>
                     ${data.total === 0 ? '<?php echo __('author_deduplicate_author_find'); ?>' : '<?php echo __('author_deduplicate_not_result_find'); ?>'}
                 </td>
@@ -354,39 +384,96 @@ function renderAuthorsWithSimilar(data) {
     }
 
     let html = '';
-    data.authors.forEach(function(author) {
-        // Формируем список похожих авторов
+    data.authors.forEach(function(author, idx) {
+        const groupId = 'grp-' + currentPage + '-' + idx;
+
         let similarHtml = '';
         if (author.similar_authors && author.similar_authors.length > 0) {
-            author.similar_authors.forEach(function(item) {
-                similarHtml += `
-                    <span class="badge bg-warning text-dark me-1 similar-item"
-                          data-author="${escapeHtml(item.name)}"
-                          data-books="${item.books}"
-                          data-similarity="${item.similarity}"
-                          style="cursor:pointer;">
-                        ${escapeHtml(item.name)} (${item.books})
-                        <span class="badge bg-light text-dark">${Math.round(item.similarity * 100)}%</span>
-                    </span>
+            // Собираем всех участников группы: сам автор + похожие
+            const allMembers = [
+                { name: author.author, books: author.book_count, similarity: 1.0, isMain: true },
+                ...author.similar_authors.map(s => ({
+                    name: s.name, books: s.books, similarity: s.similarity, isMain: false
+                }))
+            ];
+
+            // Для каждого участника — строка с radio и checkbox
+            let membersHtml = '';
+            allMembers.forEach((m, mi) => {
+                const radioId = `main-${groupId}-${mi}`;
+                const checkId = `chk-${groupId}-${mi}`;
+                const isMain = m.isMain;
+
+                membersHtml += `
+                    <div class="member-row d-flex align-items-center py-1" data-author="${escapeHtml(m.name)}">
+                        <div class="form-check me-2">
+                            <input class="form-check-input group-main-radio"
+                                   type="radio"
+                                   name="main-${groupId}"
+                                   id="${radioId}"
+                                   value="${escapeHtml(m.name)}"
+                                   data-group="${groupId}"
+                                   ${isMain ? 'checked' : ''}>
+                        </div>
+                        <div class="form-check me-2">
+                            <input class="form-check-input group-duplicate-checkbox"
+                                   type="checkbox"
+                                   id="${checkId}"
+                                   value="${escapeHtml(m.name)}"
+                                   data-group="${groupId}"
+                                   data-books="${m.books}"
+                                   ${isMain ? 'disabled' : ''}>
+                        </div>
+                        <label for="${radioId}" class="me-2 mb-0 flex-grow-1" style="cursor:pointer;">
+                            <span class="${isMain ? 'text-primary fw-bold' : ''}">${escapeHtml(m.name)}</span>
+                            <span class="badge bg-secondary ms-1">${m.books}</span>
+                            ${!isMain ? `<span class="badge bg-light text-dark ms-1">${Math.round(m.similarity * 100)}%</span>` : ''}
+                            ${isMain ? '<span class="badge bg-primary ms-1"><?php echo __("author_deduplicate_main"); ?></span>' : ''}
+                        </label>
+                    </div>
                 `;
             });
+
+            similarHtml = `
+                <div class="similar-group" data-group="${groupId}">
+                    <div class="small text-muted mb-1">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <?php echo __('author_deduplicate_group_hint'); ?>
+                    </div>
+                    ${membersHtml}
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-success merge-group-btn"
+                                data-group="${groupId}">
+                            <i class="fas fa-compress me-1"></i>
+                            <?php echo __('author_deduplicate_merge_selected'); ?>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary select-all-group-btn ms-1"
+                                data-group="${groupId}">
+                            <?php echo __('select_all'); ?>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary deselect-all-group-btn ms-1"
+                                data-group="${groupId}">
+                            <?php echo __('deselect_all'); ?>
+                        </button>
+                    </div>
+                </div>
+            `;
         } else {
             similarHtml = '<span class="text-muted"><?php echo __('author_deduplicate_no_matches_found'); ?></span>';
         }
 
         html += `
             <tr data-author="${escapeHtml(author.author)}" data-books="${author.book_count}">
+                <td></td>
                 <td><strong>${escapeHtml(author.author)}</strong></td>
                 <td><span class="badge bg-primary">${author.book_count}</span></td>
                 <td class="similar-results">${similarHtml}</td>
                 <td>
-                    ${author.has_duplicates ? `
-                        <button class="btn btn-sm btn-success merge-btn"
-                                data-author="${escapeHtml(author.author)}">
-                            <i class="fas fa-compress me-1"></i>
-                            <?php echo __('author_deduplicate_merge'); ?>
-                        </button>
-                    ` : ''}
+                    <button class="btn btn-sm btn-outline-info find-similar-btn"
+                            data-author="${escapeHtml(author.author)}">
+                        <i class="fas fa-search me-1"></i>
+                        <?php echo __('author_deduplicate_find'); ?>
+                    </button>
                 </td>
             </tr>
         `;
@@ -394,7 +481,6 @@ function renderAuthorsWithSimilar(data) {
 
     tbody.innerHTML = html;
 
-    // Пагинация
     if (totalPages > 1) {
         document.getElementById('paginationContainer').style.display = 'block';
         renderPagination();
@@ -402,35 +488,126 @@ function renderAuthorsWithSimilar(data) {
         document.getElementById('paginationContainer').style.display = 'none';
     }
 
-    // Привязываем обработчики для кликабельных похожих авторов
-    attachSimilarHandlers();
+    attachSimilarHandlers();  // обработчики кнопок внутри групп
+    attachEventHandlers();    // стандартные обработчики find-similar
 }
 
 // Обработчики для похожих авторов
 function attachSimilarHandlers() {
-    document.querySelectorAll('.similar-item').forEach(function(item) {
-        item.addEventListener('click', function() {
-            const row = this.closest('tr');
-            const main = row.dataset.author;
-            const duplicate = this.dataset.author;
-            const books = this.dataset.books;
-            showMergeModal(main, duplicate, books);
+    // --- Объединить выбранных в группе ---
+    document.querySelectorAll('.merge-group-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const groupId = this.dataset.group;
+            const groupEl = document.querySelector(`.similar-group[data-group="${groupId}"]`);
+            if (!groupEl) return;
+
+            const mainRadio = groupEl.querySelector(`input[name="main-${groupId}"]:checked`);
+            if (!mainRadio) {
+                showNotification('<?php echo __('author_deduplicate_choose_main'); ?>', 'warning');
+                return;
+            }
+            const mainAuthor = mainRadio.value;
+
+            const checked = groupEl.querySelectorAll('.group-duplicate-checkbox:checked');
+            const duplicates = [];
+            checked.forEach(function (cb) { duplicates.push(cb.value); });
+
+            if (duplicates.length === 0) {
+                showNotification('<?php echo __('author_deduplicate_choose_at_least_one'); ?>', 'warning');
+                return;
+            }
+
+            const ok = confirm(
+                '<?php echo __('author_deduplicate_confirm_merge_main'); ?> "' + mainAuthor + '"\n' +
+                '<?php echo __('author_deduplicate_confirm_merge_dupes'); ?>\n' +
+                duplicates.map(function (d) { return '  • ' + d; }).join('\n') + '\n\n' +
+                '<?php echo __('author_deduplicate_msg_continue'); ?>'
+            );
+            if (!ok) return;
+
+            mergeAuthorsBatch(mainAuthor, duplicates, this);
         });
     });
 
-    // Кнопки объединения
-    document.querySelectorAll('.merge-btn').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            const row = this.closest('tr');
-            const author = row.dataset.author;
-            // Ищем первый похожий вариант
-            const firstSimilar = row.querySelector('.similar-item');
-            if (firstSimilar) {
-                showMergeModal(author, firstSimilar.dataset.author, firstSimilar.dataset.books);
-            }
+    // --- Выбрать всех в группе ---
+    document.querySelectorAll('.select-all-group-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const groupId = this.dataset.group;
+            const groupEl = document.querySelector(`.similar-group[data-group="${groupId}"]`);
+            if (!groupEl) return;
+            const mainRadio = groupEl.querySelector(`input[name="main-${groupId}"]:checked`);
+            const mainName = mainRadio ? mainRadio.value : null;
+            groupEl.querySelectorAll('.group-duplicate-checkbox').forEach(function (cb) {
+                if (cb.value !== mainName) cb.checked = true;
+            });
+        });
+    });
+
+    // --- Снять всех в группе ---
+    document.querySelectorAll('.deselect-all-group-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const groupId = this.dataset.group;
+            const groupEl = document.querySelector(`.similar-group[data-group="${groupId}"]`);
+            if (!groupEl) return;
+            groupEl.querySelectorAll('.group-duplicate-checkbox').forEach(function (cb) {
+                cb.checked = false;
+            });
+        });
+    });
+
+    // --- Переключение главного автора (radio) ---
+    document.querySelectorAll('.group-main-radio').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            const groupId = this.dataset.group;
+            const groupEl = document.querySelector(`.similar-group[data-group="${groupId}"]`);
+            if (!groupEl) return;
+
+            groupEl.querySelectorAll('.group-duplicate-checkbox').forEach(function (cb) {
+                const isMain = (cb.value === this.value);
+                cb.disabled = isMain;
+                if (isMain) cb.checked = false;
+            }, this);
+
+            groupEl.querySelectorAll('.member-row').forEach(function (row) {
+                row.classList.toggle('bg-light', row.dataset.author === this.value);
+            }, this);
         });
     });
 }
+
+
+function mergeAuthorsBatch(mainAuthor, duplicates, btn) {
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Объединение...';
+
+    const data = {
+        action: 'merge_batch',
+        csrf_token: AUTHOR_DEDUP_CSRF,
+        main: mainAuthor,
+        duplicates: JSON.stringify(duplicates),
+    };
+
+    ajaxRequest('ajax/author_search.php', 'POST', data, function (response) {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+
+        if (!response.success) {
+            showNotification('❌ ' + response.message, 'danger');
+            return;
+        }
+
+        mergeCount += response.updated || 0;
+        document.getElementById('mergeCount').textContent = mergeCount;
+        showNotification('✅ ' + response.message, 'success');
+
+        const groupEl = document.querySelector(`.similar-group[data-group="${btn.dataset.group}"]`);
+        if (groupEl) {
+            groupEl.innerHTML = '<span class="text-success small">✓ ' + response.message + '</span>';
+        }
+    });
+}
+
 
 // ============================================
 // ОТРИСОВКА АВТОРОВ
@@ -443,12 +620,12 @@ function renderAuthors(data) {
     totalPages = data.totalPages;
     countSpan.textContent = data.total;
 
-    if (data.authors.length === 0) {
+    if (!data.authors || data.authors.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="4" class="text-center text-muted py-4">
+                <td colspan="5" class="text-center text-muted py-4">
                     <i class="fas fa-info-circle me-2"></i>
-                    ${data.total === 0 ? 'Авторы не найдены' : 'Ничего не найдено'}
+                    ${data.total === 0 ? '<?php echo __('author_deduplicate_author_find'); ?>' : '<?php echo __('author_deduplicate_nothing_find'); ?>'}
                 </td>
             </tr>
         `;
@@ -457,26 +634,131 @@ function renderAuthors(data) {
     }
 
     let html = '';
-    data.authors.forEach(function(author) {
+
+    data.authors.forEach(function (author, idx) {
+        const groupId = 'grp-' + currentPage + '-' + idx;
+
+        // ---------- Формируем блок похожих ----------
+        let similarHtml = '';
+
+        if (author.similar_authors && author.similar_authors.length > 0) {
+            // Все участники группы: сам автор (главный по умолчанию) + похожие
+            const members = [
+                {
+                    name: author.author,
+                    books: author.book_count,
+                    similarity: 1.0,
+                    isMain: true,
+                },
+                ...author.similar_authors.map(function (s) {
+                    return {
+                        name: s.name,
+                        books: s.books,
+                        similarity: s.similarity,
+                        isMain: false,
+                    };
+                }),
+            ];
+
+            let membersHtml = '';
+            members.forEach(function (m, mi) {
+                const radioId = 'main-' + groupId + '-' + mi;
+                const checkId = 'chk-' + groupId + '-' + mi;
+                const isMain = m.isMain;
+
+                membersHtml += `
+                    <div class="member-row d-flex align-items-center py-1 ${isMain ? 'bg-light' : ''}"
+                         data-author="${escapeHtml(m.name)}">
+                        <div class="form-check me-2" title="<?php echo __('author_deduplicate_main'); ?>">
+                            <input class="form-check-input group-main-radio"
+                                   type="radio"
+                                   name="main-${groupId}"
+                                   id="${radioId}"
+                                   value="${escapeHtml(m.name)}"
+                                   data-group="${groupId}"
+                                   ${isMain ? 'checked' : ''}>
+                        </div>
+                        <div class="form-check me-2" title="<?php echo __('author_deduplicate_merge_selected'); ?>">
+                            <input class="form-check-input group-duplicate-checkbox"
+                                   type="checkbox"
+                                   id="${checkId}"
+                                   value="${escapeHtml(m.name)}"
+                                   data-group="${groupId}"
+                                   data-books="${m.books}"
+                                   ${isMain ? 'disabled' : ''}>
+                        </div>
+                        <label for="${radioId}" class="mb-0 flex-grow-1" style="cursor:pointer;">
+                            <span class="${isMain ? 'text-primary fw-bold' : ''}">
+                                ${escapeHtml(m.name)}
+                            </span>
+                            <span class="badge bg-secondary ms-1">${m.books}</span>
+                            ${!isMain ? `<span class="badge bg-light text-dark ms-1">${Math.round(m.similarity * 100)}%</span>` : ''}
+                            ${isMain ? '<span class="badge bg-primary ms-1"><?php echo __('author_deduplicate_main'); ?></span>' : ''}
+                        </label>
+                    </div>
+                `;
+            });
+
+            similarHtml = `
+                <div class="similar-group" data-group="${groupId}">
+                    <div class="small text-muted mb-1">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <?php echo __('author_deduplicate_group_hint'); ?>
+                    </div>
+                    ${membersHtml}
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-success merge-group-btn"
+                                data-group="${groupId}">
+                            <i class="fas fa-compress me-1"></i>
+                            <?php echo __('author_deduplicate_merge_selected'); ?>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary select-all-group-btn ms-1"
+                                data-group="${groupId}">
+                            <?php echo __('select_all'); ?>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary deselect-all-group-btn ms-1"
+                                data-group="${groupId}">
+                            <?php echo __('deselect_all'); ?>
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else {
+            similarHtml = '<span class="text-muted"><?php echo __('author_deduplicate_no_matches_found'); ?></span>';
+        }
+
+        // ---------- Строка таблицы ----------
         html += `
             <tr data-author="${escapeHtml(author.author)}" data-books="${author.book_count}">
+                <td></td>
                 <td><strong>${escapeHtml(author.author)}</strong></td>
                 <td><span class="badge bg-primary">${author.book_count}</span></td>
+                <td class="similar-results">${similarHtml}</td>
                 <td>
                     <button class="btn btn-sm btn-outline-info find-similar-btn"
-                            data-author="${escapeHtml(author.author)}"
-                            data-loaded="false">
+                            data-author="${escapeHtml(author.author)}">
                         <i class="fas fa-search me-1"></i>
                         <?php echo __('author_deduplicate_find'); ?>
                     </button>
-                    <span class="similar-results ms-2"></span>
-                </td>
-                <td>
                     <button class="btn btn-sm btn-success merge-selected-btn"
                             data-author="${escapeHtml(author.author)}"
                             style="display:none;">
                         <i class="fas fa-compress me-1"></i>
                         <?php echo __('author_deduplicate_merge'); ?>
+                    </button>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="../index.php?author=${encodeURIComponent(author.author)}"
+                       target="_blank" rel="noopener"
+                       title="<?php echo __('author_deduplicate_view_books'); ?>">
+                        <i class="fas fa-book-open me-1"></i>
+                        <?php echo __('author_deduplicate_view_books'); ?>
+                    </a>
+                    <button class="btn btn-sm btn-outline-danger delete-author-btn"
+                            data-author="${escapeHtml(author.author)}"
+                            data-books="${author.book_count}"
+                            title="<?php echo __('author_deduplicate_delete_author'); ?>">
+                        <i class="fas fa-trash me-1"></i>
+                        <?php echo __('author_deduplicate_delete_author'); ?>
                     </button>
                 </td>
             </tr>
@@ -485,7 +767,7 @@ function renderAuthors(data) {
 
     tbody.innerHTML = html;
 
-    // Пагинация
+    // ---------- Пагинация ----------
     if (totalPages > 1) {
         document.getElementById('paginationContainer').style.display = 'block';
         renderPagination();
@@ -493,8 +775,18 @@ function renderAuthors(data) {
         document.getElementById('paginationContainer').style.display = 'none';
     }
 
-    // Привязываем обработчики
-    attachEventHandlers();
+    // ---------- Обработчики ----------
+    attachSimilarHandlers();   // группы (radio, checkbox, кнопки групп)
+    attachEventHandlers();     // find-similar, merge-selected, поиск
+
+    // Подсветка главного автора при инициализации
+    document.querySelectorAll('.similar-group').forEach(function (groupEl) {
+        const checked = groupEl.querySelector('input[type="radio"]:checked');
+        if (!checked) return;
+        groupEl.querySelectorAll('.member-row').forEach(function (row) {
+            row.classList.toggle('bg-light', row.dataset.author === checked.value);
+        });
+    });
 }
 
 // НОВАЯ ФУНКЦИЯ: Автоматический поиск похожих для всех авторов на странице
@@ -584,50 +876,83 @@ function findSimilar(author, button) {
     const url = 'ajax/author_search.php?action=find_similar&author=' + encodeURIComponent(author) +
                 '&threshold=' + (currentThreshold / 100) + '&limit=5';
 
-    // ДОБАВЛЕНО: Отладочная информация
-    // console.log('Запрос:', url);
-    // console.log('Порог:', currentThreshold / 100);
-
     ajaxRequest(url, 'GET', null, function(response) {
-        // ДОБАВЛЕНО: Логируем ответ
-        // console.log('Ответ сервера:', response);
-
         button.disabled = false;
         button.innerHTML = '<i class="fas fa-search me-1"></i> <?php echo __('author_deduplicate_find'); ?>';
         button.dataset.loaded = 'true';
 
-        if (response.success && response.similar && response.similar.length > 0) {
-            // console.log('Найдено совпадений:', response.similar.length);
-            let html = '';
-            response.similar.forEach(function(item) {
-                html += `
-                    <span class="badge bg-warning text-dark me-1 similar-item"
-                          data-author="${escapeHtml(item.name)}"
-                          data-books="${item.books}"
-                          data-similarity="${item.similarity}"
-                          style="cursor:pointer;">
-                        ${escapeHtml(item.name)} (${item.books})
-                        <span class="badge bg-light text-dark">${Math.round(item.similarity * 100)}%</span>
-                    </span>
-                `;
-            });
-            resultsSpan.innerHTML = html;
-            mergeBtn.style.display = 'inline-block';
-
-            // Обработчики для клика по похожему автору
-            resultsSpan.querySelectorAll('.similar-item').forEach(function(item) {
-                item.addEventListener('click', function() {
-                    const duplicate = this.dataset.author;
-                    const books = this.dataset.books;
-                    showMergeModal(author, duplicate, books);
-                });
-            });
-        } else {
-            // console.log('Совпадений нет. response.success:', response.success);
-            // console.log('response.similar:', response.similar);
+        if (!response.success || !response.similar || response.similar.length === 0) {
             resultsSpan.innerHTML = '<span class="text-muted small"><?php echo __('author_deduplicate_no_matches_found'); ?></span>';
             mergeBtn.style.display = 'none';
+            return;
         }
+
+        // Строим группу: главный (сам автор, radio selected) + похожие (checkbox)
+        const groupId = 'grp-' + currentPage + '-' + Math.random().toString(36).slice(2, 8);
+
+        const members = [
+            { name: author, books: parseInt(row.dataset.books, 10) || 0, similarity: 1.0, isMain: true },
+            ...response.similar.map(s => ({ name: s.name, books: s.books, similarity: s.similarity, isMain: false })),
+        ];
+
+        let membersHtml = '';
+        members.forEach((m, mi) => {
+            const radioId = 'main-' + groupId + '-' + mi;
+            const checkId = 'chk-' + groupId + '-' + mi;
+            const isMain = m.isMain;
+
+            membersHtml += `
+                <div class="member-row d-flex align-items-center py-1 ${isMain ? 'bg-light' : ''}"
+                     data-author="${escapeHtml(m.name)}">
+                    <div class="form-check me-2" title="<?php echo __('author_deduplicate_main'); ?>">
+                        <input class="form-check-input group-main-radio" type="radio"
+                               name="main-${groupId}" id="${radioId}"
+                               value="${escapeHtml(m.name)}"
+                               data-group="${groupId}"
+                               ${isMain ? 'checked' : ''}>
+                    </div>
+                    <div class="form-check me-2" title="<?php echo __('author_deduplicate_merge_selected'); ?>">
+                        <input class="form-check-input group-duplicate-checkbox" type="checkbox"
+                               id="${checkId}"
+                               value="${escapeHtml(m.name)}"
+                               data-group="${groupId}"
+                               data-books="${m.books}"
+                               ${isMain ? 'disabled' : ''}>
+                    </div>
+                    <label for="${radioId}" class="mb-0 flex-grow-1" style="cursor:pointer;">
+                        <span class="${isMain ? 'text-primary fw-bold' : ''}">${escapeHtml(m.name)}</span>
+                        <span class="badge bg-secondary ms-1">${m.books}</span>
+                        ${!isMain ? `<span class="badge bg-light text-dark ms-1">${Math.round(m.similarity * 100)}%</span>` : ''}
+                        ${isMain ? '<span class="badge bg-primary ms-1"><?php echo __('author_deduplicate_main'); ?></span>' : ''}
+                    </label>
+                </div>
+            `;
+        });
+
+        resultsSpan.innerHTML = `
+            <div class="similar-group" data-group="${groupId}">
+                <div class="small text-muted mb-1">
+                    <i class="fas fa-info-circle me-1"></i>
+                    <?php echo __('author_deduplicate_group_hint'); ?>
+                </div>
+                ${membersHtml}
+                <div class="mt-2">
+                    <button type="button" class="btn btn-sm btn-success merge-group-btn" data-group="${groupId}">
+                        <i class="fas fa-compress me-1"></i>
+                        <?php echo __('author_deduplicate_merge_selected'); ?>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary select-all-group-btn ms-1" data-group="${groupId}">
+                        <?php echo __('select_all'); ?>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary deselect-all-group-btn ms-1" data-group="${groupId}">
+                        <?php echo __('deselect_all'); ?>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        mergeBtn.style.display = 'none'; // старую кнопку больше не используем
+        attachSimilarHandlers();         // вешаем обработчики на новую группу
     });
 }
 
@@ -652,7 +977,7 @@ document.getElementById('confirmMergeBtn').addEventListener('click', function() 
     const csrfToken = document.querySelector('input[name="csrf_token"]')?.value || '';
 
     this.disabled = true;
-    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Объединение...';
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> <?php echo __('author_deduplicate_merge3'); ?>...';
 
     const data = {
         action: 'merge',
@@ -671,7 +996,10 @@ document.getElementById('confirmMergeBtn').addEventListener('click', function() 
             showNotification('✅ ' + response.message, 'success');
 
             // Обновляем только текущую строку вместо всей страницы
-            const row = document.querySelector(`tr[data-author="${escapeHtml(main)}"]`);
+            let row = null;
+            document.querySelectorAll('#authorsList tr[data-author]').forEach(function (r) {
+                if (r.dataset.author === main) row = r;
+            });
             if (row) {
                 const similarSpan = row.querySelector('.similar-results');
                 const mergeBtn = row.querySelector('.merge-selected-btn');
@@ -688,6 +1016,61 @@ document.getElementById('confirmMergeBtn').addEventListener('click', function() 
         document.getElementById('confirmMergeBtn').disabled = false;
         document.getElementById('confirmMergeBtn').innerHTML = '<i class="fas fa-compress me-1"></i> <?php echo __('author_deduplicate_merge'); ?>';
     });
+});
+
+
+// ============================================
+// УДАЛЕНИЕ АВТОРА (ВСЕХ ЕГО КНИГ)
+// ============================================
+let deleteAuthorName = '';
+
+function showDeleteAuthorModal(author, books) {
+    deleteAuthorName = author;
+    document.getElementById('deleteAuthorName').textContent = author;
+    document.getElementById('deleteAuthorBooks').textContent = books || '?';
+
+    const modal = new bootstrap.Modal(document.getElementById('deleteAuthorModal'));
+    modal.show();
+}
+
+document.getElementById('confirmDeleteAuthorBtn').addEventListener('click', function() {
+    const author = deleteAuthorName;
+    if (!author) return;
+
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> <?php echo __('author_deduplicate_delete_author'); ?>...';
+
+    const data = {
+        action: 'delete_author',
+        author: author,
+        csrf_token: AUTHOR_DEDUP_CSRF
+    };
+
+    ajaxRequest('ajax/author_search.php', 'POST', data, function(response) {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('deleteAuthorModal'));
+        if (modal) modal.hide();
+
+        const btn = document.getElementById('confirmDeleteAuthorBtn');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-trash me-1"></i> <?php echo __('author_deduplicate_delete_author'); ?>';
+
+        if (response.success) {
+            showNotification('✅ ' + response.message, 'success');
+
+            // Убираем строку автора из таблицы
+            const rows = document.querySelectorAll('#authorsList tr[data-author]');
+            rows.forEach(function(row) {
+                if (row.dataset.author === author) {
+                    row.remove();
+                }
+            });
+
+            // Перезагружаем список, чтобы подтянуть актуальные данные
+            loadAuthors(currentPage);
+        } else {
+            showNotification('❌ ' + response.message, 'danger');
+        }
+    }, 300000);
 });
 
 
@@ -772,7 +1155,7 @@ function startScan() {
                     document.getElementById('progressBar').style.width = progress + '%';
                     document.getElementById('progressBar').textContent = Math.round(progress) + '%';
                     document.getElementById('progressText').textContent = 
-                        'Обработано ' + processedCount + ' из ' + total + ' авторов';
+                        '<?php echo __('author_deduplicate_msg_proc_auth'); ?>' + processedCount + '<?php echo __('author_deduplicate_msg_proc_auth_from'); ?>' + total + '<?php echo __('author_deduplicate_msg_proc_auth_a'); ?>';
                     
                     index++;
                     setTimeout(processNextAuthor, 50);
@@ -825,6 +1208,13 @@ function attachEventHandlers() {
         });
     });
 
+    // Кнопки "Удалить автора"
+    document.querySelectorAll('.delete-author-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            showDeleteAuthorModal(this.dataset.author, parseInt(this.dataset.books, 10) || 0);
+        });
+    });
+
     // ПОИСК с debounce
     const searchInput = document.getElementById('searchAuthor');
     searchInput.addEventListener('input', function() {
@@ -863,45 +1253,3 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </script>
 
-<style>
-#authorsTable tbody tr {
-    transition: background-color 0.2s;
-}
-#authorsTable tbody tr:hover {
-    background-color: #f8f9fa;
-}
-.similar-item {
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-.similar-item:hover {
-    transform: scale(1.05);
-}
-.progress {
-    border-radius: 10px;
-}
-.progress-bar {
-    transition: width 0.3s ease;
-}
-#authorsTable .badge {
-    font-size: 0.8rem;
-}
-
-.similar-item-wrapper {
-    display: inline-block;
-}
-.similar-label {
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.similar-label:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-.btn-check:checked + .similar-label {
-    background-color: #ffc107;
-    border-color: #ffc107;
-    color: #000;
-    font-weight: bold;
-}
-</style>

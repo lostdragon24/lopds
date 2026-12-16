@@ -9,14 +9,31 @@ require_once __DIR__ . '/../lib/BookHelper.php';
 require_once __DIR__ . '/../init.php';
 
 $id = $_GET['id'] ?? '';
+$seriesId = isset($_GET['series_id']) ? (int) $_GET['series_id'] : 0;
 $thumb = isset($_GET['thumb']);
+
+$db = Database::getInstance();
+
+// Обложка серии: ?series_id=<id> — используем книгу-обложку серии
+// (series.cover_book_id) либо первую книгу серии.
+if ($seriesId > 0) {
+    require_once __DIR__ . '/../lib/SeriesManager.php';
+    try {
+        $id = (new SeriesManager())->getCoverBookId($seriesId);
+    } catch (Throwable $e) {
+        $id = null;
+    }
+    if (!$id) {
+        serveDefaultCover($thumb);
+        exit;
+    }
+}
 
 if (!$id || !is_numeric($id)) {
     serveDefaultCover($thumb);
     exit;
 }
 
-$db = Database::getInstance();
 $book = $db->getBook(intval($id));
 
 if (!$book) {
@@ -27,25 +44,34 @@ if (!$book) {
 // ============================================
 // 1. СНАЧАЛА ПРОВЕРЯЕМ КЭШ НА ДИСКЕ
 // ============================================
-//$cacheDir = Config::getCoverCacheDir();
-//$cacheFile = $cacheDir . '/' . $book['id'] . ($thumb ? '_thumb.jpg' : '.jpg');
+// $cacheDir = Config::getCoverCacheDir();
+// $cacheFile = $cacheDir . '/' . $book['id'] . ($thumb ? '_thumb.jpg' : '.jpg');
 
 
 // === БЕЗОПАСНАЯ РАБОТА С ПУТЯМИ К КЭШУ ===
 $cacheDir = realpath(Config::getCoverCacheDir());
-if ($cacheDir === false) {
+if (false === $cacheDir) {
     serveDefaultCover($thumb);
     exit;
 }
 
 // Принудительно приводим к int, исключая любые символы
-$safeBookId = (int)$book['id'];
+$safeBookId = (int) $book['id'];
 $cacheFile = $cacheDir . '/' . $safeBookId . ($thumb ? '_thumb.jpg' : '.jpg');
 $realCacheDir = realpath($cacheDir);
 $realCacheFile = realpath($cacheFile);
 
-if ($realCacheFile !== false && strpos($realCacheFile, $realCacheDir . DIRECTORY_SEPARATOR . $safeBookId) === 0) {
-    // Только теперь можно безопасно читать файл
+if (false !== $realCacheFile && 0 === strpos($realCacheFile, $realCacheDir . DIRECTORY_SEPARATOR . $safeBookId)) {
+    // Только теперь можно безопасно читать файл.
+    // Заголовки обязательны: без Content-Type браузер получал text/html
+    // и не кэшировал обложку между запросами.
+    header('Content-Type: image/jpeg');
+    header('Cache-Control: public, max-age=604800');
+    header('X-Cache: HIT');
+    $size = @filesize($realCacheFile);
+    if (false !== $size) {
+        header('Content-Length: ' . $size);
+    }
     readfile($realCacheFile);
     exit;
 }
@@ -54,7 +80,7 @@ if (file_exists($cacheFile)) {
     // Дополнительная проверка: resolved path должен начинаться с cacheDir
     $realCacheFile = realpath($cacheFile);
 
-    if ($realCacheFile === false || strpos($realCacheFile, $cacheDir) !== 0) {
+    if (false === $realCacheFile || 0 !== strpos($realCacheFile, $cacheDir)) {
         serveDefaultCover($thumb);
         exit;
     }
@@ -71,7 +97,7 @@ if (file_exists($cacheFile)) {
 // ============================================
 $coverData = null;
 
-if (strtolower($book['file_type']) === 'pdf') {
+if ('pdf' === strtolower($book['file_type'])) {
     // Пробуем извлечь обложку из PDF
     $coverData = BookHelper::extractPdfCover($book, $thumb);
 
@@ -81,7 +107,7 @@ if (strtolower($book['file_type']) === 'pdf') {
         //    chmod($cacheFile, 0644);
 
         // Перед записью снова проверяем, что путь безопасен
-        if (strpos(realpath($cacheDir) . '/' . $safeBookId, $cacheDir) !== 0) {
+        if (0 !== strpos(realpath($cacheDir) . '/' . $safeBookId, $cacheDir)) {
             serveDefaultCover($thumb);
             exit;
         }
@@ -124,12 +150,46 @@ serveDefaultCover($thumb);
 
 function serveDefaultCover($thumb)
 {
+    $text = __('book_no_cover');
+
+    // Конвертируем текст в UTF-8 на случай, если локализация выдает CP1251
+    $encoding = mb_detect_encoding($text);
+    if ($encoding) {
+        $text = mb_convert_encoding($text, 'UTF-8', $encoding);
+    }
+
+    // Заглушка одинакова для всех книг без обложки. Генерируем её один раз
+    // и отдаём с диска: GD + TTF на каждый запрос были заметной нагрузкой.
+    $cacheDir = realpath(Config::getCoverCacheDir());
+    if (false === $cacheDir) {
+        $cacheDir = Config::getCoverCacheDir();
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0755, true);
+        }
+    }
+
+    $defaultFile = rtrim($cacheDir, DIRECTORY_SEPARATOR)
+        . DIRECTORY_SEPARATOR . 'default' . ($thumb ? '_thumb' : '')
+        . '_' . substr(md5($text), 0, 10) . '.jpg';
+
+    if (is_file($defaultFile)) {
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: public, max-age=604800');
+        header('X-Cache: HIT (default)');
+        $size = @filesize($defaultFile);
+        if (false !== $size) {
+            header('Content-Length: ' . $size);
+        }
+        readfile($defaultFile);
+        exit;
+    }
+
     $width = $thumb ? 200 : 600;
     $height = $thumb ? 300 : 800;
 
     $image = imagecreatetruecolor($width, $height);
 
-    // ---- ТЕКСТУРА КОЖИ ----
+    // ---- ТЕКСТУРА ----
     $patternPath = realpath(__DIR__ . '/leather_pattern2.png');
 
     if ($patternPath && file_exists($patternPath)) {
@@ -146,11 +206,6 @@ function serveDefaultCover($thumb)
     $textColor = imagecolorallocate($image, 245, 240, 235);
     $borderColor = imagecolorallocate($image, 40, 40, 40);
     imagerectangle($image, 0, 0, $width - 1, $height - 1, $borderColor);
-
-    $text = __('book_no_cover');
-
-    // Конвертируем текст в UTF-8 на случай, если локализация выдает CP1251
-    $text = mb_convert_encoding($text, 'UTF-8', mb_detect_encoding($text));
 
     // Находим точный абсолютный путь к шрифту
     $fontPath = realpath(__DIR__ . '/Roboto-Bold.ttf');
@@ -175,9 +230,6 @@ function serveDefaultCover($thumb)
 
         $x = ($width - $textWidth) / 2;
         $y = ($height - $textHeight) / 2 + $textHeight;
-
-        // Рисуем текст
-        // imagettftext($image, $fontSize, 0, $x, $y, $textColor, $fontPath, $text);
 
         // 1. Цвета для эффекта
         $shadowColor = imagecolorallocate($image, 30, 20, 15);   // Глубокая темная тень (почти черная)
@@ -206,10 +258,18 @@ function serveDefaultCover($thumb)
 
     }
 
-    // Отдача в браузер
+    // Отдача в браузер. Если удалось сохранить заглушку на диск — следующие
+    // запросы будут обслуживаться без запуска GD.
     header('Content-Type: image/jpeg');
-    header('Cache-Control: public, max-age=3600');
+    header('Cache-Control: public, max-age=604800');
     header('X-Cache: MISS (default)');
+
+    if (is_dir(dirname($defaultFile)) && is_writable(dirname($defaultFile))) {
+        if (@imagejpeg($image, $defaultFile, 85)) {
+            @chmod($defaultFile, 0644);
+        }
+    }
+
     imagejpeg($image, null, 85);
     imagedestroy($image);
     exit;

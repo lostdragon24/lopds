@@ -37,10 +37,11 @@ int is_valid_utf8(const char *str);
 const char *detect_string_encoding(const char *str);
 
 // Функции для работы с HTML/XML
+char *decode_html_entities(const char *str);
 char *clean_html_tags(const char *html);
 char *extract_xml_tag(const char *xml, const char *tag_name);
 char *extract_xml_attribute(const char *xml, const char *tag_name,
-                            const char *attr_name); // ЭТОТ ПРОТОТИП УЖЕ ЕСТЬ
+                            const char *attr_name);
 
 // Функции для проверки запуска
 int is_already_running(const char *lockfile_path, Config *config);
@@ -73,6 +74,7 @@ void print_hash_algorithms(void);
 
 int is_valid_utf8_string(const char *str);
 char *sanitize_utf8_string(const char *str);
+char *normalize_utf8_text(const char *str);
 
 #ifndef SAFE_FREE
 #define SAFE_FREE(ptr)                                                         \

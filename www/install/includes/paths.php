@@ -3,7 +3,7 @@
 // /install/includes/paths.php
 
 /**
- * Проверить права на директории
+ * Проверить права на директории.
  */
 function checkDirectories()
 {
@@ -11,23 +11,23 @@ function checkDirectories()
         'data' => [
             'path' => Config::getBasePath() . '/data',
             'required' => true,
-            'description' => __('install_dir_data_desc')
+            'description' => __('install_dir_data_desc'),
         ],
         'cache' => [
             'path' => Config::getCacheDir(),
             'required' => true,
-            'description' => __('install_dir_cache_desc')
+            'description' => __('install_dir_cache_desc'),
         ],
         'books' => [
             'path' => Config::getBooksDir(),
             'required' => false,
-            'description' => __('install_dir_books_desc')
+            'description' => __('install_dir_books_desc'),
         ],
         'scanner' => [
             'path' => dirname(Config::getScannerPath()),
             'required' => false,
-            'description' => __('install_dir_scanner_desc')
-        ]
+            'description' => __('install_dir_scanner_desc'),
+        ],
     ];
 
     foreach ($dirs as $key => &$dir) {
@@ -37,8 +37,8 @@ function checkDirectories()
 
         if ($dir['exists']) {
             $dir['perms'] = substr(sprintf('%o', fileperms($dir['path'])), -4);
-            $dir['owner'] = function_exists('posix_getpwuid') ?
-                posix_getpwuid(fileowner($dir['path']))['name'] : 'N/A';
+            $dir['owner'] = function_exists('posix_getpwuid')
+                ? posix_getpwuid(fileowner($dir['path']))['name'] : 'N/A';
         }
     }
 
@@ -46,7 +46,7 @@ function checkDirectories()
 }
 
 /**
- * Получить размер директории
+ * Получить размер директории.
  */
 function getDirectorySize($path)
 {
@@ -56,7 +56,7 @@ function getDirectorySize($path)
 
     $size = 0;
     $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS)
+        new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS),
     );
 
     foreach ($files as $file) {
@@ -67,7 +67,7 @@ function getDirectorySize($path)
 }
 
 /**
- * Проверить, доступна ли директория для чтения/записи
+ * Проверить, доступна ли директория для чтения/записи.
  */
 function checkDirectoryPermissions($path)
 {
@@ -77,7 +77,7 @@ function checkDirectoryPermissions($path)
             'readable' => false,
             'writable' => false,
             'executable' => false,
-            'message' => __('install_dir_not_exists')
+            'message' => __('install_dir_not_exists'),
         ];
     }
 
@@ -103,13 +103,13 @@ function checkDirectoryPermissions($path)
         'executable' => $executable,
         'message' => trim($message),
         'perms' => substr(sprintf('%o', fileperms($path)), -4),
-        'owner' => function_exists('posix_getpwuid') ?
-            posix_getpwuid(fileowner($path))['name'] : 'N/A'
+        'owner' => function_exists('posix_getpwuid')
+            ? posix_getpwuid(fileowner($path))['name'] : 'N/A',
     ];
 }
 
 /**
- * Попробовать создать директорию с правильными правами
+ * Попробовать создать директорию с правильными правами.
  */
 function createDirectoryWithPermissions($path, $perms = 0755)
 {
@@ -123,16 +123,23 @@ function createDirectoryWithPermissions($path, $perms = 0755)
 
     chmod($path, $perms);
 
-    // Пробуем сменить владельца на www-data если мы root
-    if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-        @exec("chown www-data:www-data " . escapeshellarg($path) . " 2>/dev/null");
+    // Если мы root — пробуем сменить владельца на пользователя веб-сервера.
+    // Имя зависит от дистрибутива (www-data/apache/wwwrun/nginx), поэтому
+    // перебираем типовые варианты и берём первый существующий.
+    if (function_exists('posix_geteuid') && 0 === posix_geteuid()) {
+        foreach (['www-data', 'apache', 'wwwrun', 'nginx', 'httpd'] as $webUser) {
+            if (function_exists('posix_getpwnam') && posix_getpwnam($webUser)) {
+                @exec('chown ' . escapeshellarg($webUser) . ' ' . escapeshellarg($path) . ' 2>/dev/null');
+                break;
+            }
+        }
     }
 
     return true;
 }
 
 /**
- * Проверить все необходимые директории
+ * Проверить все необходимые директории.
  */
 function validateAllDirectories()
 {
@@ -144,7 +151,7 @@ function validateAllDirectories()
         'cache' => Config::getCacheDir(),
         'covers' => Config::getCoverCacheDir(),
         'books' => Config::getBooksDir(),
-        'scanner' => dirname(Config::getScannerPath())
+        'scanner' => dirname(Config::getScannerPath()),
     ];
 
     foreach ($dirs as $name => $path) {
@@ -158,12 +165,12 @@ function validateAllDirectories()
 
     return [
         'success' => $allOk,
-        'results' => $results
+        'results' => $results,
     ];
 }
 
 /**
- * Получить информацию о дисковом пространстве
+ * Получить информацию о дисковом пространстве.
  */
 function getDiskSpaceInfo($path)
 {
@@ -184,12 +191,12 @@ function getDiskSpaceInfo($path)
         'used' => $used,
         'used_formatted' => formatBytes($used),
         'percent_used' => round($percent, 1),
-        'percent_free' => round(100 - $percent, 1)
+        'percent_free' => round(100 - $percent, 1),
     ];
 }
 
 /**
- * Форматировать байты в читаемый вид
+ * Форматировать байты в читаемый вид.
  */
 function formatBytes($bytes, $precision = 2)
 {
@@ -205,7 +212,7 @@ function formatBytes($bytes, $precision = 2)
 }
 
 /**
- * Получить рекомендации по правам доступа
+ * Получить рекомендации по правам доступа.
  */
 function getPermissionRecommendations($path)
 {
@@ -213,6 +220,7 @@ function getPermissionRecommendations($path)
 
     if (!file_exists($path)) {
         $recommendations[] = sprintf(__('install_rec_create_dir'), $path);
+
         return $recommendations;
     }
 

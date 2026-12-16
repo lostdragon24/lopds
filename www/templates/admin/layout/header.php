@@ -20,105 +20,16 @@ $availableLangs = $detector->getAvailableLanguages();
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="<?php echo $basePath; ?>/css/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?php echo $basePath; ?>/css/css/all.min.css">
-    
-    <style>
-        :root {
-            --sidebar-width: 250px;
-        }
-        
-        body {
-            background: #f8f9fa;
-        }
-        
-        .wrapper {
-            display: flex;
-            min-height: 100vh;
-        }
-        
-        .sidebar {
-            width: var(--sidebar-width);
-            background: #2c3e50;
-            color: #fff;
-            position: fixed;
-            height: 100vh;
-            overflow-y: auto;
-        }
-        
-        .sidebar .nav-link {
-            color: rgba(255,255,255,0.8);
-            padding: 12px 20px;
-            transition: all 0.3s;
-        }
-        
-        .sidebar .nav-link:hover {
-            background: #34495e;
-            color: #fff;
-        }
-        
-        .sidebar .nav-link.active {
-            background: #3498db;
-            color: #fff;
-        }
-        
-        .sidebar .nav-link i {
-            width: 24px;
-            margin-right: 10px;
-        }
-        
-        .content {
-            flex: 1;
-            margin-left: var(--sidebar-width);
-            padding: 20px;
-        }
-        
-        .navbar-top {
-            background: #fff;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-            padding: 15px 20px;
-            border-radius: 8px;
-        }
-        
-        .card {
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            border: none;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        
-        .card-header {
-            background: #fff;
-            border-bottom: 1px solid #eee;
-            padding: 15px 20px;
-            font-weight: 600;
-        }
-        
-        .card-header i {
-            margin-right: 8px;
-            color: #3498db;
-        }
-        
-        .stat-card {
-            transition: transform 0.3s;
-        }
-        
-        .stat-card:hover {
-            transform: translateY(-5px);
-        }
-        
-        @media (max-width: 768px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-            .content {
-                margin-left: 0;
-            }
-        }
-    </style>
-</head>
-<body>
+    <!-- Тема + стили админки -->
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/css/theme.css?v=<?php echo @filemtime(__DIR__ . '/../../../css/theme.css'); ?>">
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/css/admin.css?v=<?php echo @filemtime(__DIR__ . '/../../../css/admin.css'); ?>">
+
+    <script>
+    window.BASE_PATH = '<?php echo $basePath; ?>';
+    window.ADMIN_LANG_CHANGING = '<?php echo __('changing_language'); ?>';
+    </script>
+    </head>
+<body class="admin-page-<?php echo preg_replace('/[^a-z0-9_]/', '', strtolower($currentAction)); ?>">
 
 <div class="wrapper">
     <!-- Боковое меню -->
@@ -131,58 +42,80 @@ $availableLangs = $detector->getAvailableLanguages();
         </div>
         
         <nav class="nav flex-column">
-            <a class="nav-link <?php echo $currentAction === 'dashboard' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'dashboard' === $currentAction ? 'active' : ''; ?>" 
                href="?action=dashboard">
                 <i class="fas fa-tachometer-alt"></i>
                 <?php echo __('admin_dashboard'); ?>
             </a>
             
-            <a class="nav-link <?php echo $currentAction === 'books' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'books' === $currentAction ? 'active' : ''; ?>" 
                href="?action=books">
                 <i class="fas fa-book"></i>
                 <?php echo __('admin_books'); ?>
             </a>
             
-            <a class="nav-link <?php echo $currentAction === 'scanner' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'series' === $currentAction ? 'active' : ''; ?>"
+   href="?action=series">
+    <i class="fas fa-layer-group me-2"></i>
+    <?php echo __('admin_series_title'); ?>
+</a>
+
+            <a class="nav-link <?php echo 'shelves' === $currentAction ? 'active' : ''; ?>"
+   href="?action=shelves">
+    <i class="fas fa-bookmark me-2"></i>
+    <?php echo __('admin_shelves_title'); ?>
+</a>
+
+            <a class="nav-link <?php echo 'scanner' === $currentAction ? 'active' : ''; ?>" 
                href="?action=scanner">
                 <i class="fas fa-robot"></i>
                 <?php echo __('admin_scanner'); ?>
             </a>
             
-            <a class="nav-link <?php echo $currentAction === 'database' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'database' === $currentAction ? 'active' : ''; ?>" 
                href="?action=database">
                 <i class="fas fa-database"></i>
                 <?php echo __('admin_database'); ?>
             </a>
             
-            <a class="nav-link <?php echo $currentAction === 'settings' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'settings' === $currentAction ? 'active' : ''; ?>" 
                href="?action=settings">
                 <i class="fas fa-sliders-h"></i>
                 <?php echo __('admin_settings'); ?>
             </a>
             
-            <a class="nav-link <?php echo $currentAction === 'logs' ? 'active' : ''; ?>" 
+            <a class="nav-link <?php echo 'logs' === $currentAction ? 'active' : ''; ?>" 
                href="?action=logs">
                 <i class="fas fa-history"></i>
                 <?php echo __('admin_logs'); ?>
             </a>
 
-         <a class="nav-link <?php echo $currentAction === 'library_backup' ? 'active' : ''; ?>" 
+         <a class="nav-link <?php echo 'library_backup' === $currentAction ? 'active' : ''; ?>" 
 	    href="?action=library_backup">
 	    <i class="fas fa-archive"></i>
 	    <?php echo __('admin_library_backup'); ?>
     </a>
 
 
-<a class="nav-link <?php echo $currentAction === 'author_deduplicate' ? 'active' : ''; ?>" 
+<a class="nav-link <?php echo 'author_deduplicate' === $currentAction ? 'active' : ''; ?>" 
    href="?action=author_deduplicate">
     <i class="fas fa-users-cog me-2"></i>
     <?php echo __('author_deduplicate_title'); ?>
 </a>
 
+<a class="nav-link <?php echo 'book_deduplicate' === $currentAction ? 'active' : ''; ?>"
+   href="?action=book_deduplicate">
+    <i class="fas fa-clone me-2"></i>
+    <?php echo __('book_deduplicate_title'); ?>
+</a>
 
-            
-<a class="nav-link <?php echo $currentAction === 'about' ? 'active' : ''; ?>" 
+<a class="nav-link <?php echo 'orphaned' === $currentAction ? 'active' : ''; ?>"
+   href="?action=orphaned">
+    <i class="fas fa-file-export me-2"></i>
+    <?php echo __('orphaned_title'); ?>
+</a>
+
+<a class="nav-link <?php echo 'about' === $currentAction ? 'active' : ''; ?>" 
    href="?action=about_site">
     <i class="fas fa-info-circle me-2"></i>
     <?php echo __('about_title'); ?>
@@ -215,7 +148,7 @@ $availableLangs = $detector->getAvailableLanguages();
                     'scanner' => __('admin_scanner'),
                     'database' => __('admin_database'),
                     'settings' => __('admin_settings'),
-                    'logs' => __('admin_logs')
+                    'logs' => __('admin_logs'),
                 ];
 echo $titles[$currentAction] ?? __('admin_panel');
 ?>
@@ -231,14 +164,14 @@ echo $titles[$currentAction] ?? __('admin_panel');
                 </span>
                 
                 <!-- Переключатель языка -->
-                <?php if (count($availableLangs) > 1): ?>
+                <?php if (count($availableLangs) > 1) { ?>
                 <div class="dropdown d-inline-block ms-2">
                     <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" 
                             data-bs-toggle="dropdown" aria-expanded="false">
                         <?php echo $detector->getLanguageFlag() . ' ' . $detector->getLanguageName(); ?>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <?php foreach ($availableLangs as $lang):
+                        <?php foreach ($availableLangs as $lang) {
                             $langFlag = $detector->getLanguageFlag($lang);
                             $langName = $detector->getLanguageName($lang);
                             ?>
@@ -249,9 +182,9 @@ echo $titles[$currentAction] ?? __('admin_panel');
                                 <?php echo $langFlag . ' ' . $langName; ?>
                             </a>
                         </li>
-                        <?php endforeach; ?>
+                        <?php } ?>
                     </ul>
                 </div>
-                <?php endif; ?>
+                <?php } ?>
             </div>
         </div>

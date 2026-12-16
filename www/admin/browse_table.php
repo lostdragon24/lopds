@@ -24,14 +24,14 @@ $csrf_token = $csrf_token ?? '';
     
     <span class="text-muted">
         <?php echo __('admin_db_total_records'); ?>: <strong><?php echo number_format($total); ?></strong>
-        <?php if ($total > 0): ?>
+        <?php if ($total > 0) { ?>
             (<?php echo __('admin_db_showing'); ?> 
             <?php echo min(($page - 1) * $perPage + 1, $total); ?> - 
             <?php echo min($page * $perPage, $total); ?>)
-        <?php endif; ?>
+        <?php } ?>
     </span>
     
-    <?php if (!empty($rows)): ?>
+    <?php if (!empty($rows)) { ?>
     <div class="ms-auto">
         <button class="btn btn-sm btn-outline-success" onclick="exportToCSV()" title="<?php echo __('admin_db_export_csv'); ?>">
             <i class="fas fa-download me-1"></i>
@@ -42,7 +42,7 @@ $csrf_token = $csrf_token ?? '';
             <?php echo __('admin_db_copy_table'); ?>
         </button>
     </div>
-    <?php endif; ?>
+    <?php } ?>
 </div>
 
 <div class="card">
@@ -51,40 +51,40 @@ $csrf_token = $csrf_token ?? '';
             <table class="table table-hover table-striped mb-0" id="dataTable">
                 <thead class="table-light">
                     <tr>
-                        <?php if (empty($columns)): ?>
+                        <?php if (empty($columns)) { ?>
                             <th><?php echo __('admin_db_no_data'); ?></th>
-                        <?php else: ?>
-                            <?php foreach ($columns as $col): ?>
+                        <?php } else { ?>
+                            <?php foreach ($columns as $col) { ?>
                                 <th class="sortable" data-column="<?php echo htmlspecialchars($col); ?>">
                                     <?php echo htmlspecialchars($col); ?>
                                     <i class="fas fa-sort text-muted ms-1"></i>
                                 </th>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                            <?php } ?>
+                        <?php } ?>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($rows)): ?>
+                    <?php if (empty($rows)) { ?>
                         <tr>
                             <td colspan="<?php echo max(1, count($columns)); ?>" class="text-center text-muted py-5">
-                                <?php if ($total > 0): ?>
+                                <?php if ($total > 0) { ?>
                                     <i class="fas fa-exclamation-triangle text-warning fa-3x mb-3 d-block"></i>
                                     <h5><?php echo __('admin_db_load_error'); ?></h5>
                                     <button class="btn btn-sm btn-outline-primary mt-2" onclick="location.reload()">
                                         <i class="fas fa-sync-alt me-1"></i>
                                         <?php echo __('refresh'); ?>
                                     </button>
-                                <?php else: ?>
+                                <?php } else { ?>
                                     <i class="fas fa-database fa-3x mb-3 d-block"></i>
                                     <h5><?php echo __('admin_db_table_empty'); ?></h5>
                                     <p class="mb-0 text-muted"><?php echo __('admin_db_table_empty_desc'); ?></p>
-                                <?php endif; ?>
+                                <?php } ?>
                             </td>
                         </tr>
-                    <?php else: ?>
-                        <?php foreach ($rows as $rowIndex => $row): ?>
+                    <?php } else { ?>
+                        <?php foreach ($rows as $rowIndex => $row) { ?>
                             <tr class="table-row-<?php echo $rowIndex; ?>">
-                                <?php foreach ($columns as $col): ?>
+                                <?php foreach ($columns as $col) { ?>
                                     <td class="table-cell" data-column="<?php echo htmlspecialchars($col); ?>" data-value="<?php echo htmlspecialchars($row[$col] ?? ''); ?>">
                                         <?php
                                         $value = $row[$col] ?? null;
@@ -114,25 +114,25 @@ $csrf_token = $csrf_token ?? '';
                                     } elseif (is_array($value) || is_object($value)) {
                                         echo '<pre class="mb-0 small"><code>' . htmlspecialchars(print_r($value, true)) . '</code></pre>';
                                     } else {
-                                        echo htmlspecialchars((string)$value);
+                                        echo htmlspecialchars((string) $value);
                                     }
                                     ?>
                                     </td>
-                                <?php endforeach; ?>
+                                <?php } ?>
                             </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                        <?php } ?>
+                    <?php } ?>
                 </tbody>
             </table>
         </div>
     </div>
     
     <!-- Пагинация -->
-    <?php if ($totalPages > 1): ?>
+    <?php if ($totalPages > 1) { ?>
         <div class="card-footer">
             <nav aria-label="<?php echo __('pagination'); ?>">
                 <ul class="pagination justify-content-center mb-0">
-                    <?php if ($page > 1): ?>
+                    <?php if ($page > 1) { ?>
                         <li class="page-item">
                             <a class="page-link" href="?action=browse_table&table=<?php echo urlencode($table_name); ?>&page=1" 
                                title="<?php echo __('admin_db_first_page'); ?>">
@@ -145,41 +145,41 @@ $csrf_token = $csrf_token ?? '';
                                 <i class="fas fa-angle-left"></i>
                             </a>
                         </li>
-                    <?php endif; ?>
+                    <?php } ?>
                     
                     <?php
                     $startPage = max(1, $page - 2);
         $endPage = min($totalPages, $page + 2);
 
-        if ($startPage > 1): ?>
+        if ($startPage > 1) { ?>
                         <li class="page-item">
                             <a class="page-link" href="?action=browse_table&table=<?php echo urlencode($table_name); ?>&page=1">1</a>
                         </li>
-                        <?php if ($startPage > 2): ?>
+                        <?php if ($startPage > 2) { ?>
                             <li class="page-item disabled"><span class="page-link">...</span></li>
-                        <?php endif; ?>
-                    <?php endif;
+                        <?php } ?>
+                    <?php }
 
-        for ($i = $startPage; $i <= $endPage; $i++): ?>
+        for ($i = $startPage; $i <= $endPage; ++$i) { ?>
                         <li class="page-item <?php echo $i == $page ? 'active' : ''; ?>">
                             <a class="page-link" href="?action=browse_table&table=<?php echo urlencode($table_name); ?>&page=<?php echo $i; ?>">
                                 <?php echo $i; ?>
                             </a>
                         </li>
-                    <?php endfor;
+                    <?php }
 
-        if ($endPage < $totalPages): ?>
-                        <?php if ($endPage < $totalPages - 1): ?>
+        if ($endPage < $totalPages) { ?>
+                        <?php if ($endPage < $totalPages - 1) { ?>
                             <li class="page-item disabled"><span class="page-link">...</span></li>
-                        <?php endif; ?>
+                        <?php } ?>
                         <li class="page-item">
                             <a class="page-link" href="?action=browse_table&table=<?php echo urlencode($table_name); ?>&page=<?php echo $totalPages; ?>">
                                 <?php echo $totalPages; ?>
                             </a>
                         </li>
-                    <?php endif; ?>
+                    <?php } ?>
                     
-                    <?php if ($page < $totalPages): ?>
+                    <?php if ($page < $totalPages) { ?>
                         <li class="page-item">
                             <a class="page-link" href="?action=browse_table&table=<?php echo urlencode($table_name); ?>&page=<?php echo $page + 1; ?>"
                                title="<?php echo __('admin_db_next_page'); ?>">
@@ -192,18 +192,18 @@ $csrf_token = $csrf_token ?? '';
                                 <i class="fas fa-angle-double-right"></i>
                             </a>
                         </li>
-                    <?php endif; ?>
+                    <?php } ?>
                 </ul>
             </nav>
             
             <div class="text-center mt-2 text-muted small">
                 <?php echo sprintf(__('admin_db_page_info'), $page, $totalPages); ?>
-                <?php if ($total > 0): ?>
+                <?php if ($total > 0) { ?>
                     | <?php echo sprintf(__('admin_db_records_per_page'), $perPage); ?>
-                <?php endif; ?>
+                <?php } ?>
             </div>
         </div>
-    <?php endif; ?>
+    <?php } ?>
 </div>
 
 <!-- Модальное окно для просмотра полного значения -->
@@ -235,7 +235,7 @@ $csrf_token = $csrf_token ?? '';
 </div>
 
 <!-- Отладочная информация (только для администратора) -->
-<?php if (isset($_GET['debug']) && ($_SESSION['admin_logged_in'] ?? false)): ?>
+<?php if (isset($_GET['debug']) && ($_SESSION['admin_logged_in'] ?? false)) { ?>
     <div class="card mt-4">
         <div class="card-header bg-warning">
             <h5 class="mb-0">
@@ -245,14 +245,14 @@ $csrf_token = $csrf_token ?? '';
         </div>
         <div class="card-body">
             <pre class="mb-0" style="max-height: 400px; overflow: auto;"><?php
-            echo "=== " . __('admin_db_debug_table') . " ===\n";
+            echo '=== ' . __('admin_db_debug_table') . " ===\n";
     echo "Table: $table_name\n";
     echo "Total rows: $total\n";
     echo "Page: $page\n";
     echo "Per page: $perPage\n";
-    echo "Rows in this page: " . count($rows) . "\n";
-    echo "Columns: " . implode(', ', $columns) . "\n";
-    echo "Columns count: " . count($columns) . "\n";
+    echo 'Rows in this page: ' . count($rows) . "\n";
+    echo 'Columns: ' . implode(', ', $columns) . "\n";
+    echo 'Columns count: ' . count($columns) . "\n";
     echo "\n=== " . __('admin_db_debug_rows') . " ===\n";
     if (empty($rows)) {
         echo "No rows data\n";
@@ -262,10 +262,10 @@ $csrf_token = $csrf_token ?? '';
             print_r($row);
         }
     }
-?></pre>
+    ?></pre>
         </div>
     </div>
-<?php endif; ?>
+<?php } ?>
 
 <script>
 let currentFullValue = '';
@@ -501,84 +501,3 @@ function createSearchInput() {
 }
 </script>
 
-<style>
-.table td {
-    max-width: 300px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    transition: all 0.2s ease;
-    vertical-align: middle;
-}
-
-.table td:hover {
-    overflow: visible;
-    white-space: normal;
-    word-break: break-word;
-    background-color: #f8f9fa;
-    position: relative;
-    z-index: 10;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-.page-link {
-    padding: 0.5rem 0.75rem;
-}
-
-.badge {
-    font-family: monospace;
-    font-size: 0.75rem;
-}
-
-.table-cell {
-    vertical-align: middle;
-}
-
-.font-monospace {
-    font-family: 'Courier New', monospace;
-}
-
-.text-truncate {
-    max-width: 280px;
-    display: inline-block;
-    vertical-align: middle;
-}
-
-.btn-link {
-    text-decoration: none;
-    font-size: 0.7rem;
-}
-
-.btn-link:hover {
-    text-decoration: underline;
-}
-
-.sortable {
-    cursor: pointer;
-    user-select: none;
-}
-
-.sortable:hover {
-    background-color: rgba(0,0,0,0.05);
-}
-
-@media (max-width: 768px) {
-    .table td {
-        max-width: 150px;
-        font-size: 0.8rem;
-    }
-    
-    .text-truncate {
-        max-width: 120px;
-    }
-    
-    .badge {
-        font-size: 0.65rem;
-    }
-    
-    .btn-sm {
-        font-size: 0.7rem;
-        padding: 0.2rem 0.4rem;
-    }
-}
-</style>

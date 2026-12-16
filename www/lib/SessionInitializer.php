@@ -16,8 +16,9 @@ class SessionInitializer
         }
 
         // Проверяем, не запущена ли сессия уже
-        if (session_status() === PHP_SESSION_ACTIVE) {
+        if (PHP_SESSION_ACTIVE === session_status()) {
             self::$initialized = true;
+
             return;
         }
 
@@ -33,7 +34,7 @@ class SessionInitializer
 
         self::$initialized = true;
 
-        error_log("Session initialized with name: " . $sessionName);
+        error_log('Session initialized with name: ' . $sessionName);
     }
 
     /**
@@ -41,10 +42,10 @@ class SessionInitializer
      */
     private static function isAdminRequest()
     {
-        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        // Детерминированно по пути запроса, без HTTP_REFERER
+        // (его легко подделать).
         $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
 
-        return strpos($scriptName, '/admin/') !== false ||
-               strpos($referer, '/admin/') !== false;
+        return false !== strpos($scriptName, '/admin/');
     }
 }

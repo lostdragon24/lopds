@@ -22,6 +22,27 @@
 #endif
 
 // ============================================================
+// ТОЧНОЕ ЧТЕНИЕ ДАННЫХ ИЗ АРХИВА
+// archive_read_data() может вернуть меньше запрошенного — читаем в цикле.
+// Возвращает 1 при успехе, 0 при ошибке/преждевременном конце.
+// ============================================================
+static int archive_read_exact(struct archive *a, void *buf, size_t size) {
+  unsigned char *p = (unsigned char *)buf;
+  size_t got = 0;
+
+  while (got < size) {
+    la_ssize_t r = archive_read_data(a, p + got, size - got);
+    if (r < 0)
+      return 0;
+    if (r == 0)
+      break;
+    got += (size_t)r;
+  }
+
+  return (got == size) ? 1 : 0;
+}
+
+// ============================================================
 // ИНИЦИАЛИЗАЦИЯ ОЧЕРЕДИ ЗАДАЧ
 // ============================================================
 void task_queue_init(TaskQueue *q) {
@@ -30,9 +51,38 @@ void task_queue_init(TaskQueue *q) {
   q->count = 0;
   q->shutdown = 0;
   q->total_processed = 0;
+  q->consumers = 0;
   pthread_mutex_init(&q->mutex, NULL);
   pthread_cond_init(&q->not_empty, NULL);
   pthread_cond_init(&q->not_full, NULL);
+}
+
+// ============================================================
+// УЧЁТ ЖИВЫХ ПОТРЕБИТЕЛЕЙ (защита от дедлока при отказе воркеров)
+// ============================================================
+// Число потребителей задаёт главный поток ДО начала постановки задач,
+// а каждый воркер лишь уменьшает его при завершении. Так исключается
+// окно гонки, когда задачи ставились бы раньше, чем воркеры успели
+// зарегистрироваться, и молча терялись бы.
+void task_queue_set_consumers(TaskQueue *q, int n) {
+  if (n < 0) {
+    n = 0;
+  }
+  pthread_mutex_lock(&q->mutex);
+  q->consumers = n;
+  pthread_mutex_unlock(&q->mutex);
+}
+
+void task_queue_remove_consumer(TaskQueue *q) {
+  pthread_mutex_lock(&q->mutex);
+  q->consumers--;
+  if (q->consumers <= 0) {
+    // Живых обработчиков не осталось — будим производителя и прекращаем
+    // приём новых задач, чтобы он не завис навсегда в task_queue_push().
+    q->shutdown = 1;
+    pthread_cond_broadcast(&q->not_full);
+  }
+  pthread_mutex_unlock(&q->mutex);
 }
 
 // ============================================================
@@ -41,11 +91,11 @@ void task_queue_init(TaskQueue *q) {
 void task_queue_push(TaskQueue *q, FileTask *task) {
   pthread_mutex_lock(&q->mutex);
 
-  while (q->count == MAX_QUEUE_SIZE && !q->shutdown) {
+  while (q->count == MAX_QUEUE_SIZE && !q->shutdown && q->consumers > 0) {
     pthread_cond_wait(&q->not_full, &q->mutex);
   }
 
-  if (q->shutdown) {
+  if (q->shutdown || q->consumers <= 0) {
     pthread_mutex_unlock(&q->mutex);
     if (task) {
       free(task->filepath);
@@ -97,6 +147,7 @@ void task_queue_shutdown(TaskQueue *q) {
   pthread_mutex_lock(&q->mutex);
   q->shutdown = 1;
   pthread_cond_broadcast(&q->not_empty);
+  pthread_cond_broadcast(&q->not_full);
   pthread_mutex_unlock(&q->mutex);
 }
 
@@ -108,8 +159,58 @@ void result_queue_init(ResultQueue *q) {
   q->tail = 0;
   q->count = 0;
   q->shutdown = 0;
+  q->consumers = 0;
   pthread_mutex_init(&q->mutex, NULL);
   pthread_cond_init(&q->not_empty, NULL);
+  pthread_cond_init(&q->not_full, NULL);
+}
+
+// ============================================================
+// УЧЁТ ЖИВЫХ ПОТРЕБИТЕЛЕЙ ОЧЕРЕДИ РЕЗУЛЬТАТОВ
+// ============================================================
+// Аналогично очереди задач: число потребителей задаёт главный поток
+// заранее, воркер только уменьшает его при завершении.
+void result_queue_set_consumers(ResultQueue *q, int n) {
+  if (n < 0) {
+    n = 0;
+  }
+  pthread_mutex_lock(&q->mutex);
+  q->consumers = n;
+  pthread_mutex_unlock(&q->mutex);
+}
+
+void result_queue_remove_consumer(ResultQueue *q) {
+  pthread_mutex_lock(&q->mutex);
+  q->consumers--;
+  if (q->consumers <= 0) {
+    q->shutdown = 1;
+    pthread_cond_broadcast(&q->not_full);
+  }
+  pthread_mutex_unlock(&q->mutex);
+}
+
+// ============================================================
+// ОСВОБОЖДЕНИЕ РЕЗУЛЬТАТА (включая вложенные данные)
+// ============================================================
+static void free_book_result(BookResult *result) {
+  if (!result)
+    return;
+
+  free(result->filepath);
+  free(result->archive_path);
+  free(result->internal_path);
+  free(result->file_hash);
+
+  if (result->meta)
+    free_book_meta(result->meta);
+
+  if (result->archive_info) {
+    free(result->archive_info->archive_path);
+    free(result->archive_info->archive_hash);
+    free(result->archive_info);
+  }
+
+  free(result);
 }
 
 // ============================================================
@@ -118,22 +219,13 @@ void result_queue_init(ResultQueue *q) {
 void result_queue_push(ResultQueue *q, BookResult *result) {
   pthread_mutex_lock(&q->mutex);
 
-  // Используем таймаут вместо бесконечного ожидания
-  struct timespec ts;
-  clock_gettime(CLOCK_REALTIME, &ts);
-  ts.tv_sec += 5; // 5 секунд таймаут
-
-  while (q->count == MAX_QUEUE_SIZE && !q->shutdown) {
-    if (pthread_cond_timedwait(&q->not_empty, &q->mutex, &ts) == ETIMEDOUT) {
-      log_message(NULL, "WARNING", "Result queue timeout, queue full");
-      // Можно либо отбросить результат, либо выйти
-      if (q->shutdown)
-        break;
-    }
+  while (q->count == MAX_QUEUE_SIZE && !q->shutdown && q->consumers > 0) {
+    pthread_cond_wait(&q->not_full, &q->mutex);
   }
 
-  if (q->shutdown) {
+  if (q->shutdown || q->consumers <= 0) {
     pthread_mutex_unlock(&q->mutex);
+    free_book_result(result);
     return;
   }
 
@@ -164,6 +256,7 @@ BookResult *result_queue_pop(ResultQueue *q) {
   q->head = (q->head + 1) % MAX_QUEUE_SIZE;
   q->count--;
 
+  pthread_cond_signal(&q->not_full);
   pthread_mutex_unlock(&q->mutex);
   return result;
 }
@@ -175,6 +268,7 @@ void result_queue_shutdown(ResultQueue *q) {
   pthread_mutex_lock(&q->mutex);
   q->shutdown = 1;
   pthread_cond_broadcast(&q->not_empty);
+  pthread_cond_broadcast(&q->not_full);
   pthread_mutex_unlock(&q->mutex);
 }
 
@@ -212,6 +306,80 @@ int is_archive_format(const char *filename) {
           strcasecmp(ext, ".xz") == 0);
 }
 
+typedef struct {
+  int total_files;
+  int books_found;
+  int books_inserted;
+  int books_skipped;
+  int books_failed;
+  int archives_processed;
+  int directories_scanned;
+  long long total_size;
+} ScanStats;
+
+// ============================================================
+// ОБРАБОТКА ОДНОГО ФАЙЛА (для однопоточного scan_directory)
+// ============================================================
+static void scan_process_single_file(const char *filepath, struct stat *statbuf,
+                                     ScanStats *stats,
+                                     DatabaseHandle *db_handle, Config *config,
+                                     int in_transaction) {
+  const char *filename = strrchr(filepath, '/');
+  if (!filename) {
+    filename = filepath;
+  } else {
+    filename++;
+  }
+
+  if (!is_supported_format(filename)) {
+    return;
+  }
+
+  stats->total_files++;
+
+  if (is_archive_format(filepath)) {
+    stats->archives_processed++;
+    // ПЕРЕДАЁМ in_transaction = 1 (мы уже в транзакции)
+    process_archive(filepath, db_handle, config, in_transaction);
+    return;
+  }
+
+  const char *ext = strrchr(filename, '.');
+  if (!ext)
+    return;
+
+  BookMeta *meta = parse_metadata(filepath, ext + 1, config);
+  if (!meta) {
+    stats->books_failed++;
+    log_message(config, "WARNING", "Failed to parse metadata for: %s",
+                filepath);
+    return;
+  }
+
+  meta->file_size = statbuf->st_size;
+
+  meta->file_hash =
+      calculate_file_hash(filepath, config->scanner.hash_algorithm);
+  if (!meta->file_hash) {
+    log_message(config, "WARNING", "Failed to calculate hash for %s", filepath);
+    meta->file_hash = strdup("");
+  }
+
+  if (book_exists(db_handle, filepath, NULL, NULL, meta->file_hash, config)) {
+    stats->books_skipped++;
+    log_message(config, "DEBUG", "Book already exists, skipping: %s", filepath);
+    free_book_meta(meta);
+    return;
+  }
+
+  insert_book_to_db(db_handle, filepath, meta, NULL, NULL, meta->file_hash,
+                    config);
+  stats->books_inserted++;
+  stats->total_size += statbuf->st_size;
+
+  free_book_meta(meta);
+}
+
 void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
                     int in_transaction) {
   if (!path || !db_handle || !config) {
@@ -224,17 +392,6 @@ void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
   // ============================================================
   // 1. СТРУКТУРА ДЛЯ СБОРА СТАТИСТИКИ
   // ============================================================
-  typedef struct {
-    int total_files;
-    int books_found;
-    int books_inserted;
-    int books_skipped;
-    int books_failed;
-    int archives_processed;
-    int directories_scanned;
-    long long total_size;
-  } ScanStats;
-
   ScanStats stats = {0};
   time_t start_time = time(NULL);
   time_t last_progress_time = start_time;
@@ -245,69 +402,6 @@ void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
   int stack_capacity = 0;
 
   // ============================================================
-  // 2. ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ ДЛЯ ОБРАБОТКИ ОДНОГО ФАЙЛА
-  // ============================================================
-  void process_single_file(const char *filepath, struct stat *statbuf,
-                           Config *config) {
-    const char *filename = strrchr(filepath, '/');
-    if (!filename) {
-      filename = filepath;
-    } else {
-      filename++;
-    }
-
-    if (!is_supported_format(filename)) {
-      return;
-    }
-
-    stats.total_files++;
-
-    if (is_archive_format(filepath)) {
-      stats.archives_processed++;
-      // ПЕРЕДАЁМ in_transaction = 1 (мы уже в транзакции)
-      process_archive(filepath, db_handle, config, in_transaction);
-      return;
-    }
-
-    const char *ext = strrchr(filename, '.');
-    if (!ext)
-      return;
-
-    BookMeta *meta = parse_metadata(filepath, ext + 1, config);
-    if (!meta) {
-      stats.books_failed++;
-      log_message(config, "WARNING", "Failed to parse metadata for: %s",
-                  filepath);
-      return;
-    }
-
-    meta->file_size = statbuf->st_size;
-
-    meta->file_hash =
-        calculate_file_hash(filepath, config->scanner.hash_algorithm);
-    if (!meta->file_hash) {
-      log_message(config, "WARNING", "Failed to calculate hash for %s",
-                  filepath);
-      meta->file_hash = strdup("");
-    }
-
-    if (book_exists(db_handle, filepath, NULL, NULL, meta->file_hash, config)) {
-      stats.books_skipped++;
-      log_message(config, "DEBUG", "Book already exists, skipping: %s",
-                  filepath);
-      free_book_meta(meta);
-      return;
-    }
-
-    insert_book_to_db(db_handle, filepath, meta, NULL, NULL, meta->file_hash,
-                      config);
-    stats.books_inserted++;
-    stats.total_size += statbuf->st_size;
-
-    free_book_meta(meta);
-  }
-
-  // ============================================================
   // 3. ИНИЦИАЛИЗАЦИЯ СТЕКА
   // ============================================================
   dir_stack = malloc(sizeof(char *) * 64);
@@ -316,7 +410,13 @@ void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
     return;
   }
   stack_capacity = 64;
-  dir_stack[stack_size++] = strdup(path);
+  char *root_dir = strdup(path);
+  if (!root_dir) {
+    log_message(config, "ERROR", "Failed to allocate directory stack entry");
+    free(dir_stack);
+    return;
+  }
+  dir_stack[stack_size++] = root_dir;
 
   // ============================================================
   // 4. НАЧАЛО ТРАНЗАКЦИИ (только если не в транзакции)
@@ -389,9 +489,17 @@ void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
           }
           dir_stack = new_stack;
         }
-        dir_stack[stack_size++] = strdup(full_path);
+        char *sub_dir = strdup(full_path);
+        if (!sub_dir) {
+          log_message(config, "ERROR",
+                      "Failed to allocate directory stack entry: %s",
+                      full_path);
+        } else {
+          dir_stack[stack_size++] = sub_dir;
+        }
       } else if (S_ISREG(statbuf.st_mode)) {
-        process_single_file(full_path, &statbuf, config);
+        scan_process_single_file(full_path, &statbuf, &stats, db_handle, config,
+                                 in_transaction);
         batch_counter++;
 
         // ============================================================
@@ -500,14 +608,15 @@ void process_archive(const char *archive_path, DatabaseHandle *db_handle,
   log_message(config, "DEBUG", "[PROCESS_ARCHIVE] Starting: %s", archive_path);
 
   struct stat archive_stat;
-  if (stat(archive_path, &archive_stat) == 0) {
+  int stat_ok = (stat(archive_path, &archive_stat) == 0);
+  if (stat_ok) {
     double size_mb = archive_stat.st_size / (1024.0 * 1024.0);
     log_message(config, "INFO", "Processing archive: %s (%.2f MB)",
                 archive_path, size_mb);
   }
 
   int use_fast_hash = 0;
-  if (archive_stat.st_size > 1024 * 1024 * 1024) {
+  if (stat_ok && archive_stat.st_size > 1024LL * 1024 * 1024) {
     log_message(config, "INFO",
                 "Large archive detected (>1GB), using fast comparison");
     use_fast_hash = 1;
@@ -561,6 +670,15 @@ void process_archive(const char *archive_path, DatabaseHandle *db_handle,
   int r;
 
   a = archive_read_new();
+  if (!a) {
+    log_message(config, "ERROR", "Failed to create archive object for: %s",
+                archive_path);
+    free(archive_hash);
+    if (transaction_started) {
+      db_rollback_transaction(db_handle, config);
+    }
+    return;
+  }
   archive_read_support_format_all(a);
   archive_read_support_filter_all(a);
   archive_read_set_options(a, "hdrcharset=UTF-8");
@@ -596,6 +714,13 @@ void process_archive(const char *archive_path, DatabaseHandle *db_handle,
     }
 
     if (archive_entry_filetype(entry) != AE_IFREG) {
+      archive_read_data_skip(a);
+      continue;
+    }
+
+    // Отрицательный размер означает неизвестный размер записи —
+    // пропускаем, чтобы не переполнить буфер при чтении.
+    if (size < 0) {
       archive_read_data_skip(a);
       continue;
     }
@@ -731,7 +856,7 @@ char *calculate_fast_file_hash(const char *filepath, const char *algorithm) {
   else if (strcasecmp(algorithm, "sha512") == 0)
     md_algorithm = EVP_sha512();
   else
-    md_algorithm = EVP_sha256(); // default
+    md_algorithm = EVP_md5(); // Если ничего не указано
 
   EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
   if (!mdctx || EVP_DigestInit_ex(mdctx, md_algorithm, NULL) != 1) {
@@ -741,7 +866,7 @@ char *calculate_fast_file_hash(const char *filepath, const char *algorithm) {
     return NULL;
   }
 
-  // === ПОЛУЧЕНИЕ РАЗМЕРА ФАЙЛА (исправлено!) ===
+  // === ПОЛУЧЕНИЕ РАЗМЕРА ФАЙЛА ===
   long file_size = 0;
 #ifdef _WIN32
   if (_fseeki64(file, 0, SEEK_END) != 0) {
@@ -860,7 +985,7 @@ char *calculate_fast_file_hash(const char *filepath, const char *algorithm) {
   if (!hash_str)
     return NULL;
   for (unsigned int i = 0; i < hash_len; i++) {
-    sprintf(hash_str + (i * 2), "%02x", hash[i]);
+    snprintf(hash_str + (i * 2), 3, "%02x", hash[i]);
   }
   hash_str[hash_len * 2] = '\0';
   return hash_str;
@@ -878,10 +1003,11 @@ int process_small_archive_file(struct archive *a, struct archive_entry *entry,
                                DatabaseHandle *db_handle, Config *config) {
   la_int64_t size = archive_entry_size(entry);
 
-  // ПРОПУСКАЕМ ПУСТЫЕ ФАЙЛЫ
-  if (size == 0) {
-    log_message(config, "DEBUG", "Skipping empty file in archive: %s",
-                filename);
+  // Пропускаем пустые записи и записи с неизвестным (отрицательным) размером,
+  // иначе malloc(size+1) и последующее чтение могут привести к переполнению.
+  if (size <= 0) {
+    log_message(config, "DEBUG",
+                "Skipping empty/unknown-size file in archive: %s", filename);
     archive_read_data_skip(a);
     return 0;
   }
@@ -893,27 +1019,17 @@ int process_small_archive_file(struct archive *a, struct archive_entry *entry,
     return 0;
   }
 
-  if (size > 100 * 1024 * 1024) {
-    log_message(config, "ERROR",
-                "File too large to allocate memory: %s (%lld MB)", filename,
-                size / (1024 * 1024));
-    archive_read_data_skip(a);
-    return 0;
-  }
-
-  char *content = malloc(size + 1);
+  char *content = malloc((size_t)size + 1);
   if (!content) {
-    log_message(config, "ERROR", "Failed to allocate %lld bytes for: %s", size,
-                filename);
+    log_message(config, "ERROR", "Failed to allocate %lld bytes for: %s",
+                (long long)size, filename);
     archive_read_data_skip(a);
     return 0;
   }
 
-  la_ssize_t bytes_read = archive_read_data(a, content, size);
-  if (bytes_read != size) {
-    log_message(config, "WARNING",
-                "Failed to read file from archive: %s (read %zd of %lld)",
-                filename, bytes_read, size);
+  if (!archive_read_exact(a, content, (size_t)size)) {
+    log_message(config, "WARNING", "Failed to read file from archive: %s",
+                filename);
     free(content);
     archive_read_data_skip(a);
     return 0;
@@ -1073,6 +1189,7 @@ void *file_worker_thread(void *arg) {
   DatabaseHandle *thread_db = db_connect(config);
   if (!thread_db) {
     log_message(config, "ERROR", "File worker: Failed to connect to database");
+    task_queue_remove_consumer(task_queue);
     mysql_thread_end();
     return NULL;
   }
@@ -1209,6 +1326,7 @@ void *file_worker_thread(void *arg) {
                 "File worker: Closed personal database connection");
   }
 
+  task_queue_remove_consumer(task_queue);
   mysql_thread_end();
   return NULL;
 }
@@ -1236,8 +1354,22 @@ int process_archive_multithreaded(const char *archive_path,
   // ============================================================
   // 1. ВЫЧИСЛЯЕМ ХЕШ АРХИВА
   // ============================================================
+  // Важно: алгоритм должен совпадать с process_archive(), иначе один и тот же
+  // архив будет получать разные хеши и пересканироваться каждый раз.
+  int use_fast_hash = 0;
+  struct stat archive_stat;
+  if (stat(archive_path, &archive_stat) == 0 &&
+      archive_stat.st_size > 1024LL * 1024 * 1024) {
+    log_message(config, "INFO",
+                "Large archive detected (>1GB), using fast comparison");
+    use_fast_hash = 1;
+  }
+
   char *archive_hash =
-      calculate_file_hash(archive_path, config->scanner.hash_algorithm);
+      use_fast_hash
+          ? calculate_fast_file_hash(archive_path,
+                                     config->scanner.hash_algorithm)
+          : calculate_file_hash(archive_path, config->scanner.hash_algorithm);
   if (!archive_hash) {
     log_message(config, "ERROR", "Cannot calculate hash for archive: %s",
                 archive_path);
@@ -1260,6 +1392,11 @@ int process_archive_multithreaded(const char *archive_path,
   // 3. ОТКРЫВАЕМ АРХИВ
   // ============================================================
   struct archive *a = archive_read_new();
+  if (!a) {
+    log_message(config, "ERROR", "archive_read_new() failed: out of memory");
+    free(archive_hash);
+    return 0;
+  }
   archive_read_support_format_all(a);
   archive_read_support_filter_all(a);
   archive_read_set_options(a, "hdrcharset=UTF-8");
@@ -1358,11 +1495,8 @@ int process_archive_multithreaded(const char *archive_path,
         continue;
       }
 
-      la_ssize_t bytes_read = archive_read_data(a, content, size);
-      if (bytes_read != (la_ssize_t)size) {
-        log_message(config, "WARNING",
-                    "Failed to read file: %s (read %zd of %zu)", filename,
-                    bytes_read, size);
+      if (!archive_read_exact(a, content, size)) {
+        log_message(config, "WARNING", "Failed to read file: %s", filename);
         free(content);
         archive_read_data_skip(a);
         continue;
@@ -1559,8 +1693,11 @@ void *db_worker_thread(void *arg) {
   int total_errors = 0;
   const int MAX_ERRORS = 100;
 
+  // Число потребителей очереди результатов задаёт главный поток заранее
+  // (см. scan_directory_multithreaded) — здесь только проверяем соединение.
   if (!db_handle || !db_handle->connection) {
     log_message(config, "ERROR", "DB worker: No database connection");
+    result_queue_remove_consumer(result_queue);
     return NULL;
   }
 
@@ -1569,6 +1706,7 @@ void *db_worker_thread(void *arg) {
   // Начинаем транзакцию
   if (!db_begin_transaction(db_handle, config)) {
     log_message(config, "ERROR", "DB worker: Failed to start transaction");
+    result_queue_remove_consumer(result_queue);
     return NULL;
   }
 
@@ -1783,18 +1921,25 @@ void *db_worker_thread(void *arg) {
               "DB worker finished: Inserted %d books, skipped %d duplicates, "
               "updated %d archives",
               total_inserted, total_skipped, total_archives);
+
+  // Публикуем итоги для вызывающего потока (нужны для решения об ANALYZE)
+  ctx->books_inserted = total_inserted;
+  ctx->books_skipped = total_skipped;
+  ctx->archives_updated = total_archives;
+
+  result_queue_remove_consumer(result_queue);
   return NULL;
 }
 
 // ============================================================
 // МНОГОПОТОЧНОЕ СКАНИРОВАНИЕ ДИРЕКТОРИЙ
 // ============================================================
-void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
-                                  Config *config, int num_workers,
-                                  int batch_size) {
+int scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
+                                 Config *config, int num_workers,
+                                 int batch_size) {
   if (!path || !db_handle || !config) {
     log_message(config, "ERROR", "[SCAN_DIRECTORY] Invalid parameters");
-    return;
+    return 0;
   }
 
   log_message(config, "INFO", "Starting multithreaded scan: %s", path);
@@ -1818,35 +1963,47 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
   ctx.config = config;
   ctx.db_handle = db_handle;
   ctx.batch_size = batch_size;
+  ctx.books_inserted = 0;
+  ctx.books_skipped = 0;
+  ctx.archives_updated = 0;
 
   pthread_t *file_threads = malloc(num_workers * sizeof(pthread_t));
   if (!file_threads) {
     log_message(config, "ERROR", "Failed to allocate thread array");
     task_queue_shutdown(&task_queue);
     result_queue_shutdown(&result_queue);
-    return;
+    return 0;
   }
 
   pthread_t db_thread;
 
-  // Запускаем file workers (КАЖДЫЙ создаст своё соединение)
+  // Число живых потребителей очереди задач фиксируем ДО создания воркеров и
+  // постановки задач. Так задачи не теряются из-за гонки, когда главный поток
+  // успел бы поставить их раньше, чем воркеры зарегистрировались.
+  task_queue_set_consumers(&task_queue, num_workers);
+
+  // Запускаем file workers
   for (int i = 0; i < num_workers; i++) {
     if (pthread_create(&file_threads[i], NULL, file_worker_thread, &ctx) != 0) {
       log_message(config, "ERROR", "Failed to create file worker thread %d", i);
+      // Несозданный воркер никогда не уменьшит счётчик сам — делаем это тут.
+      task_queue_remove_consumer(&task_queue);
       num_workers = i;
       break;
     }
   }
 
   // Запускаем ОДИН DB worker
+  result_queue_set_consumers(&result_queue, 1);
   if (pthread_create(&db_thread, NULL, db_worker_thread, &ctx) != 0) {
     log_message(config, "ERROR", "Failed to create DB worker thread");
+    result_queue_set_consumers(&result_queue, 0);
     task_queue_shutdown(&task_queue);
     for (int i = 0; i < num_workers; i++) {
       pthread_join(file_threads[i], NULL);
     }
     free(file_threads);
-    return;
+    return 0;
   }
 
   // ============================================================
@@ -1865,12 +2022,29 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
   if (!dir_stack) {
     log_message(config, "ERROR", "Failed to allocate directory stack");
     task_queue_shutdown(&task_queue);
+    for (int i = 0; i < num_workers; i++) {
+      pthread_join(file_threads[i], NULL);
+    }
     result_queue_shutdown(&result_queue);
+    pthread_join(db_thread, NULL);
     free(file_threads);
-    return;
+    return 0;
   }
 
-  dir_stack[stack_size++] = strdup(path);
+  char *root_dir = strdup(path);
+  if (!root_dir) {
+    log_message(config, "ERROR", "Failed to allocate root directory entry");
+    free(dir_stack);
+    task_queue_shutdown(&task_queue);
+    for (int i = 0; i < num_workers; i++) {
+      pthread_join(file_threads[i], NULL);
+    }
+    result_queue_shutdown(&result_queue);
+    pthread_join(db_thread, NULL);
+    free(file_threads);
+    return 0;
+  }
+  dir_stack[stack_size++] = root_dir;
 
   while (stack_size > 0) {
     char *current_dir = dir_stack[--stack_size];
@@ -1911,7 +2085,14 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
           }
           dir_stack = new_stack;
         }
-        dir_stack[stack_size++] = strdup(full_path);
+        char *sub_dir = strdup(full_path);
+        if (!sub_dir) {
+          log_message(config, "ERROR",
+                      "Failed to allocate directory stack entry: %s",
+                      full_path);
+        } else {
+          dir_stack[stack_size++] = sub_dir;
+        }
       } else if (S_ISREG(statbuf.st_mode) &&
                  is_supported_format(entry->d_name)) {
         FileTask *task = calloc(1, sizeof(FileTask));
@@ -1921,6 +2102,11 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
         }
 
         task->filepath = strdup(full_path);
+        if (!task->filepath) {
+          log_message(config, "ERROR", "Failed to allocate filepath for task");
+          free(task);
+          continue;
+        }
         task->is_archive = is_archive_format(entry->d_name);
         task->file_size = statbuf.st_size;
         task->mtime = statbuf.st_mtime;
@@ -1928,6 +2114,13 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
         if (task->is_archive) {
           task->archive_path = strdup(full_path);
           task->internal_path = NULL;
+          if (!task->archive_path) {
+            log_message(config, "ERROR",
+                        "Failed to allocate archive_path for task");
+            free(task->filepath);
+            free(task);
+            continue;
+          }
         }
 
         task_queue_push(&task_queue, task);
@@ -1980,4 +2173,7 @@ void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
               "  Time: %ld seconds\n"
               "  Rate: %.1f files/sec",
               path, dirs_scanned, files_found, num_workers, total_time, rate);
+
+  // Итоговая статистика для решения об ANALYZE у вызывающего кода.
+  return ctx.books_inserted + ctx.archives_updated;
 }

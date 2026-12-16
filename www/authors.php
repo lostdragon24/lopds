@@ -15,7 +15,7 @@ require 'templates/header.php';
     <h5>Авторы</h5>
     
     <div class="row">
-        <?php foreach ($authors as $author): ?>
+        <?php foreach ($authors as $author) { ?>
             <div class="col-md-6 mb-2">
                 <a href="index.php?q=<?php echo urlencode($author['author']); ?>&field=author" 
                    class="text-decoration-none">
@@ -23,7 +23,7 @@ require 'templates/header.php';
                     <small class="text-muted">(<?php echo $author['count']; ?>)</small>
                 </a>
             </div>
-        <?php endforeach; ?>
+        <?php } ?>
     </div>
     
     <!-- Простая пагинация -->

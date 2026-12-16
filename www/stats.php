@@ -11,16 +11,18 @@ require_once 'init.php';
 require_once 'csp.php';
 
 
-PageCache::start('stats_optimized_v3');
+PageCache::start('stats_optimized_v4_' . ($_SESSION['user_lang'] ?? 'ru'));
 
 $db = Database::getInstance();
 $dbType = Config::getDbType();
 
-// Ключ кэша с учётом даты (обновляется раз в час)
-$cacheKey = 'stats_complete_data_v2_' . date('YmdH'); // Увеличиваем версию
+// Ключ кэша (TTL задаётся при сохранении ниже)
+$cacheKey = 'stats_complete_data_v4';
 $cachedData = Cache::get($cacheKey, 'statistics');
+$scriptPath = $_SERVER['SCRIPT_NAME'];
+$basePath = rtrim(dirname(dirname($scriptPath)), '/');
 
-if ($cachedData !== null) {
+if (null !== $cachedData) {
     // Данные уже в кэше – отдаём их
     $stats = $cachedData['stats'];
     $topAuthors = $cachedData['topAuthors'];
@@ -30,18 +32,14 @@ if ($cachedData !== null) {
     $topRatedBooks = $cachedData['topRatedBooks'];
     $popularFavorites = $cachedData['popularFavorites'];
     $fileTypes = $cachedData['fileTypes'];
-
+    $dailyStats = $cachedData['dailyStats'] ?? [];
 
 } else {
     // ========== ОСНОВНОЙ ЗАПРОС – ВСЯ ОБЩАЯ СТАТИСТИКА ЗА РАЗ ==========
-    if ($dbType === 'mysql') {
+    if ('mysql' === $dbType) {
         $sql = "SELECT
                     (SELECT COUNT(*) FROM books) AS total_books,
                     (SELECT COUNT(DISTINCT author) FROM books WHERE author IS NOT NULL AND author != '') AS total_authors,
-                    (SELECT COUNT(DISTINCT genre) FROM books WHERE genre IS NOT NULL AND genre != '') AS total_genres,
-                    (SELECT COUNT(DISTINCT series) FROM books WHERE series IS NOT NULL AND series != '') AS total_series,
-                    (SELECT MAX(added_date) FROM books) AS last_update,
-                    (SELECT COUNT(*) FROM books WHERE archive_path IS NOT NULL AND archive_path != '') AS books_in_archives,
 
                     (SELECT COUNT(DISTINCT book_id) FROM book_ratings) AS rated_books,
                     (SELECT COUNT(*) FROM book_ratings) AS total_ratings,
@@ -56,10 +54,6 @@ if ($cachedData !== null) {
         $sql = "SELECT
                     (SELECT COUNT(*) FROM books) AS total_books,
                     (SELECT COUNT(DISTINCT author) FROM books WHERE author IS NOT NULL AND author != '') AS total_authors,
-                    (SELECT COUNT(DISTINCT genre) FROM books WHERE genre IS NOT NULL AND genre != '') AS total_genres,
-                    (SELECT COUNT(DISTINCT series) FROM books WHERE series IS NOT NULL AND series != '') AS total_series,
-                    (SELECT MAX(added_date) FROM books) AS last_update,
-                    (SELECT COUNT(*) FROM books WHERE archive_path IS NOT NULL AND archive_path != '') AS books_in_archives,
 
                     (SELECT COUNT(DISTINCT book_id) FROM book_ratings) AS rated_books,
                     (SELECT COUNT(*) FROM book_ratings) AS total_ratings,
@@ -75,36 +69,35 @@ if ($cachedData !== null) {
     $basic = $stmt->fetch();
 
     // Формируем массив stats из полученных данных
+    // На странице статистики используются только total_books и total_authors.
+    // COUNT(DISTINCT genre/series) и COUNT(archive_path) — дорогие полные
+    // сканы, поэтому здесь их не считаем.
     $stats = [
-        'total_books'       => (int)$basic['total_books'],
-        'total_authors'     => (int)$basic['total_authors'],
-        'total_genres'      => (int)$basic['total_genres'],
-        'total_series'      => (int)$basic['total_series'],
-        'last_update'       => $basic['last_update'],
-        'books_in_archives' => (int)$basic['books_in_archives'],
+        'total_books'   => (int) $basic['total_books'],
+        'total_authors' => (int) $basic['total_authors'],
     ];
 
     $ratingStats = [
-        'rated_books'   => (int)$basic['rated_books'],
-        'total_ratings' => (int)$basic['total_ratings'],
-        'avg_rating'    => (float)$basic['avg_rating'],
-        'unique_voters' => (int)$basic['unique_voters'],
+        'rated_books'   => (int) $basic['rated_books'],
+        'total_ratings' => (int) $basic['total_ratings'],
+        'avg_rating'    => (float) $basic['avg_rating'],
+        'unique_voters' => (int) $basic['unique_voters'],
     ];
 
     $favoritesStats = [
-        'favorited_books'     => (int)$basic['favorited_books'],
-        'total_favorites'     => (int)$basic['total_favorites'],
-        'users_with_favorites' => (int)$basic['users_with_favorites'],
+        'favorited_books'     => (int) $basic['favorited_books'],
+        'total_favorites'     => (int) $basic['total_favorites'],
+        'users_with_favorites' => (int) $basic['users_with_favorites'],
     ];
 
     // ========== ФОРМАТЫ ФАЙЛОВ ==========
-    $stmt = $db->getConnection()->query("
+    $stmt = $db->getConnection()->query('
         SELECT file_type, COUNT(*) as count
         FROM books
         WHERE file_type IS NOT NULL
         GROUP BY file_type
         ORDER BY count DESC
-    ");
+    ');
     $fileTypes = $stmt->fetchAll();
 
     // ========== ТОП-20 АВТОРОВ (используем исправленный метод) ==========
@@ -114,8 +107,8 @@ if ($cachedData !== null) {
     $genres = $db->getGenresWithCount(50);
 
     // ========== ТОП-10 КНИГ ПО РЕЙТИНГУ ==========
-    if ($dbType === 'mysql') {
-        $sql = "SELECT b.id, b.title, b.author,
+    if ('mysql' === $dbType) {
+        $sql = 'SELECT b.id, b.title, b.author,
                        COALESCE(r.avg_rating, 0) as avg_rating,
                        COALESCE(r.votes_count, 0) as votes
                 FROM books b
@@ -127,9 +120,9 @@ if ($cachedData !== null) {
                     ORDER BY avg_rating DESC, votes_count DESC
                     LIMIT 10
                 ) r ON b.id = r.book_id
-                ORDER BY r.avg_rating DESC, r.votes_count DESC";
+                ORDER BY r.avg_rating DESC, r.votes_count DESC';
     } else {
-        $sql = "SELECT b.id, b.title, b.author,
+        $sql = 'SELECT b.id, b.title, b.author,
                        IFNULL(r.avg_rating, 0) as avg_rating,
                        IFNULL(r.votes_count, 0) as votes
                 FROM books b
@@ -141,40 +134,50 @@ if ($cachedData !== null) {
                     ORDER BY avg_rating DESC, votes_count DESC
                     LIMIT 10
                 ) r ON b.id = r.book_id
-                ORDER BY r.avg_rating DESC, r.votes_count DESC";
+                ORDER BY r.avg_rating DESC, r.votes_count DESC';
     }
     $topRatedBooks = $db->getConnection()->query($sql)->fetchAll();
 
     // ========== СТАТИСТИКА ПО ДАТАМ (книги по дням) ==========
-    if ($dbType === 'mysql') {
-        $sqlDaily = "SELECT DATE(added_date) AS added_date_only, COUNT(*) AS books_count
+    if ('mysql' === $dbType) {
+        $sqlDaily = 'SELECT DATE(added_date) AS added_date_only, COUNT(*) AS books_count
                  FROM books
                  GROUP BY added_date_only
-                 ORDER BY added_date_only DESC";
+                 ORDER BY added_date_only DESC';
     } else {
-        // SQLite
-        $sqlDaily = "SELECT date(added_date) AS added_date_only, COUNT(*) AS books_count
-                 FROM books
+        // SQLite.
+        //
+        // date(added_date) в GROUP BY заставляет SQLite вычислять функцию
+        // для каждой из 400k+ строк (полный скан + temp B-tree). Вместо этого
+        // группируем по самому added_date (используется индекс idx_books_added_date),
+        // а по дням агрегируем уже небольшой результат.
+        $sqlDaily = "SELECT substr(added_date, 1, 10) AS added_date_only, SUM(books_count) AS books_count
+                 FROM (
+                     SELECT added_date, COUNT(*) AS books_count
+                     FROM books
+                     WHERE added_date IS NOT NULL
+                     GROUP BY added_date
+                 )
                  GROUP BY added_date_only
                  ORDER BY added_date_only DESC";
     }
     $dailyStats = $db->getConnection()->query($sqlDaily)->fetchAll();
 
     // ========== ТОП-10 ПОПУЛЯРНЫХ В ИЗБРАННОМ ==========
-    if ($dbType === 'mysql') {
-        $sql = "SELECT b.id, b.title, b.author, COUNT(f.id) as favorites_count
+    if ('mysql' === $dbType) {
+        $sql = 'SELECT b.id, b.title, b.author, COUNT(f.id) as favorites_count
                 FROM books b
                 STRAIGHT_JOIN book_favorites f ON b.id = f.book_id
                 GROUP BY b.id
                 ORDER BY favorites_count DESC
-                LIMIT 10";
+                LIMIT 10';
     } else {
-        $sql = "SELECT b.id, b.title, b.author, COUNT(f.id) as favorites_count
+        $sql = 'SELECT b.id, b.title, b.author, COUNT(f.id) as favorites_count
                 FROM books b
                 JOIN book_favorites f ON b.id = f.book_id
                 GROUP BY b.id
                 ORDER BY favorites_count DESC
-                LIMIT 10";
+                LIMIT 10';
     }
     $popularFavorites = $db->getConnection()->query($sql)->fetchAll();
 
@@ -326,7 +329,7 @@ require 'templates/header.php';
                             <div class="mt-2">
                                 <?php
                                 $avgRounded = round($ratingStats['avg_rating'] * 2) / 2;
-for ($i = 0; $i < floor($avgRounded); $i++) {
+for ($i = 0; $i < floor($avgRounded); ++$i) {
     echo '<i class="fas fa-star text-warning"></i>';
 }
 if ($avgRounded - floor($avgRounded) >= 0.5) {
@@ -359,7 +362,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                     </div>
 
                     <!-- Топ книг по рейтингу -->
-                    <?php if (!empty($topRatedBooks)): ?>
+                    <?php if (!empty($topRatedBooks)) { ?>
                     <div class="mt-4">
                         <h6 class="font-weight-bold">🏆 <?php echo __('stats_top_rated_books'); ?></h6>
                         <div class="table-responsive">
@@ -373,7 +376,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($topRatedBooks as $book): ?>
+                                    <?php foreach ($topRatedBooks as $book) { ?>
                                     <tr>
                                         <td>
                                             <a href="book_detail.php?id=<?php echo $book['id']; ?>" class="text-decoration-none">
@@ -387,7 +390,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                                                 <?php
                 $fullStars = floor($book['avg_rating']);
                                         $halfStar = $book['avg_rating'] - $fullStars >= 0.5;
-                                        for ($i = 0; $i < $fullStars; $i++) {
+                                        for ($i = 0; $i < $fullStars; ++$i) {
                                             echo '<i class="fas fa-star text-warning" style="font-size:0.8em;"></i>';
                                         }
                                         if ($halfStar) {
@@ -398,12 +401,12 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                                         </td>
                                         <td><?php echo $book['votes']; ?></td>
                                     </tr>
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                    <?php endif; ?>
+                    <?php } ?>
                 </div>
             </div>
 
@@ -446,7 +449,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                     </div>
 
                     <!-- Популярные книги в избранном -->
-                    <?php if (!empty($popularFavorites)): ?>
+                    <?php if (!empty($popularFavorites)) { ?>
                     <div class="mt-4">
                         <h6 class="font-weight-bold">🔥 <?php echo __('stats_popular_fav'); ?></h6>
                         <div class="table-responsive">
@@ -459,7 +462,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($popularFavorites as $book): ?>
+                                    <?php foreach ($popularFavorites as $book) { ?>
                                     <tr>
                                         <td>
                                             <a href="book_detail.php?id=<?php echo $book['id']; ?>" class="text-decoration-none">
@@ -473,12 +476,12 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                                             </span>
                                         </td>
                                     </tr>
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                    <?php endif; ?>
+                    <?php } ?>
                 </div>
             </div>
 
@@ -503,7 +506,7 @@ if ($avgRounded - floor($avgRounded) >= 0.5) {
                             <tbody>
                                 <?php
                                 $totalBooks = $stats['total_books'];
-foreach ($fileTypes as $fileType):
+foreach ($fileTypes as $fileType) {
     $percentage = $totalBooks > 0 ? round(($fileType['count'] / $totalBooks) * 100, 1) : 0;
     $progressWidth = min($percentage, 100);
     $progressClass = $percentage > 50 ? 'bg-success' : ($percentage > 20 ? 'bg-info' : 'bg-warning');
@@ -530,7 +533,7 @@ foreach ($fileTypes as $fileType):
                                         </div>
                                     </td>
                                 </tr>
-                                <?php endforeach; ?>
+                                <?php } ?>
                             </tbody>
                         </table>
                     </div>
@@ -548,7 +551,7 @@ foreach ($fileTypes as $fileType):
                 <div class="card-body">
 
                    <div class="row">
-                        <?php foreach ($topAuthors as $index => $author): ?>
+                        <?php foreach ($topAuthors as $index => $author) { ?>
 
                         <div class="col-md-6 mb-3">
 
@@ -579,14 +582,14 @@ foreach ($fileTypes as $fileType):
 
                         </div>
 
-                        <?php endforeach; ?>
+                        <?php } ?>
                     </div>
 
                 </div>
             </div>
 
             <!-- Топ-50 жанров -->
-            <?php if (!empty($genres)): ?>
+            <?php if (!empty($genres)) { ?>
 
          <div class="row mt-4">
 
@@ -609,13 +612,13 @@ foreach ($fileTypes as $fileType):
     $totalGenres = count($genres);
                 $columns = 3;
                 $genresPerColumn = ceil($totalGenres / $columns);
-                for ($col = 0; $col < $columns; $col++):
+                for ($col = 0; $col < $columns; ++$col) {
                     $start = $col * $genresPerColumn;
                     $end = min($start + $genresPerColumn, $totalGenres);
                     $columnGenres = array_slice($genres, $start, $end - $start);
                     ?>
                                 <div class="col-md-4">
-                                    <?php foreach ($columnGenres as $genre): ?>
+                                    <?php foreach ($columnGenres as $genre) { ?>
 
                                     <div class="d-flex justify-content-between align-items-center mb-2 p-2 border-bottom">
 
@@ -638,12 +641,12 @@ foreach ($fileTypes as $fileType):
                                     </div>
 
 
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </div>
 
 
 
-                                <?php endfor; ?>
+                                <?php } ?>
                             </div>
 
 
@@ -657,7 +660,7 @@ foreach ($fileTypes as $fileType):
 
 
 
-            <?php endif; ?>
+            <?php } ?>
         </div>
 
         <!-- Правая колонка: системная информация -->
@@ -721,7 +724,7 @@ foreach ($fileTypes as $fileType):
                          📅 <?php echo __('stats_by_date'); ?>
                     </h6>
 <div class="d-grid gap-2">
-    <?php if (!empty($dailyStats)): ?>
+    <?php if (!empty($dailyStats)) { ?>
         <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
             <table class="table table-sm table-striped mb-0">
                 <thead>
@@ -731,20 +734,20 @@ foreach ($fileTypes as $fileType):
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($dailyStats as $row): ?>
+                    <?php foreach ($dailyStats as $row) { ?>
                         <tr>
                             <td><?php echo htmlspecialchars($row['added_date_only']); ?></td>
                             <td class="text-end">
                                 <span class="badge bg-primary"><?php echo number_format($row['books_count'], 0, '', ' '); ?></span>
                             </td>
                         </tr>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </tbody>
             </table>
         </div>
-    <?php else: ?>
+    <?php } else { ?>
         <p class="text-muted small mb-0"><?php echo __('stats_no_data_daily'); ?></p>
-    <?php endif; ?>
+    <?php } ?>
 </div>
 </div>
 
@@ -764,11 +767,11 @@ foreach ($fileTypes as $fileType):
                             <a href="top_rated.php" class="btn btn-outline-warning">
                                 <i class="fas fa-star me-2"></i><?php echo __('top_rated'); ?>
                             </a>
-                            <?php if (Config::isCacheEnabled()): ?>
+                            <?php if (Config::isCacheEnabled()) { ?>
                             <a href="cache_stats.php" class="btn btn-outline-info">
                                 <i class="fas fa-bolt me-2"></i><?php echo __('cache'); ?>
                             </a>
-                            <?php endif; ?>
+                            <?php } ?>
                         </div>
                     </div>
 
@@ -810,50 +813,7 @@ foreach ($fileTypes as $fileType):
 </div>
 
 
-<style>
-.table th {
-    width: 60%;
-    font-weight: 500;
-    color: #495057;
-}
-.table td {
-    width: 40%;
-}
-.progress {
-    border-radius: 12px;
-    overflow: hidden;
-}
-.progress-bar {
-    transition: width 0.6s ease;
-    font-weight: 600;
-}
-.badge {
-    font-size: 0.9rem;
-    padding: 0.5rem 0.75rem;
-}
-.card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-}
-@media (max-width: 768px) {
-    .table th {
-        width: 50%;
-    }
-    .table td {
-        width: 50%;
-    }
-    .btn {
-        width: 100%;
-        margin: 5px 0 !important;
-    }
-    .d-flex {
-        flex-direction: column;
-    }
-}
-</style>
+<link rel="stylesheet" href="<?php echo $basePath; ?>/css/stats.css?v=<?php echo @filemtime(__DIR__ . '/css/stats.css'); ?>">
 
 
 <?php

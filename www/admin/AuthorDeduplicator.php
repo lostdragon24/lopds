@@ -16,6 +16,7 @@ class UnionFind
         if ($this->parent[$x] !== $x) {
             $this->parent[$x] = $this->find($this->parent[$x]);
         }
+
         return $this->parent[$x];
     }
 
@@ -33,7 +34,7 @@ class UnionFind
             $this->parent[$py] = $px;
         } else {
             $this->parent[$py] = $px;
-            $this->rank[$px]++;
+            ++$this->rank[$px];
         }
     }
 
@@ -44,6 +45,7 @@ class UnionFind
             $root = $this->find($node);
             $components[$root][] = $node;
         }
+
         return array_values($components);
     }
 }
@@ -57,17 +59,17 @@ class AuthorDeduplicator
     {
         $this->db = Database::getInstance();
         $this->config = [
-            'min_similarity' => 0.70,
-            'batch_size' => 100
+            'min_similarity' => 0.85,
+            'batch_size' => 100,
         ];
     }
 
     /**
-     * Поиск групп дубликатов с использованием Union-Find
+     * Поиск групп дубликатов с использованием Union-Find.
      */
     public function findSimilarAuthors($threshold = null)
     {
-        if ($threshold === null) {
+        if (null === $threshold) {
             $threshold = $this->config['min_similarity'];
         }
 
@@ -105,19 +107,19 @@ class AuthorDeduplicator
             }
 
             $groupSize = count($authorsInGroup);
-            for ($i = 0; $i < $groupSize; $i++) {
-                for ($j = $i + 1; $j < $groupSize; $j++) {
-                    $comparisons++;
+            for ($i = 0; $i < $groupSize; ++$i) {
+                for ($j = $i + 1; $j < $groupSize; ++$j) {
+                    ++$comparisons;
                     $similarity = $this->calculateAuthorSimilarity(
                         $authorsInGroup[$i],
-                        $authorsInGroup[$j]
+                        $authorsInGroup[$j],
                     );
 
                     if ($similarity >= $threshold) {
                         $similarPairs[] = [
                             'a' => $authorsInGroup[$i],
                             'b' => $authorsInGroup[$j],
-                            'similarity' => $similarity
+                            'similarity' => $similarity,
                         ];
                     }
                 }
@@ -140,8 +142,8 @@ class AuthorDeduplicator
 
             $maxSimilarity = 0;
             $compSize = count($component);
-            for ($i = 0; $i < $compSize; $i++) {
-                for ($j = $i + 1; $j < $compSize; $j++) {
+            for ($i = 0; $i < $compSize; ++$i) {
+                for ($j = $i + 1; $j < $compSize; ++$j) {
                     $sim = $this->calculateAuthorSimilarity($component[$i], $component[$j]);
                     if ($sim > $maxSimilarity) {
                         $maxSimilarity = $sim;
@@ -151,7 +153,7 @@ class AuthorDeduplicator
 
             $foundGroups[] = [
                 'variants' => $component,
-                'max_similarity' => round($maxSimilarity, 3)
+                'max_similarity' => round($maxSimilarity, 3),
             ];
         }
 
@@ -161,14 +163,14 @@ class AuthorDeduplicator
                 'total_authors' => count($allAuthors),
                 'groups_found' => count($foundGroups),
                 'comparisons' => $comparisons,
-                'time' => round(microtime(true) - $startTime, 3)
-            ]
+                'time' => round(microtime(true) - $startTime, 3),
+            ],
         ];
     }
 
     /**
-     * Объединяет группы с ключами, которые являются префиксами друг друга
-      */
+     * Объединяет группы с ключами, которые являются префиксами друг друга.
+     */
     private function mergeNearbyGroups($groups)
     {
         $keys = array_keys($groups);
@@ -192,7 +194,7 @@ class AuthorDeduplicator
                 }
 
                 // Если один ключ — префикс другого
-                if (strpos($key1, $key2) === 0 || strpos($key2, $key1) === 0) {
+                if (0 === strpos($key1, $key2) || 0 === strpos($key2, $key1)) {
                     $merged[$key1] = array_merge($merged[$key1], $groups[$key2]);
                     $processed[$key2] = true;
                 }
@@ -205,9 +207,8 @@ class AuthorDeduplicator
         return $merged;
     }
 
-
     /**
-     * Объединяет группы с похожими ключами
+     * Объединяет группы с похожими ключами.
      */
     private function mergeSimilarGroups($groups)
     {
@@ -219,13 +220,13 @@ class AuthorDeduplicator
         sort($keys);
 
         // Ищем группы, которые можно объединить
-        for ($i = 0; $i < count($keys); $i++) {
-            for ($j = $i + 1; $j < count($keys); $j++) {
+        for ($i = 0; $i < count($keys); ++$i) {
+            for ($j = $i + 1; $j < count($keys); ++$j) {
                 $key1 = $keys[$i];
                 $key2 = $keys[$j];
 
                 // Если один ключ является префиксом другого
-                if (strpos($key1, $key2) === 0 || strpos($key2, $key1) === 0) {
+                if (0 === strpos($key1, $key2) || 0 === strpos($key2, $key1)) {
                     $mergedKey = strlen($key1) <= strlen($key2) ? $key1 : $key2;
 
                     if (!isset($merged[$mergedKey])) {
@@ -236,7 +237,7 @@ class AuthorDeduplicator
                     $merged[$mergedKey] = array_merge(
                         $merged[$mergedKey] ?? [],
                         $merged[$key1] ?? [],
-                        $merged[$key2] ?? []
+                        $merged[$key2] ?? [],
                     );
                     $merged[$mergedKey] = array_unique($merged[$mergedKey]);
 
@@ -254,7 +255,7 @@ class AuthorDeduplicator
                     $merged[$mergedKey] = array_merge(
                         $merged[$mergedKey] ?? [],
                         $merged[$key1] ?? [],
-                        $merged[$key2] ?? []
+                        $merged[$key2] ?? [],
                     );
                     $merged[$mergedKey] = array_unique($merged[$mergedKey]);
 
@@ -275,7 +276,7 @@ class AuthorDeduplicator
     }
 
     /**
-     * Ключ группировки для предварительного отбора
+     * Ключ группировки для предварительного отбора.
      */
     private function getGroupingKey($parsed)
     {
@@ -294,13 +295,13 @@ class AuthorDeduplicator
         $key = mb_substr($lastName, 0, $prefixLen, 'UTF-8');
 
         // Дебаг (убрать после проверки)
-        //my_log("Grouping key for '{$lastName}': '{$key}' (length: {$len})");
+        // my_log("Grouping key for '{$lastName}': '{$key}' (length: {$len})");
 
         return $key;
     }
 
     /**
-     * Предложения для авто-слияния
+     * Предложения для авто-слияния.
      */
     public function getAutoMergeSuggestions($threshold = 0.90)
     {
@@ -319,23 +320,23 @@ class AuthorDeduplicator
                     'main' => $mainAuthor,
                     'duplicate' => $duplicate,
                     'similarity' => $group['max_similarity'],
-                    'books_to_move' => $this->getBookCount($duplicate)
+                    'books_to_move' => $this->getBookCount($duplicate),
                 ];
             }
         }
 
         return [
             'suggestions' => $suggestions,
-            'stats' => $result['stats']
+            'stats' => $result['stats'],
         ];
     }
 
     /**
-     * Поиск похожих авторов для конкретного автора
+     * Поиск похожих авторов для конкретного автора.
      */
     public function findSimilarForAuthor($authorName, $threshold = null, $limit = 20)
     {
-        if ($threshold === null) {
+        if (null === $threshold) {
             $threshold = $this->config['min_similarity'];
         }
 
@@ -369,9 +370,9 @@ class AuthorDeduplicator
                 $prefix1 = mb_substr($lastName, 0, 4, 'UTF-8');
                 $prefix2 = mb_substr($candidateLastName, 0, 4, 'UTF-8');
 
-                if ($prefix1 !== $prefix2) {
-                    continue; // Пропускаем явно непохожие фамилии
-                }
+                //   if ($prefix1 !== $prefix2) {
+                //       continue; // Пропускаем явно непохожие фамилии
+                //   }
             }
 
             $similarity = $this->calculateAuthorSimilarity($authorName, $candidateName);
@@ -380,7 +381,7 @@ class AuthorDeduplicator
                 $results[] = [
                     'name' => $candidateName,
                     'books' => $candidate['book_count'],
-                    'similarity' => round($similarity, 3)
+                    'similarity' => round($similarity, 3),
                 ];
             }
         }
@@ -390,7 +391,7 @@ class AuthorDeduplicator
             return $b['similarity'] <=> $a['similarity'];
         });
 
-        my_log("Final results for '{$authorName}': " . count($results) . " matches");
+        my_log("Final results for '{$authorName}': " . count($results) . ' matches');
         foreach ($results as $r) {
             my_log("  - '{$r['name']}' ({$r['similarity']})");
         }
@@ -399,12 +400,19 @@ class AuthorDeduplicator
     }
 
     /**
-     * Улучшенный поиск по нормализованной фамилии
+     * Улучшенный поиск по нормализованной фамилии.
      */
     private function searchByNormalizedLastName($authorName, $normalizedLastName)
     {
-        // ВРЕМЕННО: просто ищем по оригинальному имени без нормализации
+        // просто ищем по оригинальному имени без нормализации
         // Убираем имя, оставляем только фамилию для поиска
+
+        $authorName = preg_replace('/-+/u', ' ', $authorName);
+        $authorName = preg_replace('/[-–—]+/u', ' ', $authorName);  // дефис  пробел ДО split
+        $parts = preg_split('/\s+/u', trim($authorName));
+        $authorName = end($parts);
+
+
         $parts = explode(' ', trim($authorName));
         $lastNameOriginal = end($parts); // Берём последнее слово как фамилию
 
@@ -426,7 +434,7 @@ class AuthorDeduplicator
 
         $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        my_log("SEARCH DEBUG: found " . count($results) . " results");
+        my_log('SEARCH DEBUG: found ' . count($results) . ' results');
         foreach ($results as $r) {
             my_log("SEARCH DEBUG:   - '{$r['author']}' ({$r['book_count']} books)");
         }
@@ -434,13 +442,14 @@ class AuthorDeduplicator
         return $results;
     }
 
-
     private function searchByFullString($authorName)
     {
         // Нормализуем строку для поиска
         $normalized = NameParser::removeDiacritics(mb_strtolower(trim($authorName), 'UTF-8'));
         $normalized = str_replace('ё', 'е', $normalized);
         $searchTerm = '%' . $normalized . '%';
+
+        $authorName = preg_replace('/-+/u', ' ', $authorName);
 
         $stmt = $this->db->getConnection()->prepare("
             SELECT DISTINCT author, COUNT(*) as book_count
@@ -452,11 +461,12 @@ class AuthorDeduplicator
             LIMIT 50
         ");
         $stmt->execute([$authorName, $searchTerm]);
+
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
-     * Улучшенная оценка схожести с учётом инициалов
+     * Улучшенная оценка схожести с учётом инициалов.
      */
     private function calculateAuthorSimilarity($author1, $author2)
     {
@@ -494,7 +504,7 @@ class AuthorDeduplicator
         if (!empty($parsed1['patronymic']) && !empty($parsed2['patronymic'])) {
             $patronymicScore = $this->compareNames(
                 $parsed1['patronymic'],
-                $parsed2['patronymic']
+                $parsed2['patronymic'],
             );
             if ($patronymicScore > 0.8) {
                 $patronymicBonus = 0.05;
@@ -520,7 +530,7 @@ class AuthorDeduplicator
     }
 
     /**
-     * Сравнение имён с учётом инициалов
+     * Сравнение имён с учётом инициалов.
      */
     private function compareLastNames($ln1, $ln2)
     {
@@ -535,7 +545,7 @@ class AuthorDeduplicator
         // Проверяем общий корень (для случаев "Белянинов" vs "Белянин")
         $commonRoot = $this->findCommonRoot($ln1, $ln2);
 
-        if ($commonRoot === false) {
+        if (false === $commonRoot) {
             return $baseSimilarity;
         }
 
@@ -564,10 +574,9 @@ class AuthorDeduplicator
         return max($baseSimilarity, $rootRatio * 0.85);
     }
 
-
     /**
      * Поиск общего корня двух строк
-     * Возвращает общий префикс или false, если корень слишком короткий
+     * Возвращает общий префикс или false, если корень слишком короткий.
      */
     private function findCommonRoot($str1, $str2)
     {
@@ -581,7 +590,7 @@ class AuthorDeduplicator
         }
 
         $root = '';
-        for ($i = 0; $i < $minLen; $i++) {
+        for ($i = 0; $i < $minLen; ++$i) {
             $char1 = mb_substr($str1, $i, 1, 'UTF-8');
             $char2 = mb_substr($str2, $i, 1, 'UTF-8');
 
@@ -602,11 +611,10 @@ class AuthorDeduplicator
         return false;
     }
 
-
     /**
      * Проверка, является ли одна фамилия производной от другой
      * "Белянинов" ← "Белянин" (добавлены окончания)
-     * "Белянинова" → "Белянинов" (нормализация женского рода)
+     * "Белянинова" - "Белянинов" (нормализация женского рода).
      */
     private function isDerivativeLastName($ln1, $ln2, $commonRoot)
     {
@@ -633,8 +641,8 @@ class AuthorDeduplicator
         $s2IsDerivative = in_array($suffix2, $derivativeSuffixes, true);
 
         // Одна из фамилий — базовая, другая — производная
-        if (($s1IsDerivative && $suffix2 === '') ||
-            ($s2IsDerivative && $suffix1 === '')) {
+        if (($s1IsDerivative && '' === $suffix2)
+            || ($s2IsDerivative && '' === $suffix1)) {
             return true;
         }
 
@@ -657,10 +665,9 @@ class AuthorDeduplicator
         return false;
     }
 
-
     /**
      * Нормализация инициалов
-     * "А. С." и "А.С." и "Александр Сергеевич" → "А. С."
+     * "А. С." и "А.С." и "Александр Сергеевич" - "А. С.".
      */
     private function normalizeInitials($name)
     {
@@ -677,6 +684,8 @@ class AuthorDeduplicator
         // Убираем множественные точки
         $name = preg_replace('/\.+/', '.', $name);
 
+        $name = preg_replace('/\-+/', ' ', $name);
+
         // Приводим к нижнему регистру и убираем диакритику
         $name = NameParser::removeDiacritics(mb_strtolower($name, 'UTF-8'));
         $name = str_replace('ё', 'е', $name);
@@ -687,7 +696,7 @@ class AuthorDeduplicator
     /**
      * Проверка, является ли одно имя инициалом другого
      * "а." совпадает с "александр"
-     * "а. с." совпадает с "александр сергеевич"
+     * "а. с." совпадает с "александр сергеевич".
      */
     private function isInitialMatch($name1, $name2)
     {
@@ -698,7 +707,7 @@ class AuthorDeduplicator
             return false;
         }
 
-        for ($i = 0; $i < count($parts1); $i++) {
+        for ($i = 0; $i < count($parts1); ++$i) {
             $p1 = $parts1[$i];
             $p2 = $parts2[$i];
 
@@ -742,12 +751,12 @@ class AuthorDeduplicator
         $len1 = mb_strlen($s1, 'UTF-8');
         $len2 = mb_strlen($s2, 'UTF-8');
 
-        if ($len1 == 0 || $len2 == 0) {
+        if (0 == $len1 || 0 == $len2) {
             return 0;
         }
 
         // Проверяем полное вхождение одной строки в другую
-        if (mb_strpos($s1, $s2) !== false || mb_strpos($s2, $s1) !== false) {
+        if (false !== mb_strpos($s1, $s2) || false !== mb_strpos($s2, $s1)) {
             $commonLen = min($len1, $len2);
             $totalLen = max($len1, $len2);
             $ratio = $commonLen / $totalLen;
@@ -757,6 +766,7 @@ class AuthorDeduplicator
             } elseif ($ratio > 0.5) {
                 return 0.6;
             }
+
             return 0.3;
         }
 
@@ -765,13 +775,14 @@ class AuthorDeduplicator
         $maxLen = max($len1, $len2);
 
         // Ищем общую подстроку минимальной длины 5 символов
-        $minSubstrLen = min(5, (int)($minLen * 0.7));
+        $minSubstrLen = min(5, (int) ($minLen * 0.7));
 
-        for ($subLen = $minLen; $subLen >= $minSubstrLen; $subLen--) {
-            for ($start = 0; $start <= $minLen - $subLen; $start++) {
+        for ($subLen = $minLen; $subLen >= $minSubstrLen; --$subLen) {
+            for ($start = 0; $start <= $minLen - $subLen; ++$start) {
                 $substr = mb_substr($minLen === $len1 ? $s1 : $s2, $start, $subLen, 'UTF-8');
-                if (mb_strpos($maxLen === $len1 ? $s1 : $s2, $substr) !== false) {
+                if (false !== mb_strpos($maxLen === $len1 ? $s1 : $s2, $substr)) {
                     $ratio = $subLen / $maxLen;
+
                     return 0.3 + $ratio * 0.5; // 0.3 - 0.8 в зависимости от длины общей части
                 }
             }
@@ -788,7 +799,7 @@ class AuthorDeduplicator
         $s1 = NameParser::removeDiacritics(mb_strtolower(trim($str1), 'UTF-8'));
         $s2 = NameParser::removeDiacritics(mb_strtolower(trim($str2), 'UTF-8'));
 
-        // Ё → Е
+        // Ё - Е
         $s1 = str_replace(['ё', 'Ё'], ['е', 'Е'], $s1);
         $s2 = str_replace(['ё', 'Ё'], ['е', 'Е'], $s2);
 
@@ -808,16 +819,18 @@ class AuthorDeduplicator
         if ($len1 <= 4 || $len2 <= 4) {
             $distance = $this->levenshtein_utf8($s1, $s2, 1);
             $maxLen = max($len1, $len2);
-            return ($maxLen === 0) ? 0 : 1 - ($distance / $maxLen);
+
+            return (0 === $maxLen) ? 0 : 1 - ($distance / $maxLen);
         }
 
         $distance = $this->levenshtein_utf8($s1, $s2, 3);
         $maxLen = max($len1, $len2);
-        return ($maxLen === 0) ? 0 : 1 - ($distance / $maxLen);
+
+        return (0 === $maxLen) ? 0 : 1 - ($distance / $maxLen);
     }
 
     /**
-     * Оптимизированное расстояние Левенштейна для UTF-8
+     * Оптимизированное расстояние Левенштейна для UTF-8.
      */
     private function levenshtein_utf8($str1, $str2, $maxDistance = 4)
     {
@@ -832,10 +845,10 @@ class AuthorDeduplicator
             return $maxDistance + 1;
         }
 
-        if ($len1 === 0) {
+        if (0 === $len1) {
             return $len2;
         }
-        if ($len2 === 0) {
+        if (0 === $len2) {
             return $len1;
         }
 
@@ -845,16 +858,16 @@ class AuthorDeduplicator
         $prevRow = range(0, $len2);
         $currentRow = array_fill(0, $len2 + 1, 0);
 
-        for ($i = 1; $i <= $len1; $i++) {
+        for ($i = 1; $i <= $len1; ++$i) {
             $currentRow[0] = $i;
             $minInRow = $i;
 
-            for ($j = max(1, $i - $maxDistance); $j <= min($len2, $i + $maxDistance); $j++) {
+            for ($j = max(1, $i - $maxDistance); $j <= min($len2, $i + $maxDistance); ++$j) {
                 $cost = ($chars1[$i - 1] === $chars2[$j - 1]) ? 0 : 1;
                 $currentRow[$j] = min(
                     $prevRow[$j] + 1,
                     $currentRow[$j - 1] + 1,
-                    $prevRow[$j - 1] + $cost
+                    $prevRow[$j - 1] + $cost,
                 );
                 if ($currentRow[$j] < $minInRow) {
                     $minInRow = $currentRow[$j];
@@ -879,9 +892,9 @@ class AuthorDeduplicator
         $pdo = $this->db->getConnection();
 
         foreach ($variants as $author) {
-            $stmt = $pdo->prepare("SELECT COUNT(*) FROM books WHERE author = ?");
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM books WHERE author = ?');
             $stmt->execute([$author]);
-            $count = (int)$stmt->fetchColumn();
+            $count = (int) $stmt->fetchColumn();
 
             // Предпочитаем более полные имена (с фамилией и инициалами)
             $completenessBonus = 0;
@@ -897,14 +910,16 @@ class AuthorDeduplicator
         }
 
         arsort($scores);
+
         return key($scores);
     }
 
     private function getBookCount($author): int
     {
-        $stmt = $this->db->getConnection()->prepare("SELECT COUNT(*) FROM books WHERE author = ?");
+        $stmt = $this->db->getConnection()->prepare('SELECT COUNT(*) FROM books WHERE author = ?');
         $stmt->execute([$author]);
-        return (int)$stmt->fetchColumn();
+
+        return (int) $stmt->fetchColumn();
     }
 
     public function getAllAuthorsList($page = 1, $perPage = 100, $search = '')
@@ -916,7 +931,7 @@ class AuthorDeduplicator
         $where = "WHERE author IS NOT NULL AND author != '' AND LENGTH(author) >= 3";
 
         if (!empty($search)) {
-            $where .= " AND author LIKE ?";
+            $where .= ' AND author LIKE ?';
             $params[] = '%' . $search . '%';
         }
 
@@ -937,7 +952,7 @@ class AuthorDeduplicator
         $countSql = "SELECT COUNT(DISTINCT author) as total FROM books {$where}";
         $stmt = $pdo->prepare($countSql);
         $stmt->execute($params);
-        $total = (int)$stmt->fetchColumn();
+        $total = (int) $stmt->fetchColumn();
 
         return [
             'authors' => $authors,
@@ -945,26 +960,100 @@ class AuthorDeduplicator
             'page' => $page,
             'perPage' => $perPage,
             'totalPages' => $total > 0 ? ceil($total / $perPage) : 1,
-            'search' => $search
+            'search' => $search,
         ];
+    }
+
+    /**
+     * Удалить все книги указанного автора.
+     *
+     * Файлы книг помещаются в карантин (как при дедупликации), связанные
+     * записи (оценки, избранное, закладки) удаляются вместе с книгами.
+     * Крупные списки бьются на чанки, чтобы не упереться в лимит
+     * числа параметров SQL-запроса.
+     *
+     * @return array{success:bool,message:string,deleted_count:int}
+     */
+    public function deleteAuthor(string $author, int $chunkSize = 500): array
+    {
+        $author = trim($author);
+        if ($author === '') {
+            return [
+                'success'       => false,
+                'message'       => __('author_deduplicate_msg_auth_not_specified'),
+                'deleted_count' => 0,
+            ];
+        }
+
+        $pdo = $this->db->getConnection();
+
+        $stmt = $pdo->prepare('SELECT id FROM books WHERE author = ?');
+        $stmt->execute([$author]);
+        $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $stmt->closeCursor();
+
+        $ids = array_values(array_filter(array_map('intval', $ids), fn ($id) => $id > 0));
+        if (empty($ids)) {
+            return [
+                'success'       => false,
+                'message'       => __('author_deduplicate_delete_no_books'),
+                'deleted_count' => 0,
+            ];
+        }
+
+        require_once __DIR__ . '/BookDeduplicator.php';
+        $bookDedup = new BookDeduplicator();
+
+        $totalDeleted = 0;
+        foreach (array_chunk($ids, max(1, $chunkSize)) as $chunk) {
+            $res = $bookDedup->deleteBooks($chunk);
+            if (empty($res['success'])) {
+                return [
+                    'success'       => false,
+                    'message'       => $res['message'] ?? __('author_deduplicate_delete_error'),
+                    'deleted_count' => $totalDeleted,
+                ];
+            }
+            $totalDeleted += (int) ($res['deleted_count'] ?? 0);
+        }
+
+        $this->logAuthorDeletion($author, $totalDeleted);
+
+        return [
+            'success'       => true,
+            'message'       => sprintf(__('author_deduplicate_delete_success'), $totalDeleted, $author),
+            'deleted_count' => $totalDeleted,
+        ];
+    }
+
+    /**
+     * Записать факт удаления автора в лог.
+     */
+    private function logAuthorDeletion(string $author, int $count): void
+    {
+        $logFile = Config::getCacheDir() . '/author_delete.log';
+        $entry = sprintf("[%s] DELETE AUTHOR: '%s' (%d books)\n", date('Y-m-d H:i:s'), $author, $count);
+        file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
     }
 
     public function mergeAuthors($mainAuthor, $duplicateAuthor)
     {
         if (empty($mainAuthor) || empty($duplicateAuthor)) {
-            return ['success' => false, 'message' => 'Не указаны авторы'];
+            return ['success' => false, 'message' => __('author_deduplicate_msg_auth_not_specified')];
         }
         $mainAuthor = trim($mainAuthor);
         $duplicateAuthor = trim($duplicateAuthor);
         if ($mainAuthor === $duplicateAuthor) {
-            return ['success' => false, 'message' => 'Авторы идентичны'];
+            return ['success' => false, 'message' => __('author_deduplicate_msg_auth_are_identical')];
         }
+
+        $pdo = null;
 
         try {
             $pdo = $this->db->getConnection();
             $pdo->beginTransaction();
 
-            $stmt = $pdo->prepare("UPDATE books SET author = ? WHERE author = ?");
+            $stmt = $pdo->prepare('UPDATE books SET author = ? WHERE author = ?');
             $stmt->execute([$mainAuthor, $duplicateAuthor]);
             $updated = $stmt->rowCount();
 
@@ -974,25 +1063,27 @@ class AuthorDeduplicator
             if (class_exists('Cache')) {
                 Cache::invalidateByType('statistics');
                 Cache::invalidateByType('search_results');
+                Cache::invalidateByType('opds_feeds');
             }
 
             return [
                 'success' => true,
-                'message' => "Объединено {$updated} книг: '{$duplicateAuthor}' → '{$mainAuthor}'",
-                'updated' => $updated
+                'message' => __('author_deduplicate_msg_merged')    . ' ' . $updated . ' '    . __('author_deduplicate_msg_books')    . " '{$duplicateAuthor}' - '{$mainAuthor}'",
+                'updated' => $updated,
             ];
         } catch (Exception $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            return ['success' => false, 'message' => 'Ошибка: ' . $e->getMessage()];
+
+            return ['success' => false, 'message' => __('author_deduplicate_msg_error') . $e->getMessage()];
         }
     }
 
     private function logMerge($main, $duplicate, $count)
     {
         $logFile = Config::getCacheDir() . '/author_merge.log';
-        $entry = sprintf("[%s] MERGE: '%s' → '%s' (%d books)\n", date('Y-m-d H:i:s'), $duplicate, $main, $count);
+        $entry = sprintf("[%s] MERGE: '%s' - '%s' (%d books)\n", date('Y-m-d H:i:s'), $duplicate, $main, $count);
         file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
     }
 
@@ -1005,10 +1096,11 @@ class AuthorDeduplicator
         $lines = array_slice(file($logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), -$limit);
         $history = [];
         foreach ($lines as $line) {
-            if (preg_match('/\[(.*?)\] MERGE: \'(.*?)\' → \'(.*?)\' \((\d+) books\)/', $line, $m)) {
-                $history[] = ['date' => $m[1], 'from' => $m[2], 'to' => $m[3], 'count' => (int)$m[4]];
+            if (preg_match('/\[(.*?)\] MERGE: \'(.*?)\' - \'(.*?)\' \((\d+) books\)/', $line, $m)) {
+                $history[] = ['date' => $m[1], 'from' => $m[2], 'to' => $m[3], 'count' => (int) $m[4]];
             }
         }
+
         return array_reverse($history);
     }
 
@@ -1016,15 +1108,14 @@ class AuthorDeduplicator
     {
         $pdo = $this->db->getConnection();
         $stmt = $pdo->query("SELECT COUNT(DISTINCT author) as total FROM books WHERE author IS NOT NULL AND author != ''");
-        $total = (int)$stmt->fetchColumn();
+        $total = (int) $stmt->fetchColumn();
+
         return ['total' => $total, 'top_duplicates' => []];
     }
 
-
-
     /**
-         * Сравнение имён с учётом инициалов
-         */
+     * Сравнение имён с учётом инициалов.
+     */
     private function compareNames($name1, $name2)
     {
         if (empty($name1) && empty($name2)) {
@@ -1051,6 +1142,86 @@ class AuthorDeduplicator
 
         // Иначе — строковое сравнение
         return $this->calculateStringSimilarity($n1, $n2);
+    }
+
+    /**
+     * Пакетное объединение: все $duplicates переезжают в $mainAuthor.
+     *
+     * @param string   $mainAuthor
+     * @param string[] $duplicates
+     * @return array{success:bool, message:string, updated:int, merged:array}
+     */
+    public function mergeAuthorsBatch(string $mainAuthor, array $duplicates): array
+    {
+        $mainAuthor = trim($mainAuthor);
+        if ($mainAuthor === '') {
+            return ['success' => false, 'message' => 'Не указан главный автор', 'updated' => 0];
+        }
+
+        $duplicates = array_values(array_unique(array_filter(
+            array_map('trim', $duplicates),
+            fn ($a) => $a !== '' && $a !== $mainAuthor
+        )));
+
+        if (empty($duplicates)) {
+            return ['success' => false, 'message' => 'Нечего объединять', 'updated' => 0];
+        }
+
+        $pdo = $this->db->getConnection();
+
+        try {
+            $pdo->beginTransaction();
+
+            $placeholders = implode(',', array_fill(0, count($duplicates), '?'));
+
+            // Считаем книги ДО (для лога)
+            $stmt = $pdo->prepare("
+            SELECT author, COUNT(*) AS cnt
+            FROM books
+            WHERE author IN ($placeholders)
+            GROUP BY author
+        ");
+            $stmt->execute($duplicates);
+            $counts = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $counts[$row['author']] = (int) $row['cnt'];
+            }
+
+            // Одно обновление
+            $update = $pdo->prepare("
+            UPDATE books SET author = ? WHERE author IN ($placeholders)
+        ");
+            $update->execute(array_merge([$mainAuthor], $duplicates));
+            $updated = $update->rowCount();
+
+            // Лог
+            foreach ($duplicates as $dup) {
+                $this->logMerge($mainAuthor, $dup, $counts[$dup] ?? 0);
+            }
+
+            $pdo->commit();
+
+            if (class_exists('Cache')) {
+                Cache::invalidateByType('statistics');
+                Cache::invalidateByType('search_results');
+                Cache::invalidateByType('opds_feeds');
+            }
+
+            return [
+                'success' => true,
+                'message' => sprintf(__('author_deduplicate_msg_batch_merged_fmt'), count($duplicates), $updated, $mainAuthor),
+                'updated' => $updated,
+            ];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            return [
+                'success' => false,
+                'message' => 'Ошибка: ' . $e->getMessage(),
+                'updated' => 0,
+            ];
+        }
     }
 
 }

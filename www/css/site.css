@@ -1,0 +1,1156 @@
+/* ============================================================
+   site.css — стили сайта (шапка, главная, карточки,
+   футер, страница книги). Цвета берутся из css/theme.css.
+   ============================================================ */
+
+/* ============================================
+   ОБЩЕЕ
+   ============================================ */
+.book-cover { max-width: 100px; height: auto; }
+.book-card { margin-bottom: 20px; }
+.search-form { margin-bottom: 30px; }
+.stats { font-size: 0.85rem; }
+
+.rating-star {
+    cursor: pointer;
+    transition: transform 0.2s;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+}
+.rating-star:hover {
+    transform: scale(1.0);
+}
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.rating-star i,
+#average-stars i,
+#user-rating-stars i {
+    font-size: 1.2rem !important;
+}
+#average-stars i {
+    font-size: 2rem;
+}
+#user-rating-stars i {
+    font-size: 1.5rem;
+}
+
+/* ============================================
+   ПЕРЕКЛЮЧАТЕЛЬ ЯЗЫКА
+   ============================================ */
+.language-switcher {
+    margin-left: 15px;
+}
+.language-switcher .dropdown-menu {
+    min-width: 120px;
+}
+.language-switcher .dropdown-item {
+    cursor: pointer;
+    padding: 8px 15px;
+}
+.language-switcher .dropdown-item:hover {
+    background-color: var(--c-surface-2);
+}
+.language-switcher .dropdown-item.active {
+    background-color: var(--c-primary);
+    color: var(--c-inverse);
+}
+
+/* ============================================
+   ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ
+   ============================================ */
+.theme-toggle-nav {
+    background: transparent;
+    border: 1px solid var(--c-border);
+    color: var(--c-text-strong);
+    padding: 6px 12px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-left: 8px;
+}
+.theme-toggle-nav:hover {
+    background: var(--c-surface-active);
+    transform: scale(1.05);
+}
+.theme-toggle-nav i {
+    font-size: 1rem;
+}
+
+.theme-switcher-wrapper {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 10;
+}
+.theme-toggle-btn {
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--c-inverse);
+    padding: 8px 16px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.theme-toggle-btn:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: scale(1.05);
+}
+.theme-toggle-btn i {
+    font-size: 1rem;
+}
+@media (max-width: 768px) {
+    .theme-switcher-wrapper { top: 10px; right: 10px; }
+    .theme-toggle-btn { padding: 6px 12px; font-size: 0.8rem; }
+    .theme-toggle-btn span { display: none; }
+}
+
+/* ============================================
+   ВИД ПЛИТКА/СПИСОК
+   ============================================ */
+#booksGrid .book-item {
+    flex: 0 0 20%;
+    max-width: 20%;
+}
+@media (max-width: 1024px) {
+    #booksGrid .book-item { flex: 0 0 33.333%; max-width: 33.333%; }
+}
+@media (max-width: 768px) {
+    #booksGrid .book-item { flex: 0 0 50%; max-width: 50%; }
+}
+@media (max-width: 350px) {
+    #booksGrid .book-item { flex: 0 0 100%; max-width: 100%; }
+}
+
+/* ============================================
+   ВИД "СПИСОК" - КОМПАКТНЫЙ И ЭЛЕГАНТНЫЙ
+   ============================================ */
+#booksGrid.list-view .book-item {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 8px;
+}
+#booksGrid.list-view .book-card {
+    flex-direction: row !important;
+    align-items: stretch;
+    min-height: 80px;
+    max-height: 120px;
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all 0.2s ease;
+}
+#booksGrid.list-view .book-card:hover {
+    background: var(--c-surface-hover);
+    transform: translateX(4px);
+    box-shadow: 0 2px 12px var(--c-shadow) !important;
+}
+#booksGrid.list-view .book-cover-wrapper {
+    width: 70px !important;
+    height: 100%;
+    flex-shrink: 0;
+    min-height: 80px;
+    max-height: 120px;
+    overflow: hidden;
+}
+#booksGrid.list-view .book-cover-img {
+    width: 70px !important;
+    height: 100% !important;
+    min-height: 80px;
+    max-height: 120px;
+    object-fit: cover !important;
+}
+#booksGrid.list-view .book-cover-placeholder {
+    width: 70px !important;
+    height: 100% !important;
+    min-height: 80px;
+    max-height: 120px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: var(--c-surface-3);
+}
+#booksGrid.list-view .book-cover-placeholder i {
+    font-size: 1.5rem;
+    color: var(--c-soft);
+}
+#booksGrid.list-view .book-cover-placeholder .small {
+    display: none;
+}
+#booksGrid.list-view .cover-actions {
+    display: none !important;
+}
+#booksGrid.list-view .format-badge,
+#booksGrid.list-view .archive-badge {
+    display: none !important;
+}
+#booksGrid.list-view .card-body {
+    flex: 1;
+    padding: 8px 14px !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 80px;
+}
+#booksGrid.list-view .card-body .card-title {
+    font-size: 0.95rem;
+    margin-bottom: 1px;
+    font-weight: 600;
+}
+#booksGrid.list-view .card-body .card-title a {
+    color: var(--c-heading);
+    text-decoration: none;
+}
+#booksGrid.list-view .card-body .card-title a:hover {
+    color: var(--c-primary);
+}
+#booksGrid.list-view .card-body .card-text {
+    font-size: 0.8rem;
+    margin-bottom: 2px;
+    color: var(--c-muted);
+}
+#booksGrid.list-view .card-body .card-text a {
+    color: var(--c-muted);
+    text-decoration: none;
+}
+#booksGrid.list-view .card-body .card-text a:hover {
+    color: var(--c-primary);
+    text-decoration: underline;
+}
+#booksGrid.list-view .book-rating-mini {
+    font-size: 0.75rem;
+    margin-top: 2px;
+}
+#booksGrid.list-view .book-rating-mini i {
+    font-size: 0.7em !important;
+}
+#booksGrid.list-view .list-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.7rem;
+    color: var(--c-soft);
+    margin-top: 4px;
+}
+#booksGrid.list-view .list-meta .badge {
+    font-size: 0.6rem;
+    padding: 1px 6px;
+}
+#booksGrid.list-view .list-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+#booksGrid.list-view .list-actions .btn {
+    padding: 2px 8px;
+    font-size: 0.7rem;
+    border-radius: 4px;
+}
+
+/* ============================================
+   ВИД "СПИСОК" - С КНОПКАМИ ДЕЙСТВИЙ
+   ============================================ */
+#booksGrid.list-view .book-item {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 6px;
+}
+#booksGrid.list-view .book-card {
+    flex-direction: row !important;
+    align-items: stretch;
+    min-height: 70px;
+    max-height: 90px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--c-border-soft);
+    transition: all 0.2s ease;
+    background: var(--c-surface);
+}
+#booksGrid.list-view .book-card:hover {
+    background: var(--c-surface-hover);
+    border-color: var(--c-border);
+    box-shadow: 0 2px 8px var(--c-shadow) !important;
+}
+#booksGrid.list-view .book-cover-wrapper {
+    width: 65px !important;
+    min-height: 70px;
+    max-height: 90px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+#booksGrid.list-view .book-cover-img {
+    width: 65px !important;
+    height: 100% !important;
+    min-height: 70px;
+    max-height: 90px;
+    object-fit: cover !important;
+}
+#booksGrid.list-view .book-cover-placeholder {
+    width: 65px !important;
+    height: 100% !important;
+    min-height: 70px;
+    max-height: 90px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: var(--c-surface-3);
+}
+#booksGrid.list-view .book-cover-placeholder i {
+    font-size: 1.2rem;
+    color: var(--c-soft);
+}
+#booksGrid.list-view .book-cover-placeholder .small {
+    display: none;
+}
+#booksGrid.list-view .cover-actions {
+    display: none !important;
+}
+#booksGrid.list-view .format-badge,
+#booksGrid.list-view .archive-badge {
+    display: none !important;
+}
+#booksGrid.list-view .card-body {
+    flex: 1;
+    padding: 6px 12px !important;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-height: 70px;
+    max-height: 90px;
+    gap: 10px;
+}
+#booksGrid.list-view .card-body .book-info {
+    flex: 1;
+    min-width: 0;
+}
+#booksGrid.list-view .card-body .card-title {
+    font-size: 0.9rem;
+    margin-bottom: 1px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#booksGrid.list-view .card-body .card-title a {
+    color: var(--c-heading);
+    text-decoration: none;
+}
+#booksGrid.list-view .card-body .card-title a:hover {
+    color: var(--c-primary);
+}
+#booksGrid.list-view .card-body .card-text {
+    font-size: 0.75rem;
+    margin-bottom: 1px;
+    color: var(--c-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#booksGrid.list-view .card-body .card-text a {
+    color: var(--c-muted);
+    text-decoration: none;
+}
+#booksGrid.list-view .card-body .card-text a:hover {
+    color: var(--c-primary);
+    text-decoration: underline;
+}
+#booksGrid.list-view .book-rating-mini {
+    font-size: 0.65rem;
+    margin-top: 1px;
+}
+#booksGrid.list-view .book-rating-mini i {
+    font-size: 0.6em !important;
+}
+#booksGrid.list-view .list-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding-left: 8px;
+    border-left: 1px solid var(--c-border-soft);
+}
+#booksGrid.list-view .list-actions .btn {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+}
+#booksGrid.list-view .list-actions .btn:hover {
+    transform: scale(1.05);
+}
+#booksGrid.list-view .list-actions .btn-download {
+    color: var(--c-success);
+    border-color: var(--c-success);
+}
+#booksGrid.list-view .list-actions .btn-download:hover {
+    background: var(--c-success);
+    color: var(--c-inverse);
+}
+#booksGrid.list-view .list-actions .btn-read {
+    color: var(--c-primary);
+    border-color: var(--c-primary);
+}
+#booksGrid.list-view .list-actions .btn-read:hover {
+    background: var(--c-primary);
+    color: var(--c-inverse);
+}
+#booksGrid.list-view .list-actions .btn-favorite {
+    color: var(--c-danger);
+    border-color: var(--c-danger);
+}
+#booksGrid.list-view .list-actions .btn-favorite:hover {
+    background: var(--c-danger);
+    color: var(--c-inverse);
+}
+#booksGrid.list-view .list-actions .btn-favorite.active {
+    background: var(--c-danger);
+    color: var(--c-inverse);
+}
+#booksGrid.list-view .list-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.65rem;
+    color: var(--c-soft);
+    flex-shrink: 0;
+}
+#booksGrid.list-view .list-meta .badge {
+    font-size: 0.55rem;
+    padding: 1px 6px;
+}
+
+/* Адаптивность списка */
+@media (max-width: 768px) {
+    #booksGrid.list-view .book-card { max-height: 80px; min-height: 65px; }
+    #booksGrid.list-view .book-cover-wrapper { width: 55px !important; min-height: 65px; max-height: 80px; }
+    #booksGrid.list-view .book-cover-img { width: 55px !important; min-height: 65px; max-height: 80px; }
+    #booksGrid.list-view .book-cover-placeholder { width: 55px !important; min-height: 65px; max-height: 80px; }
+    #booksGrid.list-view .card-body { padding: 4px 10px !important; min-height: 65px; max-height: 80px; gap: 6px; }
+    #booksGrid.list-view .card-body .card-title { font-size: 0.8rem; }
+    #booksGrid.list-view .card-body .card-text { font-size: 0.65rem; }
+    #booksGrid.list-view .list-meta { display: none; }
+    #booksGrid.list-view .list-actions .btn { padding: 2px 6px; font-size: 0.6rem; }
+}
+@media (max-width: 576px) {
+    #booksGrid.list-view .book-card { max-height: 70px; min-height: 55px; }
+    #booksGrid.list-view .book-cover-wrapper { width: 45px !important; min-height: 55px; max-height: 70px; }
+    #booksGrid.list-view .book-cover-img { width: 45px !important; min-height: 55px; max-height: 70px; }
+    #booksGrid.list-view .book-cover-placeholder { width: 45px !important; min-height: 55px; max-height: 70px; }
+    #booksGrid.list-view .book-cover-placeholder i { font-size: 0.9rem; }
+    #booksGrid.list-view .card-body { padding: 3px 8px !important; min-height: 55px; max-height: 70px; gap: 4px; }
+    #booksGrid.list-view .card-body .card-title { font-size: 0.7rem; }
+    #booksGrid.list-view .card-body .card-text { font-size: 0.6rem; }
+    #booksGrid.list-view .book-rating-mini { font-size: 0.55rem; }
+    #booksGrid.list-view .list-actions .btn { padding: 1px 4px; font-size: 0.55rem; }
+    #booksGrid.list-view .list-actions { padding-left: 4px; gap: 2px; }
+}
+
+/* ============================================
+   АНИМАЦИИ / ЗАГРУЗКА
+   ============================================ */
+.book-item.loading { opacity: 0; transform: scale(0.95); }
+.book-item.loaded { animation: fadeInUp 0.4s ease forwards; }
+.book-item { animation: fadeInUp 0.4s ease forwards; }
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px) scale(0.95); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+#loadingIndicator .spinner-border { width: 40px; height: 40px; }
+#loadMoreBtn { transition: all 0.3s ease; }
+#loadMoreBtn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px var(--c-shadow-strong); }
+#endMessage { opacity: 0.7; font-size: 0.9rem; }
+
+/* ============================================
+   ГЛАВНАЯ — HERO
+   ============================================ */
+.hero-section {
+    background: linear-gradient(135deg, #477ac4 10%, #433a4b 100%);
+    padding: 30px 0;
+    margin-bottom: 30px;
+    border-radius: 16px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    min-height: 200px;
+}
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 400px;
+    height: 400px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50%;
+    pointer-events: none;
+}
+.hero-section .display-4 { font-weight: 700; font-size: 2.2rem; position: relative; z-index: 1; }
+.hero-section .lead { font-size: 1rem; opacity: 0.9; position: relative; z-index: 1; }
+.hero-section .search-box { max-width: 450px; margin: 0 auto; position: relative; z-index: 1; }
+.hero-section .search-box .input-group .form-control {
+    border-radius: 30px 0 0 30px;
+    border: none;
+    padding: 10px 18px;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 15px var(--c-shadow);
+}
+.hero-section .search-box .input-group .btn {
+    border-radius: 0 30px 30px 0;
+    padding: 10px 20px;
+    background: var(--c-surface);
+    color: #667eea;
+    font-weight: 600;
+    border: none;
+}
+.hero-section .search-box .input-group .btn:hover {
+    background: var(--c-surface-2);
+    color: #764ba2;
+}
+
+/* Выпадающий список hero */
+.hero-suggestions {
+    position: fixed;
+    background: var(--c-surface);
+    border-radius: 12px;
+    max-height: 480px;
+    overflow-y: auto;
+    z-index: 2000;
+    box-shadow: 0 20px 50px var(--c-shadow-strong);
+    animation: heroSuggestionsFadeIn 0.15s ease;
+}
+@keyframes heroSuggestionsFadeIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.hero-suggestion-group {
+    padding: 8px 16px 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--c-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: var(--c-surface-2);
+}
+.hero-suggestion-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    color: var(--c-heading);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border-bottom: 1px solid var(--c-border-soft);
+}
+.hero-suggestion-item:last-child { border-bottom: none; }
+.hero-suggestion-item:hover,
+.hero-suggestion-item.active {
+    background: var(--c-surface-2);
+    color: var(--c-link-hover);
+    text-decoration: none;
+    padding-left: 20px;
+}
+.hero-suggestion-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: var(--c-surface-3);
+    flex-shrink: 0;
+}
+.hero-suggestion-icon.author { background: #e8f5e9; color: #2e7d32; }
+.hero-suggestion-icon.series { background: #e3f2fd; color: #1565c0; }
+.hero-suggestion-icon.title  { background: #f3e5f5; color: #6a1b9a; }
+.hero-suggestion-icon.genre  { background: #fff8e1; color: #ef6c00; }
+.hero-suggestion-content { flex-grow: 1; min-width: 0; }
+.hero-suggestion-label {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--c-heading);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.hero-suggestion-meta { font-size: 0.75rem; color: var(--c-muted); margin-top: 2px; }
+.hero-suggestion-badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: var(--c-surface-3);
+    color: var(--c-muted);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+.hero-suggestion-badge.highlight { background: var(--c-primary); color: var(--c-inverse); }
+.hero-suggestion-all {
+    padding: 12px 16px;
+    text-align: center;
+    background: var(--c-surface-2);
+    color: var(--c-primary);
+    font-weight: 600;
+    font-size: 0.85rem;
+    border-top: 1px solid var(--c-border-soft);
+    cursor: pointer;
+}
+.hero-suggestion-all:hover { background: var(--c-surface-active); }
+
+.search-suggestions-dropdown {
+    position: fixed;
+    background: var(--c-surface);
+    border-radius: 10px;
+    max-height: 400px;
+    overflow-y: auto;
+    z-index: 2000;
+    box-shadow: 0 15px 40px var(--c-shadow-strong);
+    animation: heroSuggestionsFadeIn 0.15s ease;
+}
+
+/* Карусель обложек */
+.random-covers {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    perspective: 1000px;
+    padding: 10px 0;
+}
+.random-cover-link {
+    display: block;
+    width: 70px;
+    height: 98px;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 8px 25px var(--c-shadow-strong);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    animation: floatBooks 3s ease-in-out infinite;
+    flex-shrink: 0;
+}
+.random-cover-link:hover {
+    transform: translateY(-10px) scale(1.05);
+    box-shadow: 0 15px 40px var(--c-shadow-strong);
+    z-index: 10;
+}
+.random-cover-img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes floatBooks {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+.random-cover-link:nth-child(1) { animation-delay: 0s; }
+.random-cover-link:nth-child(2) { animation-delay: 0.5s; }
+.random-cover-link:nth-child(3) { animation-delay: 1s; }
+.random-cover-link:nth-child(4) { animation-delay: 1.5s; }
+.random-cover-link:nth-child(5) { animation-delay: 2s; }
+
+/* ============================================
+   КАРТОЧКИ КНИГ
+   ============================================ */
+.book-card {
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--c-surface);
+    height: 100%;
+}
+.book-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 15px 40px var(--c-shadow) !important;
+}
+.book-cover-wrapper {
+    position: relative;
+    overflow: hidden;
+    background: var(--c-surface-2);
+    aspect-ratio: 2/3;
+}
+.book-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s ease;
+}
+.book-card:hover .book-cover-img { transform: scale(1.03); }
+.book-cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+}
+.cover-actions {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    background: var(--c-overlay);
+    padding: 6px 10px;
+    border-radius: 30px;
+    backdrop-filter: blur(8px);
+    z-index: 5;
+}
+.book-cover-wrapper:hover .cover-actions {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+.cover-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 12px;
+    border: none;
+    transition: all 0.2s ease;
+}
+.cover-btn:hover { transform: scale(1.1); }
+.format-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 9px;
+    padding: 2px 8px;
+    background: rgba(0,0,0,0.75) !important;
+    border-radius: 12px;
+    letter-spacing: 0.5px;
+    z-index: 2;
+}
+.archive-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    font-size: 9px;
+    padding: 2px 6px;
+    background: rgba(0,0,0,0.5) !important;
+    border-radius: 12px;
+    z-index: 2;
+}
+.read-badge {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    font-size: 9px;
+    padding: 2px 8px;
+    background: rgba(25, 135, 84, 0.92) !important;
+    color: #fff;
+    border-radius: 12px;
+    letter-spacing: 0.3px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.read-badge i { font-size: 9px; }
+.volume-badge {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    font-size: 9px;
+    padding: 2px 8px;
+    background: rgba(13, 110, 253, 0.92) !important;
+    color: #fff;
+    border-radius: 12px;
+    letter-spacing: 0.3px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.volume-badge i { font-size: 9px; }
+
+/* --- Карточка-заглушка отсутствующего тома серии --- */
+.missing-volume .missing-card {
+    border: 1px dashed var(--c-border);
+    background: var(--c-surface-2);
+    box-shadow: none !important;
+}
+.missing-volume .missing-card:hover {
+    transform: none;
+    box-shadow: none !important;
+}
+.missing-cover {
+    background: repeating-linear-gradient(
+        45deg,
+        var(--c-surface-2),
+        var(--c-surface-2) 10px,
+        var(--c-surface-3) 10px,
+        var(--c-surface-3) 20px
+    );
+}
+.missing-cover .book-cover-placeholder {
+    background: transparent;
+}
+.missing-badge {
+    background: rgba(108, 117, 125, 0.92) !important;
+}
+.missing-volume .card-title {
+    font-weight: 600;
+}
+
+/* ============================================
+   ПРОДОЛЖИТЬ ЧТЕНИЕ
+   ============================================ */
+.continue-reading {
+    background: var(--c-surface-2);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 30px;
+    border: 1px solid var(--c-border-soft);
+}
+.continue-reading .section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--c-heading);
+}
+.continue-card {
+    border: none;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    background: var(--c-surface);
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+.continue-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px var(--c-shadow);
+    text-decoration: none;
+    color: inherit;
+}
+.continue-card .card-img-top { height: 140px; object-fit: cover; }
+.continue-card .progress { height: 4px; border-radius: 2px; }
+
+/* ============================================
+   УМНЫЕ ПОЛКИ (Smart Shelves)
+   ============================================ */
+.smart-shelf {
+    background: var(--c-surface-2);
+    border-radius: 16px;
+    padding: 16px 20px;
+    border: 1px solid var(--c-border-soft);
+}
+.smart-shelf .section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--c-heading);
+}
+.shelf-scroller {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+}
+.shelf-scroller::-webkit-scrollbar { height: 8px; }
+.shelf-scroller::-webkit-scrollbar-thumb {
+    background: var(--c-border-soft);
+    border-radius: 4px;
+}
+.shelf-card {
+    flex: 0 0 auto;
+    width: 132px;
+    scroll-snap-align: start;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease;
+}
+.shelf-card:hover { transform: translateY(-3px); text-decoration: none; color: inherit; }
+.shelf-card-cover {
+    position: relative;
+    display: block;
+    width: 132px;
+    height: 190px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--c-surface);
+    box-shadow: 0 4px 14px var(--c-shadow);
+}
+.shelf-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-card-cover .format-badge {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    font-size: 0.65rem;
+    opacity: 0.9;
+}
+.shelf-card-title {
+    margin-top: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.shelf-card-author {
+    font-size: 0.72rem;
+    color: var(--c-text-muted, #888);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.shelf-card-noimg::after {
+    content: "\f02d";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2rem;
+    color: var(--c-border-soft);
+}
+@media (max-width: 575.98px) {
+    .shelf-card, .shelf-card-cover { width: 108px; }
+    .shelf-card-cover { height: 156px; }
+}
+
+/* ============================================
+   ЖАНРЫ
+   ============================================ */
+.genre-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin-top: 4px;
+}
+.genre-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    background: var(--c-surface-2);
+    border: 1px solid var(--c-border-soft);
+    border-radius: 20px;
+    color: var(--c-text-strong);
+    text-decoration: none;
+    transition: all 0.2s ease;
+    font-weight: 500;
+    line-height: 1.4;
+}
+.genre-tag:hover {
+    background: var(--c-surface-active);
+    border-color: var(--c-border);
+    color: var(--c-primary);
+    transform: translateY(-1px);
+    text-decoration: none;
+    box-shadow: 0 2px 8px var(--c-shadow);
+}
+.genre-tag.active {
+    background: var(--c-primary);
+    border-color: var(--c-primary);
+    color: var(--c-inverse);
+}
+.genre-tag.active:hover {
+    background: var(--c-primary-hover);
+    border-color: var(--c-primary-hover);
+    color: var(--c-inverse);
+}
+.genre-tag .genre-count {
+    font-size: 0.6rem;
+    background: rgba(0,0,0,0.08);
+    padding: 0 5px;
+    border-radius: 10px;
+    font-weight: 600;
+    min-width: 18px;
+    text-align: center;
+}
+.genre-tag.active .genre-count {
+    background: rgba(255,255,255,0.2);
+    color: var(--c-inverse);
+}
+@media (max-width: 768px) {
+    .genre-cloud { gap: 4px 6px; }
+    .genre-tag { padding: 2px 8px; font-size: 0.8rem !important; }
+    .genre-tag .genre-count { font-size: 0.5rem; min-width: 14px; }
+}
+
+/* ============================================
+   АВТОРЫ
+   ============================================ */
+.author-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin-top: 4px;
+}
+.author-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    background: #f0f7f0;
+    border: 1px solid #d4e8d4;
+    border-radius: 20px;
+    color: #2d5a2d;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    font-weight: 500;
+    line-height: 1.4;
+}
+.author-tag:hover {
+    background: #e0f0e0;
+    border-color: #b8d4b8;
+    color: #1a7a1a;
+    transform: translateY(-1px);
+    text-decoration: none;
+}
+.author-tag.active {
+    background: var(--c-success);
+    border-color: var(--c-success);
+    color: var(--c-inverse);
+}
+.author-tag .author-count {
+    font-size: 0.6rem;
+    background: rgba(0,0,0,0.08);
+    padding: 0 5px;
+    border-radius: 10px;
+    font-weight: 600;
+    min-width: 18px;
+    text-align: center;
+}
+.author-tag.active .author-count {
+    background: rgba(255,255,255,0.2);
+    color: var(--c-inverse);
+}
+
+/* ============================================
+   ФУТЕР
+   ============================================ */
+.footer {
+    background: #2c3e50;
+    margin-top: 3rem;
+}
+.btn-floating {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    display: none;
+    z-index: 1000;
+    box-shadow: 0 2px 10px var(--c-shadow);
+    transition: all 0.3s ease;
+}
+.btn-floating:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 15px var(--c-shadow-strong);
+}
+.footer a { transition: opacity 0.3s ease; }
+.footer a:hover { opacity: 1 !important; transform: translateY(-2px); }
+.border-light { border-color: rgba(255,255,255,0.1) !important; }
+.notification-alert { animation: slideIn 0.3s ease; }
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+}
+@keyframes fa-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+@media (max-width: 768px) {
+    .footer { text-align: center; }
+    .btn-floating { width: 40px; height: 40px; bottom: 15px; right: 15px; }
+    .footer .d-flex { justify-content: center; }
+}
+
+/* ============================================
+   СТРАНИЦА КНИГИ
+   ============================================ */
+.fb2-converter {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--c-surface-2);
+    border-radius: 8px;
+    border: 1px solid var(--c-border);
+}
+.fb2-converter .progress { height: 20px; margin: 10px 0; display: none; }
+.fb2-converter .progress-bar { width: 0%; transition: width 0.3s; }
+#converterStatus { margin-top: 10px; }
+
+body.page-book_detail .table th {
+    width: 60%;
+    font-weight: 500;
+    color: var(--c-text-strong);
+}
+body.page-book_detail .table td { width: 40%; }
+.progress { border-radius: 12px; overflow: hidden; }
+.progress-bar { transition: width 0.6s ease; font-weight: 600; }
+.badge { font-size: 0.9rem; padding: 0.5rem 0.75rem; }
+.card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 4px 15px var(--c-shadow) !important; }
+@media (max-width: 768px) {
+    body.page-book_detail .table th { width: 50%; }
+    body.page-book_detail .table td { width: 50%; }
+    body.page-book_detail .btn:not(.btn-floating) { width: 100%; margin: 5px 0 !important; }
+    body.page-book_detail .d-flex { flex-direction: column; }
+}
+.zoom-effect { transition: transform 0.3s ease; }
+.zoom-effect:hover { transform: scale(1.2); }
+
+/* ============================================
+   АДАПТИВНОСТЬ ГЛАВНОЙ
+   ============================================ */
+@media (max-width: 992px) {
+    .hero-section { padding: 25px 0; }
+    .random-cover-link { width: 55px; height: 77px; }
+}
+@media (max-width: 768px) {
+    .hero-section { padding: 20px 0; }
+    .hero-section .display-4 { font-size: 1.6rem; }
+    .hero-section .lead { font-size: 0.9rem; }
+    .random-cover-link { width: 45px; height: 63px; }
+    .continue-card .card-img-top { height: 100px; }
+}
+@media (max-width: 576px) {
+    .random-cover-link { width: 38px; height: 53px; }
+    .random-cover-link:nth-child(n+4) { display: none; }
+}
+
+/* ============================================
+   ИНДИКАТОР РЕЖИМА ЧТЕНИЯ
+   ============================================ */
+.reader-mode-indicator {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    padding: 8px 0;
+    font-size: 0.9rem;
+    text-align: center;
+    position: relative;
+    z-index: 1040;
+    box-shadow: 0 2px 10px var(--c-shadow);
+}
+.reader-mode-indicator i {
+    margin-right: 8px;
+    animation: pulse 2s infinite;
+}
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.6; }
+    100% { opacity: 1; }
+}

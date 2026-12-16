@@ -20,7 +20,7 @@ class DatabaseManager
     }
 
     /**
-     * Получить подробную информацию о БД
+     * Получить подробную информацию о БД.
      */
     public function getInfo()
     {
@@ -33,18 +33,18 @@ class DatabaseManager
             'version' => '',
             'path' => '',
             'status' => 'active',
-            'status_text' => __('admin_db_status_active')
+            'status_text' => __('admin_db_status_active'),
         ];
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 $info['path'] = $dbConfig['path'];
                 $info['size'] = file_exists($info['path']) ? filesize($info['path']) : 0;
                 $info['version'] = $this->db->getConnection()->query('SELECT sqlite_version()')->fetchColumn();
 
                 // Количество таблиц
                 $stmt = $this->db->getConnection()->query(
-                    "SELECT COUNT(*) as count FROM sqlite_master WHERE type='table'"
+                    "SELECT COUNT(*) as count FROM sqlite_master WHERE type='table'",
                 );
                 $info['tables_count'] = $stmt->fetchColumn();
 
@@ -55,15 +55,17 @@ class DatabaseManager
                 }
 
                 // Информация о журнале
-                $stmt = $this->db->getConnection()->query("PRAGMA journal_mode");
+                $stmt = $this->db->getConnection()->query('PRAGMA journal_mode');
                 $info['journal_mode'] = $stmt->fetchColumn();
+                $stmt->closeCursor();
 
             } else { // MySQL
-                $stmt = $this->db->getConnection()->query("SELECT VERSION() as version");
+                $stmt = $this->db->getConnection()->query('SELECT VERSION() as version');
                 $info['version'] = $stmt->fetchColumn();
 
-                $stmt = $this->db->getConnection()->query("SHOW TABLE STATUS");
+                $stmt = $this->db->getConnection()->query('SHOW TABLE STATUS');
                 $tables = $stmt->fetchAll();
+                $stmt->closeCursor();
                 $info['tables_count'] = count($tables);
 
                 foreach ($tables as $table) {
@@ -73,9 +75,11 @@ class DatabaseManager
                 // Информация о сервере
                 $stmt = $this->db->getConnection()->query("SHOW VARIABLES LIKE 'max_allowed_packet'");
                 $info['max_allowed_packet'] = $stmt->fetchColumn(1);
+                $stmt->closeCursor();
 
                 $stmt = $this->db->getConnection()->query("SHOW VARIABLES LIKE 'innodb_buffer_pool_size'");
                 $info['buffer_pool'] = $stmt->fetchColumn(1);
+                $stmt->closeCursor();
             }
 
             // Проверка доступности
@@ -85,7 +89,7 @@ class DatabaseManager
             $info['readable_text'] = $info['is_readable'] ? __('admin_db_readable_yes') : __('admin_db_readable_no');
 
         } catch (Exception $e) {
-            my_log("Error getting DB info: " . $e->getMessage());
+            my_log('Error getting DB info: ' . $e->getMessage());
             $info['status'] = 'error';
             $info['status_text'] = __('admin_db_status_error');
             $info['error'] = $e->getMessage();
@@ -95,25 +99,26 @@ class DatabaseManager
     }
 
     /**
-     * Получить список таблиц с деталями
+     * Получить список таблиц с деталями.
      */
     public function getTables()
     {
         $tables = [];
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 // Получаем список таблиц
                 $stmt = $this->db->getConnection()->query(
-                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
                 );
                 $rows = $stmt->fetchAll();
+                $stmt->closeCursor();
 
                 foreach ($rows as $row) {
                     $name = $row['name'];
 
                     // Пропускаем системные таблицы SQLite
-                    if (strpos($name, 'sqlite_') === 0) {
+                    if (0 === strpos($name, 'sqlite_')) {
                         continue;
                     }
 
@@ -127,7 +132,7 @@ class DatabaseManager
 
                     // Информация об индексах
                     $stmt2 = $this->db->getConnection()->prepare(
-                        "SELECT COUNT(*) as idx_count FROM sqlite_master WHERE type='index' AND tbl_name = ?"
+                        "SELECT COUNT(*) as idx_count FROM sqlite_master WHERE type='index' AND tbl_name = ?",
                     );
                     $stmt2->execute([$name]);
                     $indexes = $stmt2->fetchColumn();
@@ -137,12 +142,12 @@ class DatabaseManager
                         'rows' => $count,
                         'size' => $size,
                         'indexes' => $indexes,
-                        'engine' => 'SQLite'
+                        'engine' => 'SQLite',
                     ];
                 }
 
             } else {
-                $stmt = $this->db->getConnection()->query("SHOW TABLE STATUS");
+                $stmt = $this->db->getConnection()->query('SHOW TABLE STATUS');
                 while ($row = $stmt->fetch()) {
                     $tables[] = [
                         'name' => $row['Name'],
@@ -154,34 +159,35 @@ class DatabaseManager
                         'collation' => $row['Collation'] ?? 'utf8mb4_unicode_ci',
                         'auto_increment' => $row['Auto_increment'] ?? null,
                         'create_time' => $row['Create_time'] ?? null,
-                        'update_time' => $row['Update_time'] ?? null
+                        'update_time' => $row['Update_time'] ?? null,
                     ];
                 }
             }
         } catch (Exception $e) {
-            my_log("Error getting tables: " . $e->getMessage());
+            my_log('Error getting tables: ' . $e->getMessage());
         }
 
         return $tables;
     }
 
     /**
- * Получить размер SQLite таблицы в байтах
- */
+     * Получить размер SQLite таблицы в байтах.
+     */
     private function getTableSizeSQLite($tableName)
     {
         try {
             // Метод 1: Через анализ страниц базы данных (более точный для SQLite)
             $stmt = $this->db->getConnection()->prepare(
-                "SELECT SUM(pgsize) as size
+                'SELECT SUM(pgsize) as size
              FROM dbstat
-             WHERE name = ? AND aggregate = TRUE"
+             WHERE name = ? AND aggregate = TRUE',
             );
             $stmt->execute([$tableName]);
             $result = $stmt->fetchColumn();
+            $stmt->closeCursor();
 
-            if ($result !== false && $result !== null) {
-                return (int)$result;
+            if (false !== $result && null !== $result) {
+                return (int) $result;
             }
         } catch (Exception $e) {
             // Таблица dbstat может быть недоступна, пробуем альтернативный метод
@@ -208,30 +214,30 @@ class DatabaseManager
             $lengthExpr = implode(' + ', $lengthParts);
 
             $stmt = $this->db->getConnection()->prepare(
-                "SELECT SUM($lengthExpr) as total_size FROM \"$tableName\""
+                "SELECT SUM($lengthExpr) as total_size FROM \"$tableName\"",
             );
             $stmt->execute();
             $size = $stmt->fetchColumn();
+            $stmt->closeCursor();
 
-            return $size ? (int)$size : 0;
+            return $size ? (int) $size : 0;
 
         } catch (Exception $e) {
             my_log("Error calculating table size for $tableName: " . $e->getMessage());
+
             return 0;
         }
     }
 
-
-
     /**
-     * Создать бэкап базы данных
+     * Создать бэкап базы данных.
      */
     public function createBackup()
     {
         $filename = $this->backupDir . '/backup_' . date('Y-m-d_His') . '.';
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 $filename .= 'db';
                 $this->createSqliteBackup($filename);
                 $message = __('admin_db_backup_sqlite_created');
@@ -258,14 +264,15 @@ class DatabaseManager
                 'filename' => basename($filename),
                 'size' => $size,
                 'size_formatted' => $this->formatBytes($size),
-                'message' => $message
+                'message' => $message,
             ];
 
         } catch (Exception $e) {
-            my_log("Backup failed: " . $e->getMessage());
+            my_log('Backup failed: ' . $e->getMessage());
+
             return [
                 'success' => false,
-                'message' => __('admin_db_backup_failed') . ': ' . $e->getMessage()
+                'message' => __('admin_db_backup_failed') . ': ' . $e->getMessage(),
             ];
         }
     }
@@ -305,9 +312,9 @@ class DatabaseManager
             throw new Exception(__('admin_db_backup_create_failed'));
         }
 
-        fwrite($handle, "-- MySQL dump created at " . date('Y-m-d H:i:s') . "\n");
-        fwrite($handle, "-- Database: " . $dbConfig['name'] . "\n");
-        fwrite($handle, "-- PHP Version: " . PHP_VERSION . "\n\n");
+        fwrite($handle, '-- MySQL dump created at ' . date('Y-m-d H:i:s') . "\n");
+        fwrite($handle, '-- Database: ' . $dbConfig['name'] . "\n");
+        fwrite($handle, '-- PHP Version: ' . PHP_VERSION . "\n\n");
 
         fwrite($handle, "SET FOREIGN_KEY_CHECKS=0;\n");
         fwrite($handle, "SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\n");
@@ -325,7 +332,7 @@ class DatabaseManager
     }
 
     /**
-     * Создать дамп одной таблицы
+     * Создать дамп одной таблицы.
      */
     private function dumpTableToFile($handle, $tableName)
     {
@@ -340,8 +347,9 @@ class DatabaseManager
         // Получаем количество записей
         $stmt = $this->db->getConnection()->query("SELECT COUNT(*) as count FROM `$tableName`");
         $totalRows = $stmt->fetchColumn();
+        $stmt->closeCursor();
 
-        if ($totalRows == 0) {
+        if (0 == $totalRows) {
             return;
         }
 
@@ -355,21 +363,23 @@ class DatabaseManager
             $stmt = $this->db->getConnection()->prepare("SELECT * FROM `$tableName` LIMIT ? OFFSET ?");
             $stmt->execute([$limit, $offset]);
             $rows = $stmt->fetchAll(PDO::FETCH_NUM);
+            $stmt->closeCursor();
 
             if (!empty($rows)) {
-                if ($offset == 0) {
+                if (0 == $offset) {
                     fwrite($handle, "INSERT INTO `$tableName` VALUES \n");
                 }
 
                 $values = [];
                 foreach ($rows as $row) {
-                    $escaped = array_map(function ($val) use ($handle) {
-                        if ($val === null) {
+                    $escaped = array_map(function ($val) {
+                        if (null === $val) {
                             return 'NULL';
                         }
+
                         return "'" . addslashes($val) . "'";
                     }, $row);
-                    $values[] = "(" . implode(', ', $escaped) . ")";
+                    $values[] = '(' . implode(', ', $escaped) . ')';
                 }
 
                 if ($offset + $limit >= $totalRows) {
@@ -385,7 +395,7 @@ class DatabaseManager
 
             // Очищаем память
             unset($rows);
-            $this->db->getConnection()->query("DO 1"); // Держим соединение живым
+            $this->db->getConnection()->query('DO 1'); // Держим соединение живым
         }
     }
 
@@ -401,7 +411,7 @@ class DatabaseManager
     }
 
     /**
-     * Удалить старые бэкапы
+     * Удалить старые бэкапы.
      */
     private function cleanupOldBackups($keep = 10)
     {
@@ -423,7 +433,7 @@ class DatabaseManager
     }
 
     /**
-     * Получить список бэкапов
+     * Получить список бэкапов.
      */
     public function getBackups()
     {
@@ -437,7 +447,7 @@ class DatabaseManager
                 'size_formatted' => $this->formatBytes(filesize($file)),
                 'date' => date('Y-m-d H:i:s', filemtime($file)),
                 'timestamp' => filemtime($file),
-                'type' => pathinfo($file, PATHINFO_EXTENSION)
+                'type' => pathinfo($file, PATHINFO_EXTENSION),
             ];
         }
 
@@ -450,7 +460,7 @@ class DatabaseManager
     }
 
     /**
-     * Восстановить из бэкапа
+     * Восстановить из бэкапа.
      */
     public function restoreBackup($filename)
     {
@@ -461,18 +471,19 @@ class DatabaseManager
         }
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 return $this->restoreSqliteBackup($backupFile);
-            } else {
-                return $this->restoreMysqlBackup($backupFile);
             }
+
+            return $this->restoreMysqlBackup($backupFile);
+
         } catch (Exception $e) {
             return ['success' => false, 'message' => __('admin_db_restore_failed') . ': ' . $e->getMessage()];
         }
     }
 
     /**
-     * Восстановить SQLite из бэкапа
+     * Восстановить SQLite из бэкапа.
      */
     private function restoreSqliteBackup($backupFile)
     {
@@ -500,14 +511,14 @@ class DatabaseManager
     }
 
     /**
-     * Восстановить MySQL из бэкапа
+     * Восстановить MySQL из бэкапа.
      */
     private function restoreMysqlBackup($backupFile)
     {
         $dbConfig = Config::getDbConfig();
 
         // Распаковываем если сжато
-        if (pathinfo($backupFile, PATHINFO_EXTENSION) === 'gz') {
+        if ('gz' === pathinfo($backupFile, PATHINFO_EXTENSION)) {
             $gz = gzopen($backupFile, 'rb');
             $sql = '';
             while (!gzeof($gz)) {
@@ -520,32 +531,32 @@ class DatabaseManager
 
         // Выполняем SQL
         $pdo = $this->db->getConnection();
-        $pdo->exec("SET FOREIGN_KEY_CHECKS=0");
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         $pdo->exec($sql);
-        $pdo->exec("SET FOREIGN_KEY_CHECKS=1");
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
         return ['success' => true, 'message' => __('admin_db_restore_success')];
     }
 
     /**
-     * Оптимизировать базу данных
+     * Оптимизировать базу данных.
      */
     public function optimize()
     {
         $results = [];
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 // VACUUM
                 $start = microtime(true);
-                $this->db->getConnection()->exec("VACUUM");
+                $this->db->getConnection()->exec('VACUUM');
                 $results['vacuum_time'] = round(microtime(true) - $start, 2);
 
                 // PRAGMA optimize
-                $this->db->getConnection()->exec("PRAGMA optimize");
+                $this->db->getConnection()->exec('PRAGMA optimize');
 
                 // Анализ
-                $this->db->getConnection()->exec("ANALYZE");
+                $this->db->getConnection()->exec('ANALYZE');
 
                 $before = $this->getInfo()['size'];
                 $after = filesize(Config::getDbConfig()['path']);
@@ -564,39 +575,39 @@ class DatabaseManager
                 }
 
                 // Анализ
-                $this->db->getConnection()->exec("ANALYZE TABLE " . implode(', ', array_column($tables, 'name')));
+                $this->db->getConnection()->exec('ANALYZE TABLE ' . implode(', ', array_column($tables, 'name')));
             }
 
             return [
                 'success' => true,
                 'message' => __('admin_db_optimize_success'),
-                'results' => $results
+                'results' => $results,
             ];
 
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => __('admin_db_optimize_failed') . ': ' . $e->getMessage()
+                'message' => __('admin_db_optimize_failed') . ': ' . $e->getMessage(),
             ];
         }
     }
 
     /**
-     * Проверить целостность базы данных
+     * Проверить целостность базы данных.
      */
     public function checkIntegrity()
     {
         $results = [];
 
         try {
-            if ($this->dbType === 'sqlite') {
-                $stmt = $this->db->getConnection()->query("PRAGMA integrity_check");
+            if ('sqlite' === $this->dbType) {
+                $stmt = $this->db->getConnection()->query('PRAGMA integrity_check');
                 $results['integrity'] = $stmt->fetchColumn();
 
-                $stmt = $this->db->getConnection()->query("PRAGMA foreign_key_check");
+                $stmt = $this->db->getConnection()->query('PRAGMA foreign_key_check');
                 $results['foreign_keys'] = $stmt->fetchAll();
 
-                $status = $results['integrity'] === 'ok' ? __('admin_db_integrity_ok') : __('admin_db_integrity_error');
+                $status = 'ok' === $results['integrity'] ? __('admin_db_integrity_ok') : __('admin_db_integrity_error');
 
             } else {
                 $tables = $this->getTables();
@@ -605,7 +616,7 @@ class DatabaseManager
                     $stmt = $this->db->getConnection()->query("CHECK TABLE `{$table['name']}`");
                     $row = $stmt->fetch();
                     $results[$table['name']] = $row['Msg_text'];
-                    if ($row['Msg_text'] !== 'OK') {
+                    if ('OK' !== $row['Msg_text']) {
                         $allOk = false;
                     }
                 }
@@ -615,41 +626,45 @@ class DatabaseManager
             return [
                 'success' => true,
                 'message' => $status,
-                'results' => $results
+                'results' => $results,
             ];
 
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => __('admin_db_integrity_failed') . ': ' . $e->getMessage()
+                'message' => __('admin_db_integrity_failed') . ': ' . $e->getMessage(),
             ];
         }
     }
 
     /**
-     * Проверить доступность для записи
+     * Проверить доступность для записи.
      */
     private function isWritable()
     {
-        if ($this->dbType === 'sqlite') {
+        if ('sqlite' === $this->dbType) {
             $dbConfig = Config::getDbConfig();
             $dir = dirname($dbConfig['path']);
+
             return is_writable($dir) && (!file_exists($dbConfig['path']) || is_writable($dbConfig['path']));
-        } else {
-            // Для MySQL всегда true если есть соединение
-            return true;
         }
+
+        // Для MySQL всегда true если есть соединение
+        return true;
+
     }
 
     /**
-     * Проверить доступность для чтения
+     * Проверить доступность для чтения.
      */
     private function isReadable()
     {
-        if ($this->dbType === 'sqlite') {
+        if ('sqlite' === $this->dbType) {
             $dbConfig = Config::getDbConfig();
+
             return !file_exists($dbConfig['path']) || is_readable($dbConfig['path']);
         }
+
         return true;
     }
 
@@ -670,14 +685,14 @@ class DatabaseManager
     }
 
     /**
-     * Получить детальную информацию о конкретной таблице
+     * Получить детальную информацию о конкретной таблице.
      */
     public function getTableInfo($tableName)
     {
         $info = [];
 
         try {
-            if ($this->dbType === 'sqlite') {
+            if ('sqlite' === $this->dbType) {
                 // Структура таблицы
                 $stmt = $this->db->getConnection()->query("PRAGMA table_info(\"$tableName\")");
                 $info['columns'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -707,16 +722,16 @@ class DatabaseManager
 
                 // Внешние ключи для MySQL
                 $stmt = $this->db->getConnection()->prepare(
-                    "SELECT * FROM information_schema.KEY_COLUMN_USAGE 
+                    'SELECT * FROM information_schema.KEY_COLUMN_USAGE 
                      WHERE TABLE_SCHEMA = DATABASE() 
                      AND TABLE_NAME = ? 
-                     AND REFERENCED_TABLE_NAME IS NOT NULL"
+                     AND REFERENCED_TABLE_NAME IS NOT NULL',
                 );
                 $stmt->execute([$tableName]);
                 $info['foreign_keys'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
         } catch (Exception $e) {
-            my_log("Error getting table info: " . $e->getMessage());
+            my_log('Error getting table info: ' . $e->getMessage());
             $info['error'] = $e->getMessage();
         }
 

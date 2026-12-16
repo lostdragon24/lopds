@@ -149,3 +149,11 @@ www/collect_sources_PHP.sh
 scanner/build_rpm.sh
 scanner/dedupe_books.sh
 scanner/rebuild_indexes.sh
+mybook.db-shm
+dedupe_books.sh
+mybook.db-wal
+mybook.sqbpro
+rebuild_indexes.sh
+/scanner/build
+/scanner/build
+SCRIPTS/deploy_scanner_to_panel.sh

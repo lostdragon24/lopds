@@ -1,16 +1,21 @@
 <?php
 
-require_once __DIR__.'/../config/config.php';
-require_once __DIR__.'/../lib/Database.php';
-require_once __DIR__.'/../lib/Cache.php';
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only\n");
+}
 
-echo '['.date('Y-m-d H:i:s')."] Обновление кэша топ книг...\n";
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../lib/Database.php';
+require_once __DIR__ . '/../lib/Cache.php';
+
+echo '[' . date('Y-m-d H:i:s') . "] Обновление кэша топ книг...\n";
 
 $db = Database::getInstance();
 $startTime = microtime(true);
 
 // Обновляем топ книги (оптимизированный запрос)
-if (Config::getDbType() === 'mysql') {
+if ('mysql' === Config::getDbType()) {
     $sql = 'SELECT b.id, b.title, b.author, b.series, b.series_number, 
                    b.genre, b.file_type, b.added_date,
                    COALESCE(r_stats.avg_rating, 0) as avg_rating,
@@ -45,7 +50,7 @@ if (Config::getDbType() === 'mysql') {
 $topBooks = $db->getConnection()->query($sql)->fetchAll();
 
 Cache::set('top_rated_all_v3', $topBooks, 'statistics', 1800);
-echo '  ✅ Топ книги обновлены ('.count($topBooks).' книг за '.round(microtime(true) - $startTime, 2)." сек)\n";
+echo '  ✅ Топ книги обновлены (' . count($topBooks) . ' книг за ' . round(microtime(true) - $startTime, 2) . " сек)\n";
 
 // Обновляем статистику (один запрос)
 $startTime = microtime(true);
@@ -53,11 +58,11 @@ if (Config::isMysql()) {
     $sql = "SELECT 
                 (SELECT TABLE_ROWS FROM information_schema.TABLES 
                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'books') as total_books,
-                (SELECT COUNT(DISTINCT author) FROM books USE INDEX (idx_author_count) 
+                (SELECT COUNT(DISTINCT author) FROM books 
                  WHERE author IS NOT NULL AND author != '') as total_authors,
-                (SELECT COUNT(DISTINCT genre) FROM books USE INDEX (idx_genre_count) 
+                (SELECT COUNT(DISTINCT genre) FROM books 
                  WHERE genre IS NOT NULL AND genre != '') as total_genres,
-                (SELECT COUNT(DISTINCT series) FROM books USE INDEX (idx_series_count) 
+                (SELECT COUNT(DISTINCT series) FROM books 
                  WHERE series IS NOT NULL AND series != '') as total_series";
 } else {
     $sql = "SELECT 
@@ -71,6 +76,6 @@ $stmt = $db->getConnection()->query($sql);
 $stats = $stmt->fetch();
 
 Cache::set('collection_stats', $stats, 'statistics', 3600);
-echo '  ✅ Статистика обновлена за '.round(microtime(true) - $startTime, 2)." сек\n";
+echo '  ✅ Статистика обновлена за ' . round(microtime(true) - $startTime, 2) . " сек\n";
 
-echo '['.date('Y-m-d H:i:s')."] Готово\n";
+echo '[' . date('Y-m-d H:i:s') . "] Готово\n";

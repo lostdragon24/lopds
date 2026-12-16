@@ -1,16 +1,14 @@
 # Little OPDS 📚
 
 Утилита для автоматического сканирования и организации коллекции электронных
-книг с веб-интерфейсом и десктоп-клиентом (сканер встроен в клиента).
+книг с веб-интерфейсом.
 
 1.  Сканер электронной библиотеки - написан на языке C.
 2.  Веб Интерфейс написан на PHP с использованием JavaScript (Чтение PDF и EPUB
     с использованием сторонних библиотек написанных на JAVA). Доступны 5 языков
     интерфейса (Русский, Украинский, Белорусский, Казахский и Английский). Язык
-    выбирается автоматически, считывая локаль браузера. Администрирование
-    (управление ) через панель администратора.
-3.  GUI Клиент, скорее это самостоятельное приложение дублирующее код сканера и
-    веб клиента, написан на C++ с использованием QT6
+    выбирается автоматически, считывая локаль браузера (можно самостоятельно переключить). 
+    Администрирование (управление) через панель администратора.
 
 ## ✨ Возможности
 
@@ -18,7 +16,7 @@
 
 * 📁 Автоматическое сканирование директорий с книгами
 * 📦 Работа с архивами: ZIP, RAR, 7Z (извлечение книг без полной распаковки)
-* 📊 Парсинг метаданных: заголовки, авторы, серии, жанры и многое другое
+* 📊 Парсинг метаданных: заголовки, авторы, серии, жанры, описание.
 * 🗄️ Поддержка СУБД: SQLite и MySQL
 * 🔍 Умное сканирование: пропуск не измененных файлов через отслеживание хешей
 * 📝 Логирование всех операций
@@ -33,7 +31,7 @@
 |------|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |FB2   |FictionBook             |✅ Полный парсинг метаданных                                                                                                                                                                        |
 |EPUB  |Electronic Publication  |✅ Полный парсинг метаданных                                                                                                                                                                        |
-|PDF   |Portable Document Format|Частичный парсинг, считывание имени файла как наименования книги. Вебинтерфейс может попытаться получить данные из файла с помощью механизмов операционной системы (pdftotext, Ghostscript, Imagic)|
+|PDF   |Portable Document Format|При наличии в системе pdftotext считывает из pdf данные, в противном случае частичный парсинг, считывание имени файла как наименования книги. Вебинтерфейс может попытаться получить данные из файла с помощью механизмов операционной системы (pdftotext, Ghostscript, Imagic)|
 |MOBI  |Mobipocket              |🚧 В планах                                                                                                                                                                                        |
 |TXT   |Plain Text              |Частичный парсинг, считывание имени файла как наименования книги                                                                                                                                   |
 
@@ -146,7 +144,7 @@ log_level = info           ; debug, info, warning, error
 batch_size = 100
 
 ; Количество потоков (если у вас коллекция размещена не на SSD, то оптимальным
-будет 1 (один) поток, иначе вместо прироста скорости получите метание головки
+будет 1 (один) поток, тогда вместо прироста скорости получите метание головки
 по жесткому диску), иначе количество ядер вашего процессора -1 (для потока
 работающего с БД)
 
@@ -227,7 +225,7 @@ bash
 
 ## 🔄 INPX поддержка
 
-Проект поддерживает импорт библиотечных коллекций в формате INPX:
+Сканер поддерживает импорт библиотечных коллекций в формате INPX (но не учитывает файл structure.info):
 
 ini
 
@@ -287,7 +285,7 @@ LIMIT 10;
 
 ## 🖥 Интерфейсы
 
-### Веб-интерфейс (PHP c реализацией OPDS каталога)
+### Веб-интерфейс (PHP+JavaScript+CSS c реализацией OPDS каталога)
 
 Доступен на 5 языках (Русский, Белорусский, Казахский, Украинский, Английский)
 
@@ -296,40 +294,42 @@ LIMIT 10;
 
 |Интерфейс                                                                                            |Описание                                    |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------|
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/index_searche.png)        |Главная страница - поиск и навигация        |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_info.png)           |Информация о книге - Читать, скачать        |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_read.png)           |Встроенная читалка - чтение прямо в браузере|
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_bokmark_and_citats.png)|Закладки и цитаты                           |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/favorites.png)            |Избранное - личная коллекция                |
-|[https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/ratings.png)|Система рейтингов - оценка книг             |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/bookmarks.png)            |Система закладок - при онлайн чтении        |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/citats.png)              |Цитаты - избранные цитаты...                |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/stats.png)                |Статистика коллекции                        |
-|!(https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dashboard.png)      |Главная страница - панели управления        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/index_searche.png)        |Главная страница - поиск и навигация        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_info.png)           |Информация о книге - Читать, скачать        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_read.png)           |Встроенная читалка - чтение прямо в браузере|
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_bokmark_and_citats.png)|Закладки и цитаты                           |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/favorites.png)            |Избранное - личная коллекция                |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/ratings.png)|Система рейтингов - оценка книг             |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/bookmarks.png)            |Система закладок - при онлайн чтении        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/citats.png)              |Цитаты - избранные цитаты...                |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/stats.png)                |Статистика коллекции                        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dashboard.png)      |Главная страница - панели управления        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_settings.png)      |Основные настройки        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_book_edit.png)      |Управление книгами        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_book_edit2.png)      |Редактирование данных книги        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_book_add.png)      |Добавление книги через WEB интерфейс        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dedup_author.png)      |Дедупликация авторов        |
+|![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dedup_book.png)      |Дедупликация книг        |
 
-### Десктоп-клиент (Qt/C++)
 
-Нативное приложение на Qt6 для удобного управления:
-
-
-|Интерфейс                                       |Описание                                    |
-|------------------------------------------------|--------------------------------------------|
-|!(https://i.postimg.cc/6ppyqTJd/book1.png)      |Главное окно программы                      |
-|!(https://i.postimg.cc/kggBGD3y/scanner-book.png)|Интерфейс сканера - управление сканированием|
-|!(https://i.postimg.cc/GmmHt9wx/settings-book.png)|Окно настроек - конфигурация                |
-|!(https://i.postimg.cc/Z55Cn0tc/reader-book.png)|Встроенная читалка FB2                      |
 
 ### 🔍 Борьба с дубликатами
 
-* **Поле file_hash в таблице books является уникальным**
-  *Это препятствует
-  случайному добавлению стопроцентного дубликата книги.
-  *
-* **Параметр find_dup = yes в конфигурационном файле сканера**
-  *При включении
-  данного параметра в сканере происходит поиск дубликатов по связке полей -
-  Наименование - Автор. Если найденный в базе экземпляр меньше (<10%), то книга заменяется*
-
+* **Поле file\_hash в таблице books является уникальным**   
+  Это препятствует случайному добавлению стопроцентного дубликата книги.   
+    
+* **Параметр find\_dup \= yes в конфигурационном файле сканера**   
+  *При включении данного параметра в сканере происходит поиск дубликатов по связке полей \- Наименование \- Автор.*   
+  *Если найденный в базе экземпляр меньше (\<10%), то книга заменяется*  
+    
+* **Панель управления (WEB)**   
+  **Дедупликация книг** \- поиск и удаление дубликатов книг, два варианта: Точные дубликаты и Похожие названия.   
+  Удаляются только записи в БД, одиночные файлы вне архивов переносятся в /Панель управления/Осиротевшие файлы.   
+  **Дедупликация авторов** \- поиск похожих (Толстой Лев, Толстой Л.Н и т.д.) и объединение.   
+  Книги не удаляются, переносятся в объеденённого автора.
+  **Дедупликация серий** \- поиск похожих серий и их объединение.   
+  Книги не удаляются.
+  
 ### Оптимизация базы данных
 
 Добавьте в crontab для регулярной оптимизации:
@@ -338,6 +338,19 @@ bash
 
 0 2 * * * php /path/to/www/cron/optimize_tables.php >>
 /var/log/library_optimize.log 2>\&1
+
+
+## Проблемы:
+Может быть разрыв соединения с Mysql (MariaDB) из за переполнения FTS индекса.
+
+Решение:   
+/etc/mysql/mariadb.conf.d/50-server.cnf или /etc/my.cnf   
+   
+innodb_ft_cache_size = 67108864   
+innodb_ft_total_cache_size = 536870912   
+max_allowed_packet = 268435456   
+wait_timeout = 600   
+   
 
 ## 📄 Лицензия
 

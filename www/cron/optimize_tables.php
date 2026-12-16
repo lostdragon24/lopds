@@ -2,23 +2,28 @@
 
 // cron/optimize_tables.php
 
-// Определяем константу, чтобы config.php знал, что это не прямой доступ
-define('LOPDS_ROOT', __DIR__.'/..');
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only\n");
+}
 
-require_once __DIR__.'/../config/config.php';
-require_once __DIR__.'/../lib/Database.php';
-require_once __DIR__.'/../lib/Cache.php';
+// Определяем константу, чтобы config.php знал, что это не прямой доступ
+define('LOPDS_ROOT', __DIR__ . '/..');
+
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../lib/Database.php';
+require_once __DIR__ . '/../lib/Cache.php';
 
 $db = Database::getInstance();
 $dbType = Config::getDbType();
 
 echo "=====================================\n";
-echo 'ОПТИМИЗАЦИЯ БАЗЫ ДАННЫХ ('.strtoupper($dbType).")\n";
+echo 'ОПТИМИЗАЦИЯ БАЗЫ ДАННЫХ (' . strtoupper($dbType) . ")\n";
 echo "=====================================\n";
-echo 'Старт: '.date('Y-m-d H:i:s')."\n\n";
+echo 'Старт: ' . date('Y-m-d H:i:s') . "\n\n";
 
 // Логируем запуск
-my_log('['.date('Y-m-d H:i:s').'] Запуск полной оптимизации БД');
+my_log('[' . date('Y-m-d H:i:s') . '] Запуск полной оптимизации БД');
 
 try {
     // ========== 1. ОПТИМИЗАЦИЯ В ЗАВИСИМОСТИ ОТ ТИПА БД ==========
@@ -26,93 +31,49 @@ try {
         echo "MySQL оптимизация:\n";
         echo "------------------\n";
 
-        // 1.1 Создаем индексы для таблицы books (если нет)
-        $indexes = [
-            'idx_author' => 'author(100)',
-            'idx_title' => 'title(100)',
-            'idx_genre' => 'genre(50)',
-            'idx_series' => 'series(100)',
-            'idx_added_date' => 'added_date',
-            'idx_year' => 'year',
-            'idx_author_added' => 'author(100), added_date',
-            'idx_author_count' => 'author(100)',
-            'idx_genre_count' => 'genre(50)',
-            'idx_series_count' => 'series(100)',
-        ];
+        // 1.1-1.3 Индексы — из единого реестра (lib/DbIndexes.php), чтобы
+        // список не расходился со сканером и install-скриптом.
+        require_once __DIR__ . '/../lib/DbIndexes.php';
 
-        echo "\nПроверка индексов books:\n";
-
-        // Получаем существующие индексы
-        $existingIndexes = [];
-        $stmt = $db->getConnection()->query('SHOW INDEX FROM books');
-        while ($row = $stmt->fetch()) {
-            $existingIndexes[$row['Key_name']] = true;
-        }
-
-        foreach ($indexes as $name => $columns) {
-            if (!isset($existingIndexes[$name])) {
-                try {
-                    $db->getConnection()->exec("CREATE INDEX $name ON books ($columns)");
-                    echo "  ✅ Создан индекс: $name ($columns)\n";
-                } catch (Exception $e) {
-                    echo "  ❌ Ошибка создания $name: ".$e->getMessage()."\n";
+        // Удаляем устаревшие индексы (дубликаты по столбцам).
+        foreach (DbIndexes::legacyIndexes('mysql') as $name => $table) {
+            $exists = false;
+            foreach ($db->getConnection()->query("SHOW INDEX FROM `{$table}`")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                if ($name === $row['Key_name']) {
+                    $exists = true;
+                    break;
                 }
-            } else {
-                echo "  ✓ Индекс уже существует: $name\n";
+            }
+            if ($exists) {
+                try {
+                    $db->getConnection()->exec("DROP INDEX `{$name}` ON `{$table}`");
+                    echo "  🗑  Удалён устаревший индекс: $name ($table)\n";
+                } catch (Exception $e) {
+                    echo "  ❌ Ошибка удаления $name: " . $e->getMessage() . "\n";
+                }
             }
         }
 
-        // 1.2 Индексы для book_ratings
-        echo "\nПроверка индексов book_ratings:\n";
-        $ratingIndexes = [
-            'idx_book_rating_book' => 'book_id',
-            'idx_book_rating_user' => 'user_ip',
-            'idx_book_rating_composite' => 'book_id, rating',
-        ];
+        $statements = DbIndexes::createStatements('mysql');
 
         $existingIndexes = [];
-        $stmt = $db->getConnection()->query('SHOW INDEXES FROM book_ratings');
-        while ($row = $stmt->fetch()) {
-            $existingIndexes[$row['Key_name']] = true;
-        }
-
-        foreach ($ratingIndexes as $name => $columns) {
-            if (!isset($existingIndexes[$name])) {
-                try {
-                    $db->getConnection()->exec("CREATE INDEX $name ON book_ratings ($columns)");
-                    echo "  ✅ Создан индекс: $name ($columns)\n";
-                } catch (Exception $e) {
-                    echo "  ❌ Ошибка создания $name: ".$e->getMessage()."\n";
-                }
-            } else {
-                echo "  ✓ Индекс уже существует: $name\n";
+        foreach (array_unique(array_column($statements, 'table')) as $table) {
+            foreach ($db->getConnection()->query("SHOW INDEX FROM `{$table}`")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $existingIndexes[$table][$row['Key_name']] = true;
             }
         }
 
-        // 1.3 Индексы для book_favorites
-        echo "\nПроверка индексов book_favorites:\n";
-        $favIndexes = [
-            'idx_favorite_book' => 'book_id',
-            'idx_favorite_user' => 'user_ip',
-            'idx_favorite_composite' => 'book_id, user_ip',
-        ];
-
-        $existingIndexes = [];
-        $stmt = $db->getConnection()->query('SHOW INDEXES FROM book_favorites');
-        while ($row = $stmt->fetch()) {
-            $existingIndexes[$row['Key_name']] = true;
-        }
-
-        foreach ($favIndexes as $name => $columns) {
-            if (!isset($existingIndexes[$name])) {
-                try {
-                    $db->getConnection()->exec("CREATE INDEX $name ON book_favorites ($columns)");
-                    echo "  ✅ Создан индекс: $name ($columns)\n";
-                } catch (Exception $e) {
-                    echo "  ❌ Ошибка создания $name: ".$e->getMessage()."\n";
-                }
-            } else {
-                echo "  ✓ Индекс уже существует: $name\n";
+        echo "\nПроверка индексов:\n";
+        foreach ($statements as $s) {
+            if (isset($existingIndexes[$s['table']][$s['name']])) {
+                echo "  ✓ Индекс уже существует: {$s['name']}\n";
+                continue;
+            }
+            try {
+                $db->getConnection()->exec($s['sql']);
+                echo "  ✅ Создан индекс: {$s['name']} ({$s['columns']})\n";
+            } catch (Exception $e) {
+                echo "  ❌ Ошибка создания {$s['name']}: " . $e->getMessage() . "\n";
             }
         }
 
@@ -127,7 +88,7 @@ try {
                 $db->getConnection()->exec("ANALYZE TABLE $table");
                 echo "  ✅ Статистика таблицы $table обновлена\n";
             } catch (Exception $e) {
-                echo "  ❌ Ошибка оптимизации $table: ".$e->getMessage()."\n";
+                echo "  ❌ Ошибка оптимизации $table: " . $e->getMessage() . "\n";
             }
         }
     } elseif ('sqlite' === $dbType) {
@@ -148,36 +109,21 @@ try {
                 $db->getConnection()->exec($pragma);
                 echo "  ✅ $pragma\n";
             } catch (Exception $e) {
-                echo '  ❌ Ошибка: '.$e->getMessage()."\n";
+                echo '  ❌ Ошибка: ' . $e->getMessage() . "\n";
             }
         }
 
-        // 2.2 Создание индексов для SQLite
+        // 2.2 Создание индексов для SQLite — из единого реестра.
         echo "\nСоздание индексов:\n";
 
-        $sqliteIndexes = [
-            'CREATE INDEX IF NOT EXISTS idx_books_author ON books(author)',
-            'CREATE INDEX IF NOT EXISTS idx_books_title ON books(title)',
-            'CREATE INDEX IF NOT EXISTS idx_books_genre ON books(genre)',
-            'CREATE INDEX IF NOT EXISTS idx_books_series ON books(series)',
-            'CREATE INDEX IF NOT EXISTS idx_books_added_date ON books(added_date)',
-            'CREATE INDEX IF NOT EXISTS idx_books_year ON books(year)',
+        require_once __DIR__ . '/../lib/DbIndexes.php';
 
-            'CREATE INDEX IF NOT EXISTS idx_book_ratings_book_id ON book_ratings(book_id)',
-            'CREATE INDEX IF NOT EXISTS idx_book_ratings_user_ip ON book_ratings(user_ip)',
-            'CREATE INDEX IF NOT EXISTS idx_book_ratings_composite ON book_ratings(book_id, rating)',
-
-            'CREATE INDEX IF NOT EXISTS idx_book_favorites_book_id ON book_favorites(book_id)',
-            'CREATE INDEX IF NOT EXISTS idx_book_favorites_user_ip ON book_favorites(user_ip)',
-            'CREATE INDEX IF NOT EXISTS idx_book_favorites_composite ON book_favorites(book_id, user_ip)',
-        ];
-
-        foreach ($sqliteIndexes as $sql) {
+        foreach (DbIndexes::createStatements('sqlite') as $s) {
             try {
-                $db->getConnection()->exec($sql);
-                echo "  ✅ $sql\n";
+                $db->getConnection()->exec($s['sql']);
+                echo "  ✅ {$s['name']}\n";
             } catch (Exception $e) {
-                echo '  ❌ Ошибка: '.$e->getMessage()."\n";
+                echo '  ❌ Ошибка ' . $s['name'] . ': ' . $e->getMessage() . "\n";
             }
         }
 
@@ -187,7 +133,7 @@ try {
             $db->getConnection()->exec('VACUUM');
             echo "  ✅ База данных сжата\n";
         } catch (Exception $e) {
-            echo '  ❌ Ошибка VACUUM: '.$e->getMessage()."\n";
+            echo '  ❌ Ошибка VACUUM: ' . $e->getMessage() . "\n";
         }
     }
 
@@ -218,7 +164,7 @@ try {
         $deleted = $stmt->rowCount();
         echo "  ✅ Удалено $deleted записей избранного для несуществующих книг\n";
     } catch (Exception $e) {
-        echo '  ❌ Ошибка очистки: '.$e->getMessage()."\n";
+        echo '  ❌ Ошибка очистки: ' . $e->getMessage() . "\n";
     }
 
     // 3.2 Обновление кэша
@@ -231,13 +177,13 @@ try {
         // Удаляем файловый кэш
         $cacheDir = Config::getCacheDir();
         if (is_dir($cacheDir)) {
-            $files = glob($cacheDir.'/*');
+            $files = glob($cacheDir . '/*');
             foreach ($files as $file) {
                 if (is_file($file)) {
                     unlink($file);
                 }
             }
-            echo '  ✅ Файловый кэш очищен ('.count($files)." файлов)\n";
+            echo '  ✅ Файловый кэш очищен (' . count($files) . " файлов)\n";
         }
 
         // Прогреваем кэш для топ книг
@@ -260,7 +206,7 @@ try {
 
         Cache::set('top_rated_all_v3', $topBooks, 'statistics', 1800);
         $time = microtime(true) - $start;
-        echo '  ✅ Кэш топ книг обновлен ('.round($time, 2)." сек)\n";
+        echo '  ✅ Кэш топ книг обновлен (' . round($time, 2) . " сек)\n";
 
         // Статистика
         $start = microtime(true);
@@ -273,9 +219,9 @@ try {
 
         Cache::set('collection_stats', $stats, 'statistics', 3600);
         $time = microtime(true) - $start;
-        echo '  ✅ Кэш статистики обновлен ('.round($time, 2)." сек)\n";
+        echo '  ✅ Кэш статистики обновлен (' . round($time, 2) . " сек)\n";
     } catch (Exception $e) {
-        echo '  ❌ Ошибка обновления кэша: '.$e->getMessage()."\n";
+        echo '  ❌ Ошибка обновления кэша: ' . $e->getMessage() . "\n";
     }
 
     // ========== 4. ИТОГ ==========
@@ -297,18 +243,18 @@ try {
         ");
 
         while ($row = $stmt->fetch()) {
-            echo $row['table_name'].': '.$row['size_mb'].' MB, '.number_format($row['table_rows'])." строк\n";
+            echo $row['table_name'] . ': ' . $row['size_mb'] . ' MB, ' . number_format($row['table_rows']) . " строк\n";
         }
     }
 
     $totalTime = microtime(true) - $_SERVER['REQUEST_TIME_FLOAT'];
-    echo "\nВремя выполнения: ".round($totalTime, 2)." сек\n";
-    echo 'Завершено: '.date('Y-m-d H:i:s')."\n";
+    echo "\nВремя выполнения: " . round($totalTime, 2) . " сек\n";
+    echo 'Завершено: ' . date('Y-m-d H:i:s') . "\n";
 
-    my_log('['.date('Y-m-d H:i:s').'] Оптимизация завершена за '.round($totalTime, 2).' сек');
+    my_log('[' . date('Y-m-d H:i:s') . '] Оптимизация завершена за ' . round($totalTime, 2) . ' сек');
 } catch (Exception $e) {
-    my_log('['.date('Y-m-d H:i:s').'] Ошибка при оптимизации: '.$e->getMessage());
-    echo "\n❌ ОШИБКА: ".$e->getMessage()."\n";
+    my_log('[' . date('Y-m-d H:i:s') . '] Ошибка при оптимизации: ' . $e->getMessage());
+    echo "\n❌ ОШИБКА: " . $e->getMessage() . "\n";
 }
 
 echo "\n=====================================\n";

@@ -6,6 +6,11 @@ require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../lib/Database.php';
 require_once __DIR__ . '/../init.php';
 
+if (!Config::isDownloadEnabled()) {
+    http_response_code(403);
+    exit(__('error_download_disabled'));
+}
+
 ini_set('display_errors', 0);
 ini_set('memory_limit', '1024M');
 ini_set('max_execution_time', 300);
@@ -14,19 +19,21 @@ $db = Database::getInstance();
 $pdo = $db->getConnection();
 $deviceId = DEVICE_ID;
 
+//error_log('Device Id: ' . $deviceId);
+
 // Получаем избранные книги
-$stmt = $pdo->prepare("
+$stmt = $pdo->prepare('
     SELECT b.*, f.created_at as favorited_at
     FROM book_favorites f
     INNER JOIN books b ON b.id = f.book_id
     WHERE f.user_ip = :device_id
     ORDER BY f.created_at DESC
-");
+');
 $stmt->execute([':device_id' => $deviceId]);
 $favorites = $stmt->fetchAll();
 
 if (empty($favorites)) {
-    die('У вас нет избранных книг');
+    exit('У вас нет избранных книг');
 }
 
 // Функция для получения размера конкретного файла внутри архива
@@ -37,13 +44,14 @@ function getFileSizeFromArchive($archivePath, $internalPath)
     }
 
     $zip = new ZipArchive();
-    if ($zip->open($archivePath) === true) {
+    if (true === $zip->open($archivePath)) {
         $stat = $zip->statName($internalPath);
         $zip->close();
-        if ($stat !== false) {
+        if (false !== $stat) {
             return $stat['size'];
         }
     }
+
     return 0;
 }
 
@@ -74,7 +82,7 @@ foreach ($favorites as $book) {
                     'path' => $book['archive_path'],
                     'internal' => $book['archive_internal_path'],
                     'name' => $safeName . '.' . $ext,
-                    'size' => $fileSize
+                    'size' => $fileSize,
                 ];
                 $totalSize += $fileSize;
             }
@@ -88,14 +96,14 @@ foreach ($favorites as $book) {
             'type' => 'file',
             'path' => $book['file_path'],
             'name' => $safeName . '.' . $ext,
-            'size' => $fileSize
+            'size' => $fileSize,
         ];
         $totalSize += $fileSize;
     }
 }
 
 if (empty($validBooks)) {
-    die('Не найдено доступных файлов для скачивания');
+    exit('Не найдено доступных файлов для скачивания');
 }
 
 // Проверка размера (максимум 500 MB)
@@ -103,27 +111,34 @@ $maxSize = 500 * 1024 * 1024;
 $totalSizeMB = round($totalSize / 1024 / 1024, 1);
 
 if ($totalSize > $maxSize) {
-    die("Слишком большой объём: {$totalSizeMB} MB (книг: " . count($validBooks) . "). Максимум 500 MB.");
+    exit("Слишком большой объём: {$totalSizeMB} MB (книг: " . count($validBooks) . '). Максимум 500 MB.');
 }
 
 // Создаём ZIP-архив
 $tempZip = tempnam(sys_get_temp_dir(), 'favorites_');
 $zipName = $tempZip . '.zip';
+
+// tempnam() создаёт пустой файл-заглушку — убираем оба файла при любом выходе.
+register_shutdown_function(function () use ($tempZip, $zipName) {
+    @unlink($tempZip);
+    @unlink($zipName);
+});
+
 $zip = new ZipArchive();
 
-if ($zip->open($zipName, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-    die('Не удалось создать архив');
+if (true !== $zip->open($zipName, ZipArchive::CREATE | ZipArchive::OVERWRITE)) {
+    exit('Не удалось создать архив');
 }
 
 $added = 0;
 
 foreach ($validBooks as $book) {
-    if ($book['type'] === 'file') {
+    if ('file' === $book['type']) {
         $zip->addFile($book['path'], $book['name']);
-        $added++;
-    } elseif ($book['type'] === 'archive') {
+        ++$added;
+    } elseif ('archive' === $book['type']) {
         $archive = new ZipArchive();
-        if ($archive->open($book['path']) === true) {
+        if (true === $archive->open($book['path'])) {
             $content = $archive->getFromName($book['internal']);
             $archive->close();
 
@@ -131,7 +146,7 @@ foreach ($validBooks as $book) {
                 $tempFile = tempnam(sys_get_temp_dir(), 'extract_');
                 file_put_contents($tempFile, $content);
                 $zip->addFile($tempFile, $book['name']);
-                $added++;
+                ++$added;
 
                 register_shutdown_function(function () use ($tempFile) {
                     @unlink($tempFile);
@@ -143,9 +158,9 @@ foreach ($validBooks as $book) {
 
 $zip->close();
 
-if ($added === 0) {
+if (0 === $added) {
     @unlink($zipName);
-    die('Не удалось добавить книги в архив');
+    exit('Не удалось добавить книги в архив');
 }
 
 // Отправляем архив
@@ -155,9 +170,5 @@ header('Content-Length: ' . filesize($zipName));
 header('Cache-Control: private, max-age=0, must-revalidate');
 
 readfile($zipName);
-
-register_shutdown_function(function () use ($zipName) {
-    @unlink($zipName);
-});
 
 exit;

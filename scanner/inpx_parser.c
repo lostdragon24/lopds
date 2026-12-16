@@ -15,6 +15,24 @@
 #define RECORD_SEP1 '\x0D'
 #define RECORD_SEP2 '\x0A'
 
+// Точное чтение из архива: archive_read_data() может вернуть меньше
+// запрошенного, поэтому читаем в цикле. 1 — успех, 0 — ошибка/обрыв.
+static int inpx_read_exact(struct archive *a, void *buf, size_t size) {
+  unsigned char *p = (unsigned char *)buf;
+  size_t got = 0;
+
+  while (got < size) {
+    la_ssize_t r = archive_read_data(a, p + got, size - got);
+    if (r < 0)
+      return 0;
+    if (r == 0)
+      break;
+    got += (size_t)r;
+  }
+
+  return (got == size) ? 1 : 0;
+}
+
 static const char *DEFAULT_STRUCTURE = "AUTHOR;GENRE;TITLE;SERIES;SERNO;FILE;"
                                        "SIZE;LIBID;DEL;EXT;DATE;LANG;KEYWORDS";
 
@@ -46,7 +64,7 @@ void get_inpx_fields(const char *structure_info, TImportContext *ctx) {
 
   // Выделяем память ТОЛЬКО если есть поля
   if (ctx->fields_count > 0) {
-    ctx->fields = malloc(ctx->fields_count * sizeof(TFields));
+    ctx->fields = calloc(ctx->fields_count, sizeof(TFields));
     if (!ctx->fields) {
       ctx->fields_count = 0;
       return;
@@ -197,10 +215,13 @@ void parse_inpx_data(const char *input, TImportContext *ctx,
             }
             *dst = '\0';
 
-            meta->author = malloc(strlen(clean_last) + strlen(clean_first) +
-                                  strlen(clean_middle) + 3);
-            sprintf(meta->author, "%s %s %s", clean_last, clean_first,
-                    clean_middle);
+            size_t author_len = strlen(clean_last) + strlen(clean_first) +
+                                strlen(clean_middle) + 3;
+            meta->author = malloc(author_len);
+            if (meta->author) {
+              snprintf(meta->author, author_len, "%s %s %s", clean_last,
+                       clean_first, clean_middle);
+            }
           } else {
             dst = clean_first;
             for (char *src = first_name;
@@ -209,8 +230,12 @@ void parse_inpx_data(const char *input, TImportContext *ctx,
             }
             *dst = '\0';
 
-            meta->author = malloc(strlen(clean_last) + strlen(clean_first) + 2);
-            sprintf(meta->author, "%s %s", clean_last, clean_first);
+            size_t author_len2 = strlen(clean_last) + strlen(clean_first) + 2;
+            meta->author = malloc(author_len2);
+            if (meta->author) {
+              snprintf(meta->author, author_len2, "%s %s", clean_last,
+                       clean_first);
+            }
           }
         } else {
           char clean_last[100] = {0};
@@ -247,8 +272,10 @@ void parse_inpx_data(const char *input, TImportContext *ctx,
           }
 
           meta->series = malloc(series_len + 1);
-          strncpy(meta->series, series_str, series_len);
-          meta->series[series_len] = '\0';
+          if (meta->series) {
+            strncpy(meta->series, series_str, series_len);
+            meta->series[series_len] = '\0';
+          }
         } else {
           meta->series = strdup(series_str);
         }
@@ -285,8 +312,10 @@ void parse_inpx_data(const char *input, TImportContext *ctx,
         if (first_colon) {
           size_t genre_len = first_colon - genre_str;
           meta->genre = malloc(genre_len + 1);
-          strncpy(meta->genre, genre_str, genre_len);
-          meta->genre[genre_len] = '\0';
+          if (meta->genre) {
+            strncpy(meta->genre, genre_str, genre_len);
+            meta->genre[genre_len] = '\0';
+          }
         } else {
           meta->genre = strdup(genre_str);
         }
@@ -308,6 +337,17 @@ void parse_inpx_data(const char *input, TImportContext *ctx,
     default:
       break;
     }
+  }
+
+  // Сериализовать серию (в INPX она одна) для books.series_all.
+  if (!meta->series_all && meta->series && meta->series[0]) {
+    char numbuf[32];
+    const char *raw = NULL;
+    if (meta->series_number > 0) {
+      snprintf(numbuf, sizeof(numbuf), "%d", meta->series_number);
+      raw = numbuf;
+    }
+    meta->series_all = book_meta_series_all_single(meta->series, raw);
   }
 
   free_csv_fields(fields, field_count);
@@ -339,6 +379,10 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
   }
 
   struct archive *a = archive_read_new();
+  if (!a) {
+    log_message(config, "ERROR", "archive_read_new() failed: out of memory");
+    return 0;
+  }
 
   archive_read_support_format_zip(a);
   archive_read_support_format_all(a);
@@ -363,8 +407,8 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
   int books_imported = 0;
   int files_processed = 0;
   int total_entries = 0;
-  char archive_path[512];
-  char zip_filename[256];
+  char archive_path[512] = {0};
+  char zip_filename[256] = {0};
 
   log_message(config, "DEBUG", "Reading archive contents...");
 
@@ -373,6 +417,11 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
     const char *filename = archive_entry_pathname(entry);
     long long size = archive_entry_size(entry);
     int filetype = archive_entry_filetype(entry);
+
+    if (!filename) {
+      archive_read_data_skip(a);
+      continue;
+    }
 
     log_message(config, "DEBUG", "Archive entry %d: %s (size: %lld, type: %d)",
                 total_entries, filename, size, filetype);
@@ -398,7 +447,22 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
     files_processed++;
     log_message(config, "INFO", "Processing INP file: %s", filename);
 
-    if (size == 0) {
+    // Путь к zip-архиву для этого INP-файла. Вычисляется один раз
+    // (не зависит от содержимого строк), чтобы archive_path был валиден
+    // даже если INP не дал ни одной книги.
+    {
+      const char *inp_ext = strrchr(filename, '.');
+      int base_len =
+          inp_ext ? (int)(inp_ext - filename) : (int)strlen(filename);
+      snprintf(zip_filename, sizeof(zip_filename), "%.*s.zip", base_len,
+               filename);
+      snprintf(archive_path, sizeof(archive_path), "%s/%s",
+               config->scanner.books_dir, zip_filename);
+    }
+
+    // Пропускаем пустые и записи с неизвестным (отрицательным) размером —
+    // иначе malloc(size+1) и чтение могут привести к переполнению.
+    if (size <= 0) {
       archive_read_data_skip(a);
       continue;
     }
@@ -410,7 +474,7 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
       continue;
     }
 
-    char *content = malloc(size + 1);
+    char *content = malloc((size_t)size + 1);
     if (!content) {
       log_message(config, "ERROR",
                   "Cannot allocate %lld bytes for INP file: %s", size,
@@ -419,11 +483,8 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
       continue;
     }
 
-    la_ssize_t bytes_read = archive_read_data(a, content, size);
-    if (bytes_read != size) {
-      log_message(config, "ERROR",
-                  "Failed to read INP file: %s (read %zd of %lld bytes)",
-                  filename, bytes_read, size);
+    if (!inpx_read_exact(a, content, (size_t)size)) {
+      log_message(config, "ERROR", "Failed to read INP file: %s", filename);
       free(content);
       archive_read_data_skip(a);
       continue;
@@ -471,27 +532,14 @@ int import_inpx_collection(const char *inpx_filename, DatabaseHandle *db_handle,
             snprintf(internal_path, sizeof(internal_path), "%s.fb2", file_name);
           }
 
-          const char *inp_ext = strrchr(filename, '.');
-          snprintf(zip_filename, sizeof(zip_filename), "%.*s.zip",
-                   (int)(inp_ext - filename), filename);
-
-          snprintf(archive_path, sizeof(archive_path), "%s/%s",
-                   config->scanner.books_dir, zip_filename);
-
           char file_path[512];
           snprintf(file_path, sizeof(file_path), "%s/%s",
                    config->scanner.books_dir, zip_filename);
 
-          // insert_book_to_db(db_handle, file_path, &meta, archive_path,
-          // internal_path, config);
-
           if (insert_book_to_db(db_handle, file_path, &meta, archive_path,
                                 internal_path, meta.file_hash, config)) {
             books_imported++;
-            books_in_file++;
           }
-
-          books_imported++;
           books_in_file++;
 
           if (books_imported % 1000 == 0) {

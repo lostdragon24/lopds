@@ -15,12 +15,13 @@ try {
         $stmt = $db->getConnection()->query("SELECT COUNT(DISTINCT author) FROM books WHERE author IS NOT NULL AND author != ''");
         $totalAuthors = $stmt->fetchColumn();
     }
+
 } catch (Exception $e) {
-    error_log("Error getting stats: " . $e->getMessage());
+    error_log('Error getting stats: ' . $e->getMessage());
 }
 
-$baseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") .
-           "://" . $_SERVER['HTTP_HOST'] . dirname(dirname($_SERVER['SCRIPT_NAME']));
+$baseUrl = (isset($_SERVER['HTTPS']) && 'on' === $_SERVER['HTTPS'] ? 'https' : 'http')
+           . '://' . $_SERVER['HTTP_HOST'] . dirname(dirname($_SERVER['SCRIPT_NAME']));
 
 // Получаем информацию о языках для кнопок
 $detector = LanguageDetector::getInstance();
@@ -100,26 +101,38 @@ $currentLang = $detector->getCurrentLanguage();
     <!-- Кнопки действий -->
     <div class="row g-3 mb-5">
         <div class="col-md-4">
-            <a href="<?php echo $baseUrl; ?>/index.php" class="btn btn-primary btn-lg w-100 py-3 action-btn">
-                <i class="fas fa-home me-2"></i>
-                <?php echo __('install_go_to_library'); ?>
-            </a>
+            <form method="post" action="index.php?step=6" class="install-exit-form">
+                <input type="hidden" name="action" value="finish_install">
+                <input type="hidden" name="target" value="library">
+                <button type="submit" class="btn btn-primary btn-lg w-100 py-3 action-btn">
+                    <i class="fas fa-home me-2"></i>
+                    <?php echo __('install_go_to_library'); ?>
+                </button>
+            </form>
             <small class="text-muted d-block mt-2"><?php echo __('install_go_to_library_desc'); ?></small>
         </div>
-        
+
         <div class="col-md-4">
-            <a href="<?php echo $baseUrl; ?>/admin/index.php" class="btn btn-warning btn-lg w-100 py-3 action-btn">
-                <i class="fas fa-cog me-2"></i>
-                <?php echo __('install_go_to_admin'); ?>
-            </a>
+            <form method="post" action="index.php?step=6" class="install-exit-form">
+                <input type="hidden" name="action" value="finish_install">
+                <input type="hidden" name="target" value="admin">
+                <button type="submit" class="btn btn-warning btn-lg w-100 py-3 action-btn">
+                    <i class="fas fa-cog me-2"></i>
+                    <?php echo __('install_go_to_admin'); ?>
+                </button>
+            </form>
             <small class="text-muted d-block mt-2"><?php echo __('install_go_to_admin_desc'); ?></small>
         </div>
-        
+
         <div class="col-md-4">
-            <a href="<?php echo $baseUrl; ?>/stats.php" class="btn btn-info btn-lg w-100 py-3 action-btn">
-                <i class="fas fa-chart-bar me-2"></i>
-                <?php echo __('install_go_to_stats'); ?>
-            </a>
+            <form method="post" action="index.php?step=6" class="install-exit-form">
+                <input type="hidden" name="action" value="finish_install">
+                <input type="hidden" name="target" value="stats">
+                <button type="submit" class="btn btn-info btn-lg w-100 py-3 action-btn">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    <?php echo __('install_go_to_stats'); ?>
+                </button>
+            </form>
             <small class="text-muted d-block mt-2"><?php echo __('install_go_to_stats_desc'); ?></small>
         </div>
     </div>
@@ -177,7 +190,7 @@ $currentLang = $detector->getCurrentLanguage();
                         <div class="col-md-6">
                             <ul class="list-unstyled">
                                 <li><i class="fas fa-envelope me-2 text-success"></i> <a href="mailto:ldragon24@gmail.com?body=привет&subject=вопрос"> <?php echo __('install_step6_resource_support'); ?></a></li>
-                                <li><i class="fas fa-star me-2 text-warning"></i> <a href="https://github.com/lostdragon24/little-opds" target="_blank">GitHub</a> - <?php echo __('install_step6_resource_github'); ?></li>
+                                <li><i class="fas fa-star me-2 text-warning"></i> <a href="https://github.com/lostdragon24/lopds" target="_blank">GitHub</a> - <?php echo __('install_step6_resource_github'); ?></li>
                             </ul>
                         </div>
                     </div>
@@ -194,63 +207,25 @@ $currentLang = $detector->getCurrentLanguage();
     </div>
 </div>
 
-<style>
-.success-animation {
-    position: relative;
-    display: inline-block;
-    animation: bounceIn 0.8s ease;
-}
-
-.stat-card {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.stat-card:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 20px 30px rgba(0,0,0,0.2) !important;
-}
-
-.action-btn {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.action-btn:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-}
-
-@keyframes bounceIn {
-    0% { transform: scale(0.3); opacity: 0; }
-    50% { transform: scale(1.05); }
-    70% { transform: scale(0.95); }
-    100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-
-@media (max-width: 768px) {
-    .display-4 {
-        font-size: 2.5rem;
-    }
-    
-    .stat-card {
-        margin-bottom: 15px;
-    }
-    
-    .action-btn {
-        margin-bottom: 10px;
-    }
-}
-</style>
-
 <script>
-// Автоматическое скрытие установщика через 30 секунд (напоминание)
+// Автоматическое скрытие установщика через 30 секунд (напоминание).
+// Уходим через POST finish_install, чтобы корректно пометить установку
+// завершённой (создать lock-файл), а не просто открыть панель.
 setTimeout(function() {
     if (confirm('<?php echo __('install_step6_remove_reminder'); ?>')) {
-        window.location.href = '<?php echo $baseUrl; ?>/admin/index.php';
+        var forms = document.querySelectorAll('.install-exit-form');
+        for (var i = 0; i < forms.length; i++) {
+            var target = forms[i].querySelector('input[name="target"]');
+            if (target && target.value === 'admin') {
+                forms[i].submit();
+                return;
+            }
+        }
+        if (forms.length) {
+            forms[0].submit();
+        } else {
+            window.location.href = '<?php echo $baseUrl; ?>/admin/index.php';
+        }
     }
 }, 30000);
 

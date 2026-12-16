@@ -1,0 +1,365 @@
+/* ============================================================
+   reader_fb2.css — читалка FB2 (api/read_fb2.php)
+   Динамические значения (шрифт, интерлиньяж, кегль, отступы)
+   задаются отдельным inline-<style> в самом файле читалки.
+   ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    color: #2c3e50;
+    background: #fff;
+    padding: 30px 0;
+    transition: padding 0.2s ease, font-size 0.2s ease;
+}
+
+.reader-content {
+    max-width: min(100ch, 1000px);
+    margin: 0 auto;
+    box-sizing: content-box;
+    transition: padding 0.2s ease;
+}
+
+.book-header {
+    text-align: center;
+    margin-bottom: 2em;
+    padding-bottom: 1.5em;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.book-title {
+    font-size: 2.2em;
+    font-weight: bold;
+    margin-bottom: 0.3em;
+    color: #1a2b3c;
+}
+
+.book-author {
+    font-size: 1.2em;
+    color: #6c757d;
+}
+
+/* ============================================
+   СТИЛИ ДЛЯ FB2 КОНТЕНТА
+   ============================================ */
+.fb2-body p {
+    margin: 1.2em 0;
+    text-align: justify;
+    text-indent: 1.5em;
+}
+
+.fb2-body h1, .fb2-body h2, .fb2-body h3 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 1.5em 0 0.8em 0;
+    font-weight: 600;
+    color: #1a2b3c;
+}
+
+.fb2-body h1 { font-size: 1.8em; }
+.fb2-body h2 { font-size: 1.5em; }
+.fb2-body h3 { font-size: 1.3em; }
+
+/* ============================================
+   СТИЛИ ДЛЯ СТИХОВ
+   ============================================ */
+.fb2-body .poem {
+    padding: 0.5em 1em;
+    border-left: 4px solid #667eea;
+}
+.fb2-body .poem-title {
+    font-size: 1.1em;
+    font-weight: 600;
+    color: #2c3e50;
+    margin-bottom: 0.5em;
+    text-align: center;
+}
+
+.fb2-body .stanza {
+    margin: 0.8em 0;
+    padding: 0 0.5em;
+}
+
+.fb2-body .verse {
+    display: block;
+    padding: 0.1em 0;
+    line-height: 1.6;
+    font-family: "Georgia", "Times New Roman", serif;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Выравнивание для стихов (из атрибута align) */
+.fb2-body .verse[align="left"] { text-align: left; }
+.fb2-body .verse[align="center"] { text-align: center; }
+.fb2-body .verse[align="right"] { text-align: right; }
+.fb2-body .verse[align="justify"] { text-align: justify; }
+
+/* Пустая строка в стихах */
+.fb2-body .empty-line {
+    height: 1.2em;
+    display: block;
+}
+
+.fb2-body .subtitle {
+    font-size: 0.95em;
+    color: #6c757d;
+    text-align: center;
+    margin: 0.5em 0;
+}
+
+.fb2-body .epigraph {
+    margin: 1.5em 2em;
+    padding: 0.5em 1em;
+}
+
+.fb2-body .cite {
+    font-style: italic;
+    margin: 1em 2em;
+    color: #555;
+}
+
+/* ============================================
+   ИЗОБРАЖЕНИЯ
+   ============================================ */
+.fb2-image {
+    max-width: 90%;
+    max-height: 75vh;
+    width: auto;
+    height: auto;
+    margin: 20px auto;
+    display: block;
+    object-fit: contain;
+    border-radius: 4px;
+}
+
+.fb2-cover-container {
+    text-align: center;
+    margin: 20px auto;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.fb2-cover-image {
+    max-width: 100%;
+    height: auto;
+    max-height: 75vh;
+    border-radius: 4px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+}
+
+/* Пагинация */
+.pagination-info {
+    text-align: center;
+    margin: 30px 0 20px;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 50px;
+    font-size: 0.95em;
+}
+
+.pagination-info span {
+    display: inline-block;
+    padding: 5px 15px;
+    background: #fff;
+    border-radius: 30px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+}
+
+/* Подсветки */
+.highlight-yellow { background-color: rgba(255, 245, 157, 0.5); border-bottom: 2px solid #fbc02d; cursor: pointer; }
+.highlight-green { background-color: rgba(165, 214, 167, 0.5); border-bottom: 2px solid #43a047; cursor: pointer; }
+.highlight-blue { background-color: rgba(144, 202, 249, 0.5); border-bottom: 2px solid #1e88e5; cursor: pointer; }
+.highlight-pink { background-color: rgba(244, 143, 177, 0.5); border-bottom: 2px solid #d81b60; cursor: pointer; }
+.highlight-orange { background-color: rgba(255, 204, 128, 0.5); border-bottom: 2px solid #fb8c00; cursor: pointer; }
+
+/* Индикатор кодировки */
+.encoding-indicator {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 8px 15px;
+    border-radius: 30px;
+    font-size: 0.9rem;
+    z-index: 1000;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.encoding-indicator:hover {
+    background: rgba(0, 0, 0, 0.95);
+    transform: scale(1.05);
+}
+
+.encoding-indicator i {
+    margin-right: 8px;
+    color: #4CAF50;
+}
+
+.encoding-menu {
+    position: fixed;
+    bottom: 80px;
+    left: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
+    padding: 15px;
+    z-index: 1001;
+    display: none;
+    min-width: 200px;
+}
+
+.encoding-menu.show {
+    display: block;
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.encoding-menu h6 {
+    margin: 0 0 10px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+    color: #333;
+}
+
+.encoding-menu button {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    margin: 5px 0;
+    border: none;
+    background: #f8f9fa;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+    color: #333;
+}
+
+.encoding-menu button:hover {
+    background: #e9ecef;
+}
+
+.encoding-menu button.active {
+    background: #007bff;
+    color: white;
+}
+
+/* Тёмная тема */
+body.dark-theme {
+    background: #1a1a1a;
+    color: #e0e0e0;
+}
+
+body.dark-theme .book-title { color: #fff; }
+body.dark-theme .book-author { color: #b0b0b0; }
+body.dark-theme .fb2-body h1,
+body.dark-theme .fb2-body h2,
+body.dark-theme .fb2-body h3 { color: #fff; }
+body.dark-theme .pagination-info { background: #2d2d2d; }
+body.dark-theme .pagination-info span { background: #3d3d3d; color: #e0e0e0; }
+body.dark-theme .fb2-body .poem { background: #2d2d2d; border-left-color: #66b0ff; }
+body.dark-theme .fb2-body .poem-title { color: #e0e0e0; }
+body.dark-theme .encoding-menu { background: #2d2d2d; }
+body.dark-theme .encoding-menu h6 { color: #fff; border-bottom-color: #404040; }
+body.dark-theme .encoding-menu button { background: #3d3d3d; color: #e0e0e0; }
+body.dark-theme .encoding-menu button:hover { background: #4d4d4d; }
+body.dark-theme .fb2-cover-container { background: #2d2d2d; }
+body.dark-theme .fb2-body .epigraph { color: #b0b0b0; border-left-color: #404040; }
+body.dark-theme .fb2-body .cite { color: #b0b0b0; }
+
+/* Меню аннотаций */
+.annotation-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.anno-btn {
+    background: transparent;
+    border: none;
+    color: white;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+}
+
+.anno-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+}
+
+.color-picker {
+    display: flex;
+    gap: 4px;
+    margin-left: 4px;
+    padding-left: 8px;
+    border-left: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.color-btn {
+    width: 20px;
+    height: 20px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.color-btn:hover {
+    border-color: white;
+    transform: scale(1.2);
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    body {
+        padding: 15px 10px;
+        font-size: 90%;
+    }
+
+    .book-title {
+        font-size: 1.6em;
+    }
+
+    .fb2-body .poem {
+        padding: 0.3em 0.8em;
+    }
+
+    .fb2-body .verse {
+        font-size: 0.95em;
+    }
+
+    .fb2-body .epigraph {
+        margin: 1em 0.5em;
+        padding: 0.3em 0.8em;
+    }
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 10px 8px;
+        font-size: 85%;
+    }
+
+    .book-title {
+        font-size: 1.3em;
+    }
+
+    .fb2-body .verse {
+        font-size: 0.9em;
+    }
+
+    .fb2-body .poem {
+        padding: 0.2em 0.5em;
+        margin: 1em 0;
+    }
+}

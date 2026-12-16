@@ -12,21 +12,21 @@ $basePath = rtrim(dirname(dirname($scriptPath)), '/');
 $db = Database::getInstance();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
-    die(__('error_invalid_id'));
+    exit(__('error_invalid_id'));
 }
 
 $bookId = intval($_GET['id']);
 $book = $db->getBook($bookId);
 
-if (!$book || strtolower($book['file_type']) !== 'pdf') {
-    die(__('book_not_found'));
+if (!$book || 'pdf' !== strtolower($book['file_type'])) {
+    exit(__('book_not_found'));
 }
 
 // Получаем путь к PDF файлу
 if ($book['archive_path'] && $book['archive_internal_path']) {
     $tempFile = tempnam(sys_get_temp_dir(), 'pdf_') . '.pdf';
     $zip = new ZipArchive();
-    if ($zip->open($book['archive_path']) === true) {
+    if (true === $zip->open($book['archive_path'])) {
         $content = $zip->getFromName($book['archive_internal_path']);
         $zip->close();
         if ($content) {
@@ -34,14 +34,14 @@ if ($book['archive_path'] && $book['archive_internal_path']) {
             $pdfUrl = $tempFile;
             $isTemp = true;
         } else {
-            die(__('error_extract_failed'));
+            exit(__('error_extract_failed'));
         }
     } else {
-        die(__('error_extract_failed'));
+        exit(__('error_extract_failed'));
     }
 } else {
     if (!file_exists($book['file_path'])) {
-        die(__('error_file_not_found'));
+        exit(__('error_file_not_found'));
     }
     $pdfUrl = $book['file_path'];
     $isTemp = false;
@@ -54,217 +54,8 @@ if ($book['archive_path'] && $book['archive_internal_path']) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=yes">
     <title><?php echo htmlspecialchars($book['title'] ?: __('book_untitled')); ?></title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #525659;
-        }
-        
-        .pdf-container {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-        
-        .toolbar {
-            background: #323639;
-            color: white;
-            padding: 8px 16px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            flex-wrap: wrap;
-            border-bottom: 1px solid #1a1c1e;
-            z-index: 100;
-            flex-shrink: 0;
-        }
-        
-        .toolbar button {
-            background: #525659;
-            border: none;
-            color: white;
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: background 0.2s;
-        }
-        
-        .toolbar button:hover {
-            background: #6c7075;
-        }
-        
-        .toolbar button:active {
-            background: #3a3d40;
-        }
-        
-        .toolbar button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        
-        .toolbar .separator {
-            width: 1px;
-            height: 24px;
-            background: #525659;
-            margin: 0 4px;
-        }
-        
-        .page-info {
-            font-size: 14px;
-            color: #e0e0e0;
-        }
-        
-        .zoom-level {
-            font-size: 14px;
-            color: #e0e0e0;
-            min-width: 50px;
-            text-align: center;
-        }
-        
-        .title {
-            flex: 1;
-            font-size: 14px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            color: #e0e0e0;
-        }
-        
-        .title a {
-            color: #e0e0e0;
-            text-decoration: none;
-        }
-        
-        .title a:hover {
-            text-decoration: underline;
-        }
-        
-        /* Область просмотра с прокруткой */
-        .pdf-viewer {
-            flex: 1;
-            position: relative;
-            background: #525659;
-            overflow: auto;
-        }
-        
-        /* Контейнер для canvas */
-        .canvas-container {
-            display: flex;
-            justify-content: center;
-            min-width: 100%;
-            min-height: 100%;
-        }
-        
-        canvas {
-            display: block;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-            margin: 20px auto;
-        }
-        
-        .loading {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            font-size: 18px;
-            text-align: center;
-            z-index: 10;
-        }
-        
-        .loading .spinner {
-            display: inline-block;
-            width: 40px;
-            height: 40px;
-            border: 3px solid rgba(255,255,255,0.3);
-            border-top-color: #fff;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin-bottom: 10px;
-        }
-        
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-        
-        .error-message {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            text-align: center;
-            color: #ff6b6b;
-            background: rgba(0,0,0,0.8);
-            padding: 20px;
-            border-radius: 8px;
-            z-index: 10;
-        }
-        
-        .error-message a {
-            color: #fff;
-            background: #007bff;
-            padding: 8px 16px;
-            text-decoration: none;
-            border-radius: 4px;
-            display: inline-block;
-            margin-top: 16px;
-        }
-        
-        /* Стили для полосы прокрутки */
-        .pdf-viewer::-webkit-scrollbar {
-            width: 10px;
-            height: 10px;
-        }
-        
-        .pdf-viewer::-webkit-scrollbar-track {
-            background: #323639;
-        }
-        
-        .pdf-viewer::-webkit-scrollbar-thumb {
-            background: #6c7075;
-            border-radius: 5px;
-        }
-        
-        .pdf-viewer::-webkit-scrollbar-thumb:hover {
-            background: #8c9095;
-        }
-        
-        @media (max-width: 768px) {
-            .toolbar {
-                padding: 6px 12px;
-                gap: 8px;
-            }
-            
-            .toolbar button {
-                padding: 4px 8px;
-                font-size: 12px;
-            }
-            
-            .page-info, .zoom-level {
-                font-size: 12px;
-            }
-            
-            .title {
-                font-size: 12px;
-                max-width: 150px;
-            }
-        }
-    </style>
-
-<!--    <script type="module" src="<?php echo $basePath; ?>/js/pdfjs/build/pdf.mjs"></script> -->
-
-
-   <?php echo __('reader_download'); ?>
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/css/reader_pdf.css">
+    <?php echo __('reader_download'); ?>
 
 </head>
 <body>
@@ -351,11 +142,11 @@ if ($book['archive_path'] && $book['archive_internal_path']) {
     const loadingDiv = document.querySelector('.loading');
 
     // URL PDF
-    <?php if ($isTemp): ?>
+    <?php if ($isTemp) { ?>
     const pdfUrl = '<?php echo addslashes($pdfUrl); ?>';
-    <?php else: ?>
+    <?php } else { ?>
     const pdfUrl = './download.php?id=<?php echo $bookId; ?>';
-    <?php endif; ?>
+    <?php } ?>
 
     // Рендер страницы
     async function renderPage(pageNum) {

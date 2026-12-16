@@ -188,11 +188,12 @@ char *read_file_content(const char *filepath) {
 
   rewind(file);
 
-  // Ограничиваем размер читаемого файла (80 MB для текстовых файлов)500
+  // Ограничиваем размер читаемого файла (100 MB — совпадает с лимитом
+  // safe_malloc, иначе safe_malloc откажет и файл не прочитается)
   long read_size = file_size;
-  if (read_size > 500 * 1024 * 1024) {
-    read_size = 500 * 1024 * 1024;
-    fprintf(stderr, "Warning: File too large, reading only first 500MB: %s\n",
+  if (read_size > 100 * 1024 * 1024) {
+    read_size = 100 * 1024 * 1024;
+    fprintf(stderr, "Warning: File too large, reading only first 100MB: %s\n",
             filepath);
   }
 
@@ -208,6 +209,12 @@ char *read_file_content(const char *filepath) {
 
   return content;
 }
+
+#if defined(_MSC_VER)
+#define SCANNER_THREAD_LOCAL __declspec(thread)
+#else
+#define SCANNER_THREAD_LOCAL __thread
+#endif
 
 const char *normalize_file_type(const char *filename) {
   if (!filename)
@@ -237,11 +244,12 @@ const char *normalize_file_type(const char *filename) {
     return "7z";
 
   // Для неизвестных - возвращаем как есть в нижнем регистре
-  static char lower_type[32];
-  for (int i = 0; raw_type[i] && i < 31; i++) {
-    lower_type[i] = tolower(raw_type[i]);
+  static SCANNER_THREAD_LOCAL char lower_type[64];
+  size_t i = 0;
+  for (; raw_type[i] && i < sizeof(lower_type) - 1; i++) {
+    lower_type[i] = (char)tolower((unsigned char)raw_type[i]);
   }
-  lower_type[strlen(raw_type)] = '\0';
+  lower_type[i] = '\0';
 
   return lower_type;
 }
@@ -276,22 +284,23 @@ void trim_string(char *str) {
   if (str == NULL)
     return;
 
-  int begin = 0;
-  int end = strlen(str) - 1;
+  size_t len = strlen(str);
+  size_t begin = 0;
 
   // Ищем первый не-пробельный символ с начала
-  while (isspace((unsigned char)str[begin])) {
+  while (begin < len && isspace((unsigned char)str[begin])) {
     begin++;
   }
 
   // Ищем первый не-пробельный символ с конца
-  while (end >= begin && isspace((unsigned char)str[end])) {
+  size_t end = len;
+  while (end > begin && isspace((unsigned char)str[end - 1])) {
     end--;
   }
 
   // Сдвигаем все символы в начало массива
-  int i;
-  for (i = begin; i <= end; i++) {
+  size_t i;
+  for (i = begin; i < end; i++) {
     str[i - begin] = str[i];
   }
 
@@ -543,13 +552,199 @@ char *convert_encoding(const char *text, const char *from_encoding,
     return safe_strdup(text);
   }
 
-  *out_ptr = '\0';
+  if (out_ptr < out_buf + out_len) {
+    *out_ptr = '\0';
+  } else {
+    // iconv исчерпал буфер — завершающий NUL пишем в последний валидный байт.
+    out_buf[out_len - 1] = '\0';
+  }
   return out_buf;
 }
 
 //------------------------------------------------------------------------------
 // Функции для работы с HTML/XML
 //------------------------------------------------------------------------------
+
+/* Кодирование кодовой точки Unicode в UTF-8.
+   Возвращает длину последовательности (1..4) или 0 при ошибке
+   (NUL, суррогат или код вне диапазона Unicode). */
+static int utf8_encode_codepoint(unsigned int cp, char *out) {
+  if (cp == 0 || cp > 0x10FFFF)
+    return 0;
+  if (cp >= 0xD800 && cp <= 0xDFFF)
+    return 0; /* суррогаты недопустимы в UTF-8 */
+
+  if (cp <= 0x7F) {
+    out[0] = (char)cp;
+    return 1;
+  }
+  if (cp <= 0x7FF) {
+    out[0] = (char)(0xC0 | (cp >> 6));
+    out[1] = (char)(0x80 | (cp & 0x3F));
+    return 2;
+  }
+  if (cp <= 0xFFFF) {
+    out[0] = (char)(0xE0 | (cp >> 12));
+    out[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    out[2] = (char)(0x80 | (cp & 0x3F));
+    return 3;
+  }
+  out[0] = (char)(0xF0 | (cp >> 18));
+  out[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+  out[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
+  out[3] = (char)(0x80 | (cp & 0x3F));
+  return 4;
+}
+
+struct html_named_entity {
+  const char *name;
+  unsigned int cp;
+};
+
+/* Наиболее употребимые именованные HTML-сущности. Неизвестные сущности
+   декодер оставляет без изменений (не теряет текст). */
+static const struct html_named_entity html_named_entities[] = {
+    {"amp", 38},      {"lt", 60},       {"gt", 62},       {"quot", 34},
+    {"apos", 39},     {"nbsp", 160},    {"iexcl", 161},   {"cent", 162},
+    {"pound", 163},   {"curren", 164},  {"yen", 165},     {"brvbar", 166},
+    {"sect", 167},    {"uml", 168},     {"copy", 169},    {"ordf", 170},
+    {"laquo", 171},   {"not", 172},     {"shy", 173},     {"reg", 174},
+    {"macr", 175},    {"deg", 176},     {"plusmn", 177},  {"sup2", 178},
+    {"sup3", 179},    {"acute", 180},   {"micro", 181},   {"para", 182},
+    {"middot", 183},  {"cedil", 184},   {"sup1", 185},    {"ordm", 186},
+    {"raquo", 187},   {"frac14", 188},  {"frac12", 189},  {"frac34", 190},
+    {"iquest", 191},  {"times", 215},   {"divide", 247},  {"OElig", 338},
+    {"oelig", 339},   {"Scaron", 352},  {"scaron", 353},  {"Yuml", 376},
+    {"fnof", 402},    {"circ", 710},    {"tilde", 732},   {"ensp", 8194},
+    {"emsp", 8195},   {"thinsp", 8201}, {"zwnj", 8204},   {"zwj", 8205},
+    {"lrm", 8206},    {"rlm", 8207},    {"ndash", 8211},  {"mdash", 8212},
+    {"lsquo", 8216},  {"rsquo", 8217},  {"sbquo", 8218},  {"ldquo", 8220},
+    {"rdquo", 8221},  {"bdquo", 8222},  {"dagger", 8224}, {"Dagger", 8225},
+    {"bull", 8226},   {"hellip", 8230}, {"permil", 8240}, {"prime", 8242},
+    {"Prime", 8243},  {"lsaquo", 8249}, {"rsaquo", 8250}, {"oline", 8254},
+    {"frasl", 8260},  {"euro", 8364},   {"trade", 8482},  {"larr", 8592},
+    {"uarr", 8593},   {"rarr", 8594},   {"darr", 8595},   {"harr", 8596},
+    {"minus", 8722},  {"lowast", 8727}, {"radic", 8730},  {"infin", 8734},
+    {"ne", 8800},     {"le", 8804},     {"ge", 8805},     {"loz", 9674},
+    {"spades", 9824}, {"clubs", 9827},  {"hearts", 9829}, {"diams", 9830},
+    {NULL, 0}};
+
+/* Декодирование HTML/XML-сущностей в UTF-8.
+   Поддерживаются числовые (&#1050; / &#x41A;) и типовые именованные
+   (&amp;, &nbsp;, &mdash; ...). Нераспознанные сущности остаются как есть.
+   Результат всегда не длиннее входа, поэтому выделяем strlen+1. */
+char *decode_html_entities(const char *str) {
+  if (!str)
+    return NULL;
+
+  size_t len = strlen(str);
+  char *out = safe_malloc(len + 1);
+  if (!out)
+    return NULL;
+
+  size_t o = 0;
+  for (size_t i = 0; i < len;) {
+    if (str[i] != '&') {
+      out[o++] = str[i++];
+      continue;
+    }
+
+    /* Ищем ';' в разумных пределах (именованные сущности не длиннее ~32). */
+    size_t limit = (i + 34 < len) ? i + 34 : len;
+    size_t semi = 0;
+    int found = 0;
+    for (size_t k = i + 1; k < limit; k++) {
+      if (str[k] == ';') {
+        semi = k;
+        found = 1;
+        break;
+      }
+      if (str[k] == '&' || str[k] == '<' || str[k] == ' ' || str[k] == '\t' ||
+          str[k] == '\n' || str[k] == '\r')
+        break;
+    }
+
+    if (found && semi > i + 1) {
+      unsigned int cp = 0;
+      int ok = 0;
+
+      if (str[i + 1] == '#') {
+        size_t p;
+        if (i + 2 < semi && (str[i + 2] == 'x' || str[i + 2] == 'X')) {
+          p = i + 3;
+          if (p < semi) {
+            ok = 1;
+            for (; p < semi; p++) {
+              char c = str[p];
+              int d;
+              if (c >= '0' && c <= '9')
+                d = c - '0';
+              else if (c >= 'a' && c <= 'f')
+                d = c - 'a' + 10;
+              else if (c >= 'A' && c <= 'F')
+                d = c - 'A' + 10;
+              else {
+                ok = 0;
+                break;
+              }
+              cp = cp * 16u + (unsigned int)d;
+              if (cp > 0x10FFFF) {
+                ok = 0;
+                break;
+              }
+            }
+          }
+        } else {
+          p = i + 2;
+          if (p < semi) {
+            ok = 1;
+            for (; p < semi; p++) {
+              char c = str[p];
+              if (c < '0' || c > '9') {
+                ok = 0;
+                break;
+              }
+              cp = cp * 10u + (unsigned int)(c - '0');
+              if (cp > 0x10FFFF) {
+                ok = 0;
+                break;
+              }
+            }
+          }
+        }
+      } else {
+        const char *name = str + i + 1;
+        size_t nlen = semi - (i + 1);
+        for (const struct html_named_entity *e = html_named_entities; e->name;
+             e++) {
+          if (strlen(e->name) == nlen && memcmp(e->name, name, nlen) == 0) {
+            cp = e->cp;
+            ok = 1;
+            break;
+          }
+        }
+      }
+
+      if (ok) {
+        char utf8[4];
+        int n = utf8_encode_codepoint(cp, utf8);
+        if (n > 0) {
+          for (int t = 0; t < n; t++)
+            out[o++] = utf8[t];
+          i = semi + 1;
+          continue;
+        }
+      }
+    }
+
+    /* Не сущность (или неизвестная) — оставляем символ как есть. */
+    out[o++] = '&';
+    i++;
+  }
+
+  out[o] = '\0';
+  return out;
+}
 
 char *clean_html_tags(const char *html) {
   if (!html)
@@ -562,7 +757,6 @@ char *clean_html_tags(const char *html) {
 
   char *dest = result;
   int in_tag = 0;
-  int in_entity = 0;
   int skip_space = 0;
 
   for (size_t i = 0; i < len; i++) {
@@ -579,15 +773,7 @@ char *clean_html_tags(const char *html) {
       }
       continue;
     }
-    if (html[i] == '&') {
-      in_entity = 1;
-      continue;
-    }
-    if (html[i] == ';' && in_entity) {
-      in_entity = 0;
-      continue;
-    }
-    if (!in_tag && !in_entity) {
+    if (!in_tag) {
       if (skip_space && html[i] == ' ') {
         continue; // Пропускаем пробелы после тега
       }
@@ -598,6 +784,16 @@ char *clean_html_tags(const char *html) {
   *dest = '\0';
 
   trim_string(result);
+
+  /* Декодируем сущности (&amp;, &#1050;, &nbsp; ...) в реальные символы.
+     Раньше они просто вырезались: полностью «энтити»-заголовок
+     превращался в пустую строку или одинокую пунктуацию. */
+  char *decoded = decode_html_entities(result);
+  if (decoded) {
+    free(result);
+    result = decoded;
+    trim_string(result);
+  }
 
   if (strlen(result) == 0) {
     free(result);
@@ -644,6 +840,15 @@ char *extract_xml_tag(const char *xml, const char *tag_name) {
   content[len] = '\0';
 
   trim_string(content);
+
+  /* Декодируем возможные HTML/XML-сущности (например, в OPF EPUB). */
+  char *decoded = decode_html_entities(content);
+  if (decoded) {
+    free(content);
+    content = decoded;
+    trim_string(content);
+  }
+
   return content;
 }
 
@@ -767,10 +972,11 @@ int is_already_running(const char *lockfile_path, Config *config) {
 
       log_message(config, "INFO", "Another instance is running (PID: %s)",
                   pid_buf);
-
-      close(lockfile);
-      return 1;
     }
+
+    close(lockfile);
+    return 1;
+  }
 #else
   struct flock fl;
   fl.l_type = F_WRLCK;
@@ -814,70 +1020,70 @@ int is_already_running(const char *lockfile_path, Config *config) {
   }
 #endif
 
-    // Успешно заблокировали - мы первые
-    log_message(config, "DEBUG", "Successfully acquired lock on %s",
-                lockfile_path);
+  // Успешно заблокировали - мы первые
+  log_message(config, "DEBUG", "Successfully acquired lock on %s",
+              lockfile_path);
 
-    // Обновляем содержимое файла с нашим PID
-    char pid_str[32];
-    int pid_len = snprintf(pid_str, sizeof(pid_str), "%ld", (long)getpid());
+  // Обновляем содержимое файла с нашим PID
+  char pid_str[32];
+  int pid_len = snprintf(pid_str, sizeof(pid_str), "%ld", (long)getpid());
 
-    // Очищаем файл и пишем новый PID
-    // ftruncate(lockfile, 0);
-    if (ftruncate(lockfile, 0) == -1) {
-      // игнорируем, не критично
-    }
-
-    lseek(lockfile, 0, SEEK_SET);
-    // write(lockfile, pid_str, pid_len);
-
-    ssize_t w = write(lockfile, pid_str, pid_len);
-    if (w != pid_len) {
-      // игнорируем
-    }
-
-    // Оставляем файл открытым - блокировка будет снята при закрытии
-    // Не закрываем lockfile!
-
-    return 0; // Не запущено
+  // Очищаем файл и пишем новый PID
+  // ftruncate(lockfile, 0);
+  if (ftruncate(lockfile, 0) == -1) {
+    // игнорируем, не критично
   }
 
-  int create_lock_file(const char *lockfile_path, Config *config) {
-    if (!lockfile_path) {
-      log_message(config, "ERROR", "NULL lockfile path");
-      return 0;
-    }
+  lseek(lockfile, 0, SEEK_SET);
+  // write(lockfile, pid_str, pid_len);
 
-    // Проверяем безопасность пути
-    if (!is_path_safe(lockfile_path, config)) {
-      log_message(config, "ERROR", "Unsafe lockfile path: %s", lockfile_path);
-      return 0;
-    }
+  ssize_t w = write(lockfile, pid_str, pid_len);
+  if (w != pid_len) {
+    // игнорируем
+  }
 
-    // Создаем или открываем lock-файл
-    int lockfile = open(lockfile_path, O_CREAT | O_RDWR, 0644);
-    if (lockfile == -1) {
-      log_message(config, "ERROR", "Cannot create lockfile %s: %s",
-                  lockfile_path, strerror(errno));
-      return 0;
-    }
+  // Оставляем файл открытым - блокировка будет снята при закрытии
+  // Не закрываем lockfile!
 
-    // Пытаемся установить эксклюзивную блокировку
+  return 0; // Не запущено
+}
+
+int create_lock_file(const char *lockfile_path, Config *config) {
+  if (!lockfile_path) {
+    log_message(config, "ERROR", "NULL lockfile path");
+    return 0;
+  }
+
+  // Проверяем безопасность пути
+  if (!is_path_safe(lockfile_path, config)) {
+    log_message(config, "ERROR", "Unsafe lockfile path: %s", lockfile_path);
+    return 0;
+  }
+
+  // Создаем или открываем lock-файл
+  int lockfile = open(lockfile_path, O_CREAT | O_RDWR, 0644);
+  if (lockfile == -1) {
+    log_message(config, "ERROR", "Cannot create lockfile %s: %s", lockfile_path,
+                strerror(errno));
+    return 0;
+  }
+
+  // Пытаемся установить эксклюзивную блокировку
 #ifdef _WIN32
-    HANDLE hFile = (HANDLE)_get_osfhandle(lockfile);
-    if (hFile == INVALID_HANDLE_VALUE) {
-      log_message(config, "ERROR", "Invalid file handle for lockfile");
-      close(lockfile);
-      return 0;
-    }
+  HANDLE hFile = (HANDLE)_get_osfhandle(lockfile);
+  if (hFile == INVALID_HANDLE_VALUE) {
+    log_message(config, "ERROR", "Invalid file handle for lockfile");
+    close(lockfile);
+    return 0;
+  }
 
-    OVERLAPPED ov = {0};
-    if (!LockFileEx(hFile, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &ov)) {
-      log_message(config, "WARNING",
-                  "Lockfile is already locked by another process");
-      close(lockfile);
-      return 0;
-    }
+  OVERLAPPED ov = {0};
+  if (!LockFileEx(hFile, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &ov)) {
+    log_message(config, "WARNING",
+                "Lockfile is already locked by another process");
+    close(lockfile);
+    return 0;
+  }
 #else
   struct flock fl;
   fl.l_type = F_WRLCK;
@@ -898,185 +1104,185 @@ int is_already_running(const char *lockfile_path, Config *config) {
   }
 #endif
 
-    // Успешно заблокировали - записываем PID
-    char pid_str[32];
-    int pid_len = snprintf(pid_str, sizeof(pid_str), "%ld\n", (long)getpid());
+  // Успешно заблокировали - записываем PID
+  char pid_str[32];
+  int pid_len = snprintf(pid_str, sizeof(pid_str), "%ld\n", (long)getpid());
 
-    // Очищаем файл и пишем новый PID
-    if (ftruncate(lockfile, 0) == -1) {
-      log_message(config, "WARNING", "Failed to truncate lockfile: %s",
+  // Очищаем файл и пишем новый PID
+  if (ftruncate(lockfile, 0) == -1) {
+    log_message(config, "WARNING", "Failed to truncate lockfile: %s",
+                strerror(errno));
+  }
+
+  lseek(lockfile, 0, SEEK_SET);
+  ssize_t written = write(lockfile, pid_str, pid_len);
+  if (written != pid_len) {
+    log_message(config, "WARNING", "Failed to write PID to lockfile");
+  }
+
+  // Сбрасываем на диск
+  fsync(lockfile);
+
+  log_message(config, "DEBUG", "Lock file created with PID %ld",
+              (long)getpid());
+
+  // НЕ закрываем файл! Он должен оставаться открытым,
+  // чтобы блокировка сохранялась на всё время работы программы.
+  // close(lockfile);
+
+  return 1; // Успешно создали блокировку
+}
+
+void remove_lock_file(const char *lockfile_path, Config *config) {
+  if (!lockfile_path) {
+    // проверка config перед использованием
+    if (config) {
+      log_message(config, "ERROR", "NULL lockfile path");
+    }
+    return;
+  }
+
+  // Проверяем безопасность пути
+  if (!is_path_safe(lockfile_path, config)) {
+    if (config) {
+      log_message(config, "ERROR", "Unsafe lockfile path: %s", lockfile_path);
+    }
+    return;
+  }
+
+  // Проверяем, что файл существует и принадлежит нам
+  struct stat st;
+  if (stat(lockfile_path, &st) == -1) {
+    if (errno != ENOENT && config) {
+      log_message(config, "WARNING", "Cannot stat lockfile: %s",
                   strerror(errno));
     }
-
-    lseek(lockfile, 0, SEEK_SET);
-    ssize_t written = write(lockfile, pid_str, pid_len);
-    if (written != pid_len) {
-      log_message(config, "WARNING", "Failed to write PID to lockfile");
-    }
-
-    // Сбрасываем на диск
-    fsync(lockfile);
-
-    log_message(config, "DEBUG", "Lock file created with PID %ld",
-                (long)getpid());
-
-    // ВАЖНО: НЕ закрываем файл! Он должен оставаться открытым,
-    // чтобы блокировка сохранялась на всё время работы программы.
-    // close(lockfile); // НЕ ДЕЛАЕМ!
-
-    return 1; // Успешно создали блокировку
+    return;
   }
 
-  void remove_lock_file(const char *lockfile_path, Config *config) {
-    if (!lockfile_path) {
-      // проверка config перед использованием
-      if (config) {
-        log_message(config, "ERROR", "NULL lockfile path");
-      }
-      return;
+  // Пытаемся удалить файл
+  if (unlink(lockfile_path) == -1) {
+    if (config) {
+      log_message(config, "WARNING", "Failed to remove lockfile %s: %s",
+                  lockfile_path, strerror(errno));
     }
-
-    // Проверяем безопасность пути
-    if (!is_path_safe(lockfile_path, config)) {
-      if (config) {
-        log_message(config, "ERROR", "Unsafe lockfile path: %s", lockfile_path);
-      }
-      return;
-    }
-
-    // Проверяем, что файл существует и принадлежит нам
-    struct stat st;
-    if (stat(lockfile_path, &st) == -1) {
-      if (errno != ENOENT && config) {
-        log_message(config, "WARNING", "Cannot stat lockfile: %s",
-                    strerror(errno));
-      }
-      return;
-    }
-
-    // Пытаемся удалить файл
-    if (unlink(lockfile_path) == -1) {
-      if (config) {
-        log_message(config, "WARNING", "Failed to remove lockfile %s: %s",
-                    lockfile_path, strerror(errno));
-      }
-    } else {
-      if (config) {
-        log_message(config, "DEBUG", "Lock file removed: %s", lockfile_path);
-      }
+  } else {
+    if (config) {
+      log_message(config, "DEBUG", "Lock file removed: %s", lockfile_path);
     }
   }
+}
 
-  //------------------------------------------------------------------------------
-  // Функции для работы с путями (базовые)
-  //------------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+// Функции для работы с путями (базовые)
+//------------------------------------------------------------------------------
 
-  char *path_join(const char *dir, const char *file) {
-    if (!dir || !file)
-      return NULL;
+char *path_join(const char *dir, const char *file) {
+  if (!dir || !file)
+    return NULL;
 
-    size_t dir_len = strlen(dir);
-    size_t file_len = strlen(file);
+  size_t dir_len = strlen(dir);
+  size_t file_len = strlen(file);
 
-    if (dir_len == 0)
-      return safe_strdup(file);
-    if (file_len == 0)
-      return safe_strdup(dir);
+  if (dir_len == 0)
+    return safe_strdup(file);
+  if (file_len == 0)
+    return safe_strdup(dir);
 
-    // Проверка на переполнение
-    if (dir_len + file_len + 2 >= PATH_MAX) {
-      errno = ENAMETOOLONG;
-      return NULL;
-    }
+  // Проверка на переполнение
+  if (dir_len + file_len + 2 >= PATH_MAX) {
+    errno = ENAMETOOLONG;
+    return NULL;
+  }
 
-    int need_slash = 0;
-    if (dir[dir_len - 1] != '/'
+  int need_slash = 0;
+  if (dir[dir_len - 1] != '/'
 #ifdef _WIN32
-        && dir[dir_len - 1] != '\\'
+      && dir[dir_len - 1] != '\\'
 #endif
-    ) {
-      need_slash = 1;
-    }
+  ) {
+    need_slash = 1;
+  }
 
-    char *result = safe_malloc(dir_len + file_len + 2);
-    if (!result)
-      return NULL;
+  char *result = safe_malloc(dir_len + file_len + 2);
+  if (!result)
+    return NULL;
 
-    size_t result_size = dir_len + file_len + 2;
-    if (need_slash) {
+  size_t result_size = dir_len + file_len + 2;
+  if (need_slash) {
 // Прагма подавляет ложное предупреждение fortify-source
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
-      snprintf(result, result_size, "%s/%s", dir, file);
+    snprintf(result, result_size, "%s/%s", dir, file);
 #pragma GCC diagnostic pop
-    } else {
+  } else {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
-      snprintf(result, result_size, "%s%s", dir, file);
+    snprintf(result, result_size, "%s%s", dir, file);
 #pragma GCC diagnostic pop
-    }
-
-    return result;
   }
 
-  char *path_dirname(const char *path) {
-    if (!path)
-      return NULL;
+  return result;
+}
 
-    char *path_copy = safe_strdup(path);
-    if (!path_copy)
-      return NULL;
+char *path_dirname(const char *path) {
+  if (!path)
+    return NULL;
 
-    char *last_sep = strrchr(path_copy, '/');
+  char *path_copy = safe_strdup(path);
+  if (!path_copy)
+    return NULL;
+
+  char *last_sep = strrchr(path_copy, '/');
 #ifdef _WIN32
-    if (!last_sep)
-      last_sep = strrchr(path_copy, '\\');
+  if (!last_sep)
+    last_sep = strrchr(path_copy, '\\');
 #endif
 
-    if (last_sep) {
-      *last_sep = '\0';
-      return path_copy;
-    } else {
-      free(path_copy);
-      return safe_strdup(".");
-    }
+  if (last_sep) {
+    *last_sep = '\0';
+    return path_copy;
+  } else {
+    free(path_copy);
+    return safe_strdup(".");
   }
+}
 
-  char *path_basename(const char *path) {
-    if (!path)
-      return NULL;
+char *path_basename(const char *path) {
+  if (!path)
+    return NULL;
 
-    const char *last_sep = strrchr(path, '/');
+  const char *last_sep = strrchr(path, '/');
 #ifdef _WIN32
-    if (!last_sep)
-      last_sep = strrchr(path, '\\');
+  if (!last_sep)
+    last_sep = strrchr(path, '\\');
 #endif
 
-    if (last_sep) {
-      return safe_strdup(last_sep + 1);
-    } else {
-      return safe_strdup(path);
-    }
+  if (last_sep) {
+    return safe_strdup(last_sep + 1);
+  } else {
+    return safe_strdup(path);
   }
+}
 
-  int path_is_absolute(const char *path) {
-    if (!path)
-      return 0;
+int path_is_absolute(const char *path) {
+  if (!path)
+    return 0;
 
 #ifdef _WIN32
-    return (path[0] && path[1] == ':') || (path[0] == '\\' && path[1] == '\\');
+  return (path[0] && path[1] == ':') || (path[0] == '\\' && path[1] == '\\');
 #else
   return path[0] == '/';
 #endif
-  }
+}
 
-  //------------------------------------------------------------------------------
-  // Функции для получения информации о системе
-  //------------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+// Функции для получения информации о системе
+//------------------------------------------------------------------------------
 
-  char *get_platform_name(void) {
+char *get_platform_name(void) {
 #ifdef _WIN32
-    return safe_strdup("Windows");
+  return safe_strdup("Windows");
 #elif defined(__APPLE__)
   return safe_strdup("macOS");
 #elif defined(__linux__)
@@ -1086,12 +1292,12 @@ int is_already_running(const char *lockfile_path, Config *config) {
 #else
   return safe_strdup("Unknown");
 #endif
-  }
+}
 
-  char *get_architecture_name(void) {
-    // Сначала проверяем стандартные макросы
+char *get_architecture_name(void) {
+  // Сначала проверяем стандартные макросы
 #ifdef __x86_64__
-    return safe_strdup("x86_64");
+  return safe_strdup("x86_64");
 #elif defined(__i386__)
   return safe_strdup("x86");
 #elif defined(__aarch64__)
@@ -1141,157 +1347,199 @@ int is_already_running(const char *lockfile_path, Config *config) {
   }
   return safe_strdup("Unknown");
 #endif
-  }
+}
 
-  long long get_free_memory(void) {
+long long get_free_memory(void) {
 #ifdef _WIN32
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status)) {
-      return (long long)status.ullAvailPhys;
-    }
+  MEMORYSTATUSEX status;
+  status.dwLength = sizeof(status);
+  if (GlobalMemoryStatusEx(&status)) {
+    return (long long)status.ullAvailPhys;
+  }
 #elif defined(__linux__)
   struct sysinfo info;
   if (sysinfo(&info) == 0) {
     return (long long)info.freeram * info.mem_unit;
   }
 #endif
-    return -1;
-  }
+  return -1;
+}
 
-  int get_cpu_count(void) {
+int get_cpu_count(void) {
 #ifdef _WIN32
-    SYSTEM_INFO sysinfo;
-    GetSystemInfo(&sysinfo);
-    return sysinfo.dwNumberOfProcessors;
+  SYSTEM_INFO sysinfo;
+  GetSystemInfo(&sysinfo);
+  return sysinfo.dwNumberOfProcessors;
 #else
   return sysconf(_SC_NPROCESSORS_ONLN);
 #endif
-  }
+}
 
-  //------------------------------------------------------------------------------
-  // Функции для работы со временем
-  //------------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+// Функции для работы со временем
+//------------------------------------------------------------------------------
 
-  char *get_current_timestamp(void) {
-    time_t now = time(NULL);
-    struct tm *tm_info = localtime(&now);
-
-    char *timestamp = safe_malloc(20);
-    if (!timestamp)
-      return NULL;
-
-    strftime(timestamp, 20, "%Y-%m-%d %H:%M:%S", tm_info);
-    return timestamp;
-  }
-
-  long long get_current_time_ms(void) {
+char *get_current_timestamp(void) {
+  time_t now = time(NULL);
+  struct tm tm_buf;
 #ifdef _WIN32
-    FILETIME ft;
-    GetSystemTimeAsFileTime(&ft);
-    unsigned long long tt = ft.dwHighDateTime;
-    tt <<= 32;
-    tt |= ft.dwLowDateTime;
-    tt /= 10000; // Convert to milliseconds
-    return (long long)tt;
+  localtime_s(&tm_buf, &now);
+#else
+  localtime_r(&now, &tm_buf);
+#endif
+  struct tm *tm_info = &tm_buf;
+
+  char *timestamp = safe_malloc(20);
+  if (!timestamp)
+    return NULL;
+
+  strftime(timestamp, 20, "%Y-%m-%d %H:%M:%S", tm_info);
+  return timestamp;
+}
+
+long long get_current_time_ms(void) {
+#ifdef _WIN32
+  FILETIME ft;
+  GetSystemTimeAsFileTime(&ft);
+  unsigned long long tt = ft.dwHighDateTime;
+  tt <<= 32;
+  tt |= ft.dwLowDateTime;
+  tt /= 10000; // Convert to milliseconds
+  return (long long)tt;
 #else
   struct timespec ts;
   clock_gettime(CLOCK_REALTIME, &ts);
   return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 #endif
-  }
+}
 
-  void sleep_ms(int milliseconds) {
-    if (milliseconds <= 0)
-      return;
+void sleep_ms(int milliseconds) {
+  if (milliseconds <= 0)
+    return;
 
 #ifdef _WIN32
-    Sleep(milliseconds);
+  Sleep(milliseconds);
 #else
   usleep(milliseconds * 1000);
 #endif
+}
+
+char *calculate_file_hash(const char *filepath, const char *algorithm) {
+  if (!filepath || !algorithm) {
+    fprintf(stderr, "calculate_file_hash: NULL parameters\n");
+    return NULL;
   }
 
-  char *calculate_file_hash(const char *filepath, const char *algorithm) {
-    if (!filepath || !algorithm) {
-      fprintf(stderr, "calculate_file_hash: NULL parameters\n");
-      return NULL;
+  // Проверяем безопасность пути
+  if (!is_path_safe(filepath, NULL)) {
+    fprintf(stderr, "Unsafe file path: %s\n", filepath);
+    return NULL;
+  }
+
+  FILE *file = fopen(filepath, "rb");
+  if (!file) {
+    fprintf(stderr, "Cannot open file for hashing: %s (%s)\n", filepath,
+            strerror(errno));
+    return NULL;
+  }
+
+  // Получаем размер файла
+  if (fseek(file, 0, SEEK_END) != 0) {
+    fclose(file);
+    return NULL;
+  }
+
+  long file_size = ftell(file);
+  rewind(file);
+
+  // Выбираем алгоритм хеширования
+  const EVP_MD *md_algorithm = NULL;
+  int hash_len = 0;
+
+  if (strcasecmp(algorithm, "md5") == 0) {
+    md_algorithm = EVP_md5();
+    hash_len = MD5_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha1") == 0) {
+    md_algorithm = EVP_sha1();
+    hash_len = SHA_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha256") == 0) {
+    md_algorithm = EVP_sha256();
+    hash_len = SHA256_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha512") == 0) {
+    md_algorithm = EVP_sha512();
+    hash_len = SHA512_DIGEST_LENGTH;
+  } else {
+    // По умолчанию SHA256
+    fprintf(stderr, "Unknown algorithm '%s', using SHA256\n", algorithm);
+    md_algorithm = EVP_sha256();
+    hash_len = SHA256_DIGEST_LENGTH;
+  }
+
+  EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
+  if (!mdctx) {
+    fclose(file);
+    return NULL;
+  }
+
+  if (EVP_DigestInit_ex(mdctx, md_algorithm, NULL) != 1) {
+    EVP_MD_CTX_free(mdctx);
+    fclose(file);
+    return NULL;
+  }
+
+  // Для больших файлов (>100MB) используем частичное хеширование
+  const long CHUNK_SIZE = 10 * 1024 * 1024; // 10 MB
+  const size_t BUFFER_SIZE = 1048576;       // 1 МБ
+  unsigned char *buffer = malloc(BUFFER_SIZE);
+  if (!buffer) {
+    EVP_MD_CTX_free(mdctx);
+    fclose(file);
+    return NULL;
+  }
+
+  size_t bytes_read;
+  long total_read = 0;
+
+  if (file_size > 100 * 1024 * 1024) { // Файл > 100MB
+    // Хешируем начало файла
+    long remaining = CHUNK_SIZE;
+    while (remaining > 0 && (bytes_read = fread(buffer, 1,
+                                                (remaining < (long)BUFFER_SIZE)
+                                                    ? (size_t)remaining
+                                                    : BUFFER_SIZE,
+                                                file)) > 0) {
+      if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
+        free(buffer);
+        EVP_MD_CTX_free(mdctx);
+        fclose(file);
+        return NULL;
+      }
+      remaining -= bytes_read;
+      total_read += bytes_read;
     }
 
-    // Проверяем безопасность пути
-    if (!is_path_safe(filepath, NULL)) {
-      fprintf(stderr, "Unsafe file path: %s\n", filepath);
-      return NULL;
-    }
-
-    FILE *file = fopen(filepath, "rb");
-    if (!file) {
-      fprintf(stderr, "Cannot open file for hashing: %s (%s)\n", filepath,
-              strerror(errno));
-      return NULL;
-    }
-
-    // Получаем размер файла
-    if (fseek(file, 0, SEEK_END) != 0) {
-      fclose(file);
-      return NULL;
-    }
-
-    long file_size = ftell(file);
-    rewind(file);
-
-    // Выбираем алгоритм хеширования
-    const EVP_MD *md_algorithm = NULL;
-    int hash_len = 0;
-
-    if (strcasecmp(algorithm, "md5") == 0) {
-      md_algorithm = EVP_md5();
-      hash_len = MD5_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha1") == 0) {
-      md_algorithm = EVP_sha1();
-      hash_len = SHA_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha256") == 0) {
-      md_algorithm = EVP_sha256();
-      hash_len = SHA256_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha512") == 0) {
-      md_algorithm = EVP_sha512();
-      hash_len = SHA512_DIGEST_LENGTH;
+    // Хешируем конец файла
+    if (fseek(file, -CHUNK_SIZE, SEEK_END) != 0) {
+      // Если не удалось перейти в конец, хешируем весь файл
+      fprintf(stderr,
+              "Warning: Cannot seek to end of large file, hashing entire "
+              "file: %s\n",
+              filepath);
+      rewind(file);
+      total_read = 0;
+      while ((bytes_read = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
+        if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
+          free(buffer);
+          EVP_MD_CTX_free(mdctx);
+          fclose(file);
+          return NULL;
+        }
+        total_read += bytes_read;
+      }
     } else {
-      // По умолчанию SHA256
-      fprintf(stderr, "Unknown algorithm '%s', using SHA256\n", algorithm);
-      md_algorithm = EVP_sha256();
-      hash_len = SHA256_DIGEST_LENGTH;
-    }
-
-    EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
-    if (!mdctx) {
-      fclose(file);
-      return NULL;
-    }
-
-    if (EVP_DigestInit_ex(mdctx, md_algorithm, NULL) != 1) {
-      EVP_MD_CTX_free(mdctx);
-      fclose(file);
-      return NULL;
-    }
-
-    // Для больших файлов (>100MB) используем частичное хеширование
-    const long CHUNK_SIZE = 10 * 1024 * 1024; // 10 MB
-    const size_t BUFFER_SIZE = 1048576;       // 1 МБ
-    unsigned char *buffer = malloc(BUFFER_SIZE);
-    if (!buffer) {
-      EVP_MD_CTX_free(mdctx);
-      fclose(file);
-      return NULL;
-    }
-
-    size_t bytes_read;
-    long total_read = 0;
-
-    if (file_size > 100 * 1024 * 1024) { // Файл > 100MB
-      // Хешируем начало файла
-      long remaining = CHUNK_SIZE;
+      remaining = CHUNK_SIZE;
       while (remaining > 0 &&
+
              (bytes_read =
                   fread(buffer, 1,
                         (remaining < (long)BUFFER_SIZE) ? (size_t)remaining
@@ -1306,311 +1554,333 @@ int is_already_running(const char *lockfile_path, Config *config) {
         remaining -= bytes_read;
         total_read += bytes_read;
       }
-
-      // Хешируем конец файла
-      if (fseek(file, -CHUNK_SIZE, SEEK_END) != 0) {
-        // Если не удалось перейти в конец, хешируем весь файл
-        fprintf(stderr,
-                "Warning: Cannot seek to end of large file, hashing entire "
-                "file: %s\n",
-                filepath);
-        rewind(file);
-        total_read = 0;
-        while ((bytes_read = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
-          if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
-            free(buffer);
-            EVP_MD_CTX_free(mdctx);
-            fclose(file);
-            return NULL;
-          }
-          total_read += bytes_read;
-        }
-      } else {
-        remaining = CHUNK_SIZE;
-        while (remaining > 0 &&
-
-               (bytes_read =
-                    fread(buffer, 1,
-                          (remaining < (long)BUFFER_SIZE) ? (size_t)remaining
-                                                          : BUFFER_SIZE,
-                          file)) > 0) {
-          if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
-            free(buffer);
-            EVP_MD_CTX_free(mdctx);
-            fclose(file);
-            return NULL;
-          }
-          remaining -= bytes_read;
-          total_read += bytes_read;
-        }
+    }
+  } else {
+    // Маленький файл - хешируем целиком
+    while ((bytes_read = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
+      if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
+        free(buffer);
+        EVP_MD_CTX_free(mdctx);
+        fclose(file);
+        return NULL;
       }
-    } else {
-      // Маленький файл - хешируем целиком
-      while ((bytes_read = fread(buffer, 1, BUFFER_SIZE, file)) > 0) {
-        if (EVP_DigestUpdate(mdctx, buffer, bytes_read) != 1) {
-          free(buffer);
-          EVP_MD_CTX_free(mdctx);
-          fclose(file);
-          return NULL;
-        }
-        total_read += bytes_read;
-      }
+      total_read += bytes_read;
     }
+  }
 
-    free(buffer);
+  free(buffer);
 
-    // Проверяем, что прочитали достаточно данных
-    if (total_read == 0) {
-      EVP_MD_CTX_free(mdctx);
-      fclose(file);
-      return NULL;
-    }
-
-    // Завершаем хеширование
-    unsigned char *hash = malloc(hash_len);
-    if (!hash) {
-      EVP_MD_CTX_free(mdctx);
-      fclose(file);
-      return NULL;
-    }
-
-    unsigned int hash_len_out;
-    if (EVP_DigestFinal_ex(mdctx, hash, &hash_len_out) != 1) {
-      free(hash);
-      EVP_MD_CTX_free(mdctx);
-      fclose(file);
-      return NULL;
-    }
-
+  // Проверяем, что прочитали достаточно данных
+  if (total_read == 0) {
     EVP_MD_CTX_free(mdctx);
     fclose(file);
-
-    // Конвертируем в hex-строку
-    char *hash_str = malloc(hash_len_out * 2 + 1);
-    if (!hash_str) {
-      free(hash);
-      return NULL;
-    }
-
-    for (unsigned int i = 0; i < hash_len_out; i++) {
-      sprintf(hash_str + (i * 2), "%02x", hash[i]);
-    }
-    hash_str[hash_len_out * 2] = '\0';
-
-    free(hash);
-    return hash_str;
+    return NULL;
   }
 
-  char *calculate_buffer_hash(const unsigned char *buffer, size_t len,
-                              const char *algorithm) {
-
-    // Если len == 0, возвращаем хеш пустой строки
-    if (len == 0) {
-      fprintf(stderr, "calculate_buffer_hash: len=0, returning empty hash\n");
-      // Возвращаем хеш для пустой строки (md5("") =
-      // d41d8cd98f00b204e9800998ecf8427e)
-      return safe_strdup("d41d8cd98f00b204e9800998ecf8427e");
-    }
-
-    if (!buffer || !algorithm) {
-      fprintf(stderr,
-              "calculate_buffer_hash: Invalid parameters (buffer=%p, "
-              "algorithm=%s)\n",
-              (void *)buffer, algorithm ? algorithm : "NULL");
-      return NULL;
-    }
-
-    if (!buffer || len == 0 || !algorithm) {
-      fprintf(stderr,
-              "calculate_buffer_hash: Invalid parameters (buffer=%p, len=%zu, "
-              "algorithm=%s)\n",
-              (void *)buffer, len, algorithm ? algorithm : "NULL");
-      return NULL;
-    }
-
-    // Выбор алгоритма
-    const EVP_MD *md_algorithm = NULL;
-    int hash_len = 0;
-
-    if (strcasecmp(algorithm, "md5") == 0) {
-      md_algorithm = EVP_md5();
-      hash_len = MD5_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha1") == 0) {
-      md_algorithm = EVP_sha1();
-      hash_len = SHA_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha256") == 0) {
-      md_algorithm = EVP_sha256();
-      hash_len = SHA256_DIGEST_LENGTH;
-    } else if (strcasecmp(algorithm, "sha512") == 0) {
-      md_algorithm = EVP_sha512();
-      hash_len = SHA512_DIGEST_LENGTH;
-    } else {
-      md_algorithm = EVP_sha256();
-      hash_len = SHA256_DIGEST_LENGTH;
-    }
-
-    EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
-    if (!mdctx)
-      return NULL;
-
-    if (EVP_DigestInit_ex(mdctx, md_algorithm, NULL) != 1) {
-      EVP_MD_CTX_free(mdctx);
-      return NULL;
-    }
-
-    if (EVP_DigestUpdate(mdctx, buffer, len) != 1) {
-      EVP_MD_CTX_free(mdctx);
-      return NULL;
-    }
-
-    unsigned char *hash = malloc(hash_len);
-    if (!hash) {
-      EVP_MD_CTX_free(mdctx);
-      return NULL;
-    }
-
-    unsigned int hash_len_out;
-    if (EVP_DigestFinal_ex(mdctx, hash, &hash_len_out) != 1) {
-      free(hash);
-      EVP_MD_CTX_free(mdctx);
-      return NULL;
-    }
-
+  // Завершаем хеширование
+  unsigned char *hash = malloc(hash_len);
+  if (!hash) {
     EVP_MD_CTX_free(mdctx);
+    fclose(file);
+    return NULL;
+  }
 
-    // Конвертируем в hex
-    char *hash_str = malloc(hash_len_out * 2 + 1);
-    if (!hash_str) {
-      free(hash);
-      return NULL;
-    }
-
-    for (unsigned int i = 0; i < hash_len_out; i++) {
-      sprintf(hash_str + (i * 2), "%02x", hash[i]);
-    }
-    hash_str[hash_len_out * 2] = '\0';
-
+  unsigned int hash_len_out;
+  if (EVP_DigestFinal_ex(mdctx, hash, &hash_len_out) != 1) {
     free(hash);
-    return hash_str;
+    EVP_MD_CTX_free(mdctx);
+    fclose(file);
+    return NULL;
   }
 
-  /**
-   * Проверяет, является ли строка валидным UTF-8
-   * @param str Строка для проверки
-   * @return 1 если валидный UTF-8, 0 если нет
-   */
-  int is_valid_utf8_string(const char *str) {
-    if (!str)
-      return 1; // NULL считается валидным
+  EVP_MD_CTX_free(mdctx);
+  fclose(file);
 
-    const unsigned char *bytes = (const unsigned char *)str;
-    while (*bytes) {
-      // ASCII символы (0x00-0x7F)
-      if ((*bytes & 0x80) == 0) {
-        bytes += 1;
-      }
-      // 2-байтовый UTF-8 (0xC2-0xDF)
-      else if ((*bytes & 0xE0) == 0xC0) {
-        if (!bytes[1] || (bytes[1] & 0xC0) != 0x80)
-          return 0;
-        bytes += 2;
-      }
-      // 3-байтовый UTF-8 (0xE0-0xEF)
-      else if ((*bytes & 0xF0) == 0xE0) {
-        if (!bytes[1] || !bytes[2] || (bytes[1] & 0xC0) != 0x80 ||
-            (bytes[2] & 0xC0) != 0x80)
-          return 0;
-        bytes += 3;
-      }
-      // 4-байтовый UTF-8 (0xF0-0xF7)
-      else if ((*bytes & 0xF8) == 0xF0) {
-        if (!bytes[1] || !bytes[2] || !bytes[3] || (bytes[1] & 0xC0) != 0x80 ||
-            (bytes[2] & 0xC0) != 0x80 || (bytes[3] & 0xC0) != 0x80)
-          return 0;
-        bytes += 4;
-      }
-      // Некорректный UTF-8
-      else {
-        return 0;
-      }
+  // Конвертируем в hex-строку
+  char *hash_str = malloc(hash_len_out * 2 + 1);
+  if (!hash_str) {
+    free(hash);
+    return NULL;
+  }
+
+  for (unsigned int i = 0; i < hash_len_out; i++) {
+    sprintf(hash_str + (i * 2), "%02x", hash[i]);
+  }
+  hash_str[hash_len_out * 2] = '\0';
+
+  free(hash);
+  return hash_str;
+}
+
+char *calculate_buffer_hash(const unsigned char *buffer, size_t len,
+                            const char *algorithm) {
+
+  // Если len == 0, возвращаем хеш пустой строки
+  if (len == 0) {
+    fprintf(stderr, "calculate_buffer_hash: len=0, returning empty hash\n");
+    // Возвращаем хеш для пустой строки (md5("") =
+    // d41d8cd98f00b204e9800998ecf8427e)
+    return safe_strdup("d41d8cd98f00b204e9800998ecf8427e");
+  }
+
+  if (!buffer || !algorithm) {
+    fprintf(stderr,
+            "calculate_buffer_hash: Invalid parameters (buffer=%p, "
+            "algorithm=%s)\n",
+            (void *)buffer, algorithm ? algorithm : "NULL");
+    return NULL;
+  }
+
+  // Выбор алгоритма
+  const EVP_MD *md_algorithm = NULL;
+  int hash_len = 0;
+
+  if (strcasecmp(algorithm, "md5") == 0) {
+    md_algorithm = EVP_md5();
+    hash_len = MD5_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha1") == 0) {
+    md_algorithm = EVP_sha1();
+    hash_len = SHA_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha256") == 0) {
+    md_algorithm = EVP_sha256();
+    hash_len = SHA256_DIGEST_LENGTH;
+  } else if (strcasecmp(algorithm, "sha512") == 0) {
+    md_algorithm = EVP_sha512();
+    hash_len = SHA512_DIGEST_LENGTH;
+  } else {
+    md_algorithm = EVP_sha256();
+    hash_len = SHA256_DIGEST_LENGTH;
+  }
+
+  EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
+  if (!mdctx)
+    return NULL;
+
+  if (EVP_DigestInit_ex(mdctx, md_algorithm, NULL) != 1) {
+    EVP_MD_CTX_free(mdctx);
+    return NULL;
+  }
+
+  if (EVP_DigestUpdate(mdctx, buffer, len) != 1) {
+    EVP_MD_CTX_free(mdctx);
+    return NULL;
+  }
+
+  unsigned char *hash = malloc(hash_len);
+  if (!hash) {
+    EVP_MD_CTX_free(mdctx);
+    return NULL;
+  }
+
+  unsigned int hash_len_out;
+  if (EVP_DigestFinal_ex(mdctx, hash, &hash_len_out) != 1) {
+    free(hash);
+    EVP_MD_CTX_free(mdctx);
+    return NULL;
+  }
+
+  EVP_MD_CTX_free(mdctx);
+
+  // Конвертируем в hex
+  char *hash_str = malloc(hash_len_out * 2 + 1);
+  if (!hash_str) {
+    free(hash);
+    return NULL;
+  }
+
+  for (unsigned int i = 0; i < hash_len_out; i++) {
+    sprintf(hash_str + (i * 2), "%02x", hash[i]);
+  }
+  hash_str[hash_len_out * 2] = '\0';
+
+  free(hash);
+  return hash_str;
+}
+
+/**
+ * Проверяет, является ли строка валидным UTF-8
+ * @param str Строка для проверки
+ * @return 1 если валидный UTF-8, 0 если нет
+ */
+int is_valid_utf8_string(const char *str) {
+  if (!str)
+    return 1; // NULL считается валидным
+
+  const unsigned char *bytes = (const unsigned char *)str;
+  while (*bytes) {
+    // ASCII символы (0x00-0x7F)
+    if ((*bytes & 0x80) == 0) {
+      bytes += 1;
     }
-    return 1;
+    // 2-байтовый UTF-8 (0xC2-0xDF)
+    else if ((*bytes & 0xE0) == 0xC0) {
+      if (!bytes[1] || (bytes[1] & 0xC0) != 0x80)
+        return 0;
+      bytes += 2;
+    }
+    // 3-байтовый UTF-8 (0xE0-0xEF)
+    else if ((*bytes & 0xF0) == 0xE0) {
+      if (!bytes[1] || !bytes[2] || (bytes[1] & 0xC0) != 0x80 ||
+          (bytes[2] & 0xC0) != 0x80)
+        return 0;
+      bytes += 3;
+    }
+    // 4-байтовый UTF-8 (0xF0-0xF7)
+    else if ((*bytes & 0xF8) == 0xF0) {
+      if (!bytes[1] || !bytes[2] || !bytes[3] || (bytes[1] & 0xC0) != 0x80 ||
+          (bytes[2] & 0xC0) != 0x80 || (bytes[3] & 0xC0) != 0x80)
+        return 0;
+      bytes += 4;
+    }
+    // Некорректный UTF-8
+    else {
+      return 0;
+    }
   }
+  return 1;
+}
 
-  /**
-   * Очищает строку от некорректных UTF-8 символов
-   * @param str Исходная строка
-   * @return Новая строка с заменой некорректных символов на '?'
-   */
-  char *sanitize_utf8_string(const char *str) {
-    if (!str)
-      return NULL;
-    if (is_valid_utf8_string(str))
-      return safe_strdup(str);
+/**
+ * Очищает строку от некорректных UTF-8 символов
+ * @param str Исходная строка
+ * @return Новая строка с заменой некорректных символов на '?'
+ */
+char *sanitize_utf8_string(const char *str) {
+  if (!str)
+    return NULL;
+  if (is_valid_utf8_string(str))
+    return safe_strdup(str);
 
-    size_t len = strlen(str);
-    char *clean = malloc(len + 1);
-    if (!clean)
-      return NULL;
+  size_t len = strlen(str);
+  char *clean = malloc(len + 1);
+  if (!clean)
+    return NULL;
 
-    size_t j = 0;
-    const unsigned char *bytes = (const unsigned char *)str;
+  size_t j = 0;
+  const unsigned char *bytes = (const unsigned char *)str;
 
-    while (*bytes && j < len) {
-      // ASCII символы
-      if (*bytes < 128) {
+  while (*bytes && j < len) {
+    // ASCII символы
+    if (*bytes < 128) {
+      clean[j++] = *bytes++;
+    }
+    // 2-байтовый UTF-8
+    else if ((*bytes & 0xE0) == 0xC0 && bytes[1]) {
+      if ((bytes[1] & 0xC0) == 0x80) {
+        // Валидная 2-байтовая последовательность
         clean[j++] = *bytes++;
-      }
-      // 2-байтовый UTF-8
-      else if ((*bytes & 0xE0) == 0xC0 && bytes[1]) {
-        if ((bytes[1] & 0xC0) == 0x80) {
-          // Валидная 2-байтовая последовательность
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-        } else {
-          // Некорректная последовательность
-          clean[j++] = ' ';
-          bytes++;
-        }
-      }
-      // 3-байтовый UTF-8
-      else if ((*bytes & 0xF0) == 0xE0 && bytes[1] && bytes[2]) {
-        if ((bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80) {
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-        } else {
-          clean[j++] = ' ';
-          bytes++;
-        }
-      }
-      // 4-байтовый UTF-8
-      else if ((*bytes & 0xF8) == 0xF0 && bytes[1] && bytes[2] && bytes[3]) {
-        if ((bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80 &&
-            (bytes[3] & 0xC0) == 0x80) {
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-          clean[j++] = *bytes++;
-        } else {
-          clean[j++] = ' ';
-          bytes++;
-        }
-      }
-      // Некорректный байт - пропускаем
-      else {
+        clean[j++] = *bytes++;
+      } else {
+        // Некорректная последовательность
         clean[j++] = ' ';
         bytes++;
       }
     }
-
-    clean[j] = '\0';
-
-    // Если после очистки строка пустая, возвращаем NULL
-    if (j == 0) {
-      free(clean);
-      return NULL;
+    // 3-байтовый UTF-8
+    else if ((*bytes & 0xF0) == 0xE0 && bytes[1] && bytes[2]) {
+      if ((bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80) {
+        clean[j++] = *bytes++;
+        clean[j++] = *bytes++;
+        clean[j++] = *bytes++;
+      } else {
+        clean[j++] = ' ';
+        bytes++;
+      }
     }
-
-    return clean;
+    // 4-байтовый UTF-8
+    else if ((*bytes & 0xF8) == 0xF0 && bytes[1] && bytes[2] && bytes[3]) {
+      if ((bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80 &&
+          (bytes[3] & 0xC0) == 0x80) {
+        clean[j++] = *bytes++;
+        clean[j++] = *bytes++;
+        clean[j++] = *bytes++;
+        clean[j++] = *bytes++;
+      } else {
+        clean[j++] = ' ';
+        bytes++;
+      }
+    }
+    // Некорректный байт - пропускаем
+    else {
+      clean[j++] = ' ';
+      bytes++;
+    }
   }
+
+  clean[j] = '\0';
+
+  // Если после очистки строка пустая, возвращаем NULL
+  if (j == 0) {
+    free(clean);
+    return NULL;
+  }
+
+  return clean;
+}
+
+/**
+ * Привести строку метаданных к корректному UTF-8.
+ *
+ * Порядок действий:
+ *   1) строка уже валидный UTF-8 — возвращаем копию как есть;
+ *   2) строка похожа на однобайтовую кириллицу (нет ни одной валидной
+ *      многобайтовой UTF-8-последовательности) — конвертируем
+ *      CP1251/CP866 - UTF-8 (типовые исходные кодировки FB2);
+ *   3) иначе — вычищаем/заменяем некорректные байты.
+ *
+ * Возвращает новую строку (malloc) либо NULL для NULL-входа.
+ */
+char *normalize_utf8_text(const char *str) {
+  if (!str)
+    return NULL;
+  if (str[0] == '\0')
+    return safe_strdup("");
+  if (is_valid_utf8_string(str))
+    return safe_strdup(str);
+
+  /* Есть ли валидные многобайтовые последовательности? Если да — строка,
+     скорее всего, уже UTF-8 с несколькими «мусорными» байтами, и слепая
+     конвертация из CP1251 испортила бы корректный текст. */
+  int has_valid_multibyte = 0;
+  const unsigned char *b = (const unsigned char *)str;
+  while (*b) {
+    if (*b < 0x80) {
+      b++;
+      continue;
+    }
+    if ((*b & 0xE0) == 0xC0 && b[1] && (b[1] & 0xC0) == 0x80) {
+      has_valid_multibyte = 1;
+      break;
+    }
+    if ((*b & 0xF0) == 0xE0 && b[1] && b[2] && (b[1] & 0xC0) == 0x80 &&
+        (b[2] & 0xC0) == 0x80) {
+      has_valid_multibyte = 1;
+      break;
+    }
+    if ((*b & 0xF8) == 0xF0 && b[1] && b[2] && b[3] && (b[1] & 0xC0) == 0x80 &&
+        (b[2] & 0xC0) == 0x80 && (b[3] & 0xC0) == 0x80) {
+      has_valid_multibyte = 1;
+      break;
+    }
+    b++;
+  }
+
+  if (!has_valid_multibyte) {
+    const char *enc = detect_string_encoding(str);
+    const char *from = NULL;
+    if (strcmp(enc, "WINDOWS-1251") == 0)
+      from = "WINDOWS-1251";
+    else if (strcmp(enc, "CP866") == 0)
+      from = "CP866";
+
+    if (from) {
+      char *converted = convert_encoding(str, from, "UTF-8");
+      if (converted && is_valid_utf8_string(converted))
+        return converted;
+      if (converted)
+        free(converted);
+    }
+  }
+
+  return sanitize_utf8_string(str);
+}

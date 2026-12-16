@@ -11,4 +11,4 @@ imagestring($image, 1, 4, 2, 'BOOK', $textColor);
 imagepng($image, __DIR__ . '/favicon.ico');
 imagedestroy($image);
 
-echo "Favicon created at: " . __DIR__ . "/favicon.ico\n";
+echo 'Favicon created at: ' . __DIR__ . "/favicon.ico\n";

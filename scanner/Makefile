@@ -10,7 +10,7 @@ CFLAGS = -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
 LDFLAGS =
 
 # Автоматическое определение флагов MySQL/MariaDB через mysql_config
-# Если утилиты нет в системе, сработает запасной вариант (fallback)
+# Если утилиты нет в системе, сработает запасной вариант
 MYSQL_CFLAGS := $(shell mysql_config --cflags 2>/dev/null || echo "-I/usr/include/mysql -I/usr/include/mysql/mysql")
 MYSQL_LIBS   := $(shell mysql_config --libs 2>/dev/null || echo "-lmysqlclient")
 
@@ -96,10 +96,10 @@ ifeq ($(ICONV_CFLAGS)$(ICONV_LIBS),)
         rm -f /tmp/.iconv_test.c /tmp/.iconv_test)
 
     ifeq ($(ICONV_HAS_LIB),yes)
-        # libiconv доступна линковщику «как есть» (например, лежит в /usr/lib64)
+        # libiconv доступна линковщику как есть (например, лежит в /usr/lib64)
         ICONV_LIBS := -liconv
     else
-        # Проверяем GNU libiconv в /usr/local (классический случай)
+        # Проверяем GNU libiconv в /usr/local
         ICONV_HAS_LOCAL := $(shell \
             printf 'int main(void){return 0;}\n' > /tmp/.iconv_test.c; \
             $(CC) /tmp/.iconv_test.c -I/usr/local/include \

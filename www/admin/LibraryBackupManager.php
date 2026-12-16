@@ -25,16 +25,17 @@ class LibraryBackupManager
     }
 
     /**
-     * Проверить, можно ли создать бэкап (размер не превышает лимит)
+     * Проверить, можно ли создать бэкап (размер не превышает лимит).
      */
     public function canBackup()
     {
         $size = $this->getLibrarySize();
+
         return $size <= $this->maxSize;
     }
 
     /**
-     * Получить размер библиотеки
+     * Получить размер библиотеки.
      */
     public function getLibrarySize()
     {
@@ -44,22 +45,22 @@ class LibraryBackupManager
 
         $size = 0;
         $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->booksDir, RecursiveDirectoryIterator::SKIP_DOTS)
+            new RecursiveDirectoryIterator($this->booksDir, RecursiveDirectoryIterator::SKIP_DOTS),
         );
 
         foreach ($files as $file) {
             $size += $file->getSize();
             // Если уже превысили лимит, можно остановиться
-            //if ($size > $this->maxSize) {
+            // if ($size > $this->maxSize) {
             //    return $size;
-            //}
+            // }
         }
 
         return $size;
     }
 
     /**
-     * Получить размер библиотеки в читаемом формате
+     * Получить размер библиотеки в читаемом формате.
      */
     public function getLibrarySizeFormatted()
     {
@@ -67,18 +68,14 @@ class LibraryBackupManager
     }
 
     /**
-     * Создать бэкап библиотеки
+     * Создать бэкап библиотеки.
      */
     public function createBackup($name = null)
     {
         // Проверяем размер
         $size = $this->getLibrarySize();
         if ($size > $this->maxSize) {
-            throw new Exception(sprintf(
-                __('backup_library_too_large'),
-                $this->formatBytes($size),
-                $this->formatBytes($this->maxSize)
-            ));
+            throw new Exception(sprintf(__('backup_library_too_large'), $this->formatBytes($size), $this->formatBytes($this->maxSize)));
         }
 
         // Генерируем имя бэкапа
@@ -97,7 +94,7 @@ class LibraryBackupManager
 
         // Создаём ZIP архив
         $zip = new ZipArchive();
-        if ($zip->open($backupFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        if (true !== $zip->open($backupFile, ZipArchive::CREATE | ZipArchive::OVERWRITE)) {
             throw new Exception(__('backup_library_cannot_create'));
         }
 
@@ -110,7 +107,7 @@ class LibraryBackupManager
             'books_count' => $this->getBooksCount(),
             'library_size' => $size,
             'php_version' => PHP_VERSION,
-            'site_title' => Config::getSiteTitle()
+            'site_title' => Config::getSiteTitle(),
         ];
 
         $zip->addFromString('backup_info.json', json_encode($backupInfo, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
@@ -130,19 +127,19 @@ class LibraryBackupManager
             'filename' => basename($backupFile),
             'size' => filesize($backupFile),
             'size_formatted' => $this->formatBytes(filesize($backupFile)),
-            'message' => __('backup_library_created')
+            'message' => __('backup_library_created'),
         ];
     }
 
     /**
-     * Рекурсивно добавить файлы в ZIP
+     * Рекурсивно добавить файлы в ZIP.
      */
     private function addFilesToZip($zip, $source, $target)
     {
         $files = scandir($source);
 
         foreach ($files as $file) {
-            if ($file == '.' || $file == '..') {
+            if ('.' == $file || '..' == $file) {
                 continue;
             }
 
@@ -159,7 +156,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Получить список бэкапов
+     * Получить список бэкапов.
      */
     public function getBackups()
     {
@@ -173,7 +170,7 @@ class LibraryBackupManager
                 'size_formatted' => $this->formatBytes(filesize($file)),
                 'date' => date('Y-m-d H:i:s', filemtime($file)),
                 'timestamp' => filemtime($file),
-                'info' => $this->getBackupInfo($file)
+                'info' => $this->getBackupInfo($file),
             ];
         }
 
@@ -186,12 +183,12 @@ class LibraryBackupManager
     }
 
     /**
-     * Получить информацию о бэкапе из файла backup_info.json
+     * Получить информацию о бэкапе из файла backup_info.json.
      */
     private function getBackupInfo($backupFile)
     {
         $zip = new ZipArchive();
-        if ($zip->open($backupFile) === true) {
+        if (true === $zip->open($backupFile)) {
             $infoContent = $zip->getFromName('backup_info.json');
             $zip->close();
 
@@ -199,11 +196,12 @@ class LibraryBackupManager
                 return json_decode($infoContent, true);
             }
         }
+
         return null;
     }
 
     /**
-     * Восстановить библиотеку из бэкапа
+     * Восстановить библиотеку из бэкапа.
      */
     public function restoreBackup($filename)
     {
@@ -220,7 +218,7 @@ class LibraryBackupManager
         try {
             // Извлекаем архив
             $zip = new ZipArchive();
-            if ($zip->open($backupFile) !== true) {
+            if (true !== $zip->open($backupFile)) {
                 throw new Exception(__('backup_library_cannot_open'));
             }
 
@@ -244,10 +242,11 @@ class LibraryBackupManager
             // Очищаем кэш
             Cache::invalidateByType('statistics');
             Cache::invalidateByType('search_results');
+            Cache::invalidateByType('opds_feeds');
 
             return [
                 'success' => true,
-                'message' => __('backup_library_restored')
+                'message' => __('backup_library_restored'),
             ];
 
         } catch (Exception $e) {
@@ -259,7 +258,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Очистить директорию книг (удалить все файлы, но оставить папки)
+     * Очистить директорию книг (удалить все файлы, но оставить папки).
      */
     private function clearBooksDirectory()
     {
@@ -269,7 +268,7 @@ class LibraryBackupManager
 
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($this->booksDir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST
+            RecursiveIteratorIterator::CHILD_FIRST,
         );
 
         foreach ($files as $file) {
@@ -282,7 +281,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Скопировать восстановленные файлы
+     * Скопировать восстановленные файлы.
      */
     private function copyRestoredFiles($source, $target)
     {
@@ -293,7 +292,7 @@ class LibraryBackupManager
         $files = scandir($source);
 
         foreach ($files as $file) {
-            if ($file == '.' || $file == '..' || $file == 'backup_info.json') {
+            if ('.' == $file || '..' == $file || 'backup_info.json' == $file) {
                 continue;
             }
 
@@ -326,7 +325,7 @@ class LibraryBackupManager
 
         return [
             'success' => true,
-            'message' => __('backup_library_deleted')
+            'message' => __('backup_library_deleted'),
         ];
     }
 
@@ -351,7 +350,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Очистить старые бэкапы
+     * Очистить старые бэкапы.
      */
     private function cleanupOldBackups()
     {
@@ -369,20 +368,21 @@ class LibraryBackupManager
     }
 
     /**
-     * Получить количество книг
+     * Получить количество книг.
      */
     private function getBooksCount()
     {
         try {
-            $stmt = $this->db->getConnection()->query("SELECT COUNT(*) FROM books");
-            return (int)$stmt->fetchColumn();
+            $stmt = $this->db->getConnection()->query('SELECT COUNT(*) FROM books');
+
+            return (int) $stmt->fetchColumn();
         } catch (Exception $e) {
             return 0;
         }
     }
 
     /**
-     * Удалить директорию рекурсивно
+     * Удалить директорию рекурсивно.
      */
     private function deleteDirectory($dir)
     {
@@ -405,7 +405,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Форматировать байты
+     * Форматировать байты.
      */
     private function formatBytes($bytes, $precision = 2)
     {
@@ -421,7 +421,7 @@ class LibraryBackupManager
     }
 
     /**
-     * Получить статистику использования диска для бэкапов
+     * Получить статистику использования диска для бэкапов.
      */
     public function getBackupStats()
     {
@@ -438,7 +438,7 @@ class LibraryBackupManager
             'total_size_formatted' => $this->formatBytes($totalSize),
             'max_backups' => $this->maxBackups,
             'free_space' => disk_free_space($this->backupDir),
-            'free_space_formatted' => $this->formatBytes(disk_free_space($this->backupDir))
+            'free_space_formatted' => $this->formatBytes(disk_free_space($this->backupDir)),
         ];
     }
 }

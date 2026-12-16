@@ -1,0 +1,12 @@
+/* ============================================================
+   reader_epub.css — оболочка читалки EPUB (api/read_epub.php)
+   ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #f8f9fa; height: 100vh; overflow: hidden; font-family: 'Georgia', serif; }
+#viewer { width: 100%; height: 100%; background: white; overflow: hidden; }
+body.dark-theme { background: #1a1a1a; }
+body.dark-theme #viewer { background: #1a1a1a; color: #e0e0e0; }
+.epub-view iframe { border: none; width: 100%; height: 100%; background: inherit; }
+#status { position: fixed; bottom: 20px; right: 20px; padding: 10px 20px; background: #333; color: white; border-radius: 5px; display: none; z-index: 1000; }
+#status.success { background: #27ae60; }
+#status.error { background: #e74c3c; }

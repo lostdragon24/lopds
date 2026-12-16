@@ -44,6 +44,7 @@ class Config
     // Статические переменные для кэширования
     private static $booksDir;
     private static $cacheDir;
+    private static $orphanedDir;
     private static $scannerPath;
     private static $dbConfig;
 
@@ -84,6 +85,18 @@ class Config
         return self::$cacheDir;
     }
 
+    /**
+     * Каталог «карантина» осиротевших файлов (вне books/, чтобы сканер не подхватил).
+     */
+    public static function getOrphanedDir()
+    {
+        if (null === self::$orphanedDir) {
+            self::$orphanedDir = rtrim(env('ORPHANED_DIR', LOPDS_ROOT.'/orphaned'), '/');
+        }
+
+        return self::$orphanedDir;
+    }
+
     public static function getCoverCacheDir()
     {
         return self::getCacheDir().'/covers';
@@ -113,6 +126,15 @@ class Config
         return env('DB_PATH', LOPDS_ROOT.'/data/library.db');
     }
 
+    public static function getCachePrefix()
+    {
+        // Стабильный префикс для инсталляции
+        // md5 — чтобы путь не светился в ключах APCu (не критично, но красиво)
+        $root = LOPDS_ROOT;
+        $dbPath = self::getDbPath(); // или хост+имя для MySQL
+
+        return substr(md5($root . '|' . $dbPath), 0, 8);
+    }
 
     // ===== МЕТОДЫ ДЛЯ OPDS =====
 
@@ -128,18 +150,77 @@ class Config
 
     public static function getOpdsId()
     {
-        return env('OPDS_ID', 'urn:uuid:your-uuid-here');
+        $id = env('OPDS_ID', null);
+
+        // Пустое или шаблонное значение — считаем id незаданным и выводим
+        // стабильный уникальный urn для этой инсталляции (не общую заглушку).
+        if (null === $id || '' === trim((string) $id) || 'urn:uuid:your-uuid-here' === trim((string) $id)) {
+            return 'urn:uuid:' . self::deriveInstallUuid();
+        }
+
+        return $id;
     }
 
+    /**
+     * Сгенерировать новый OPDS_ID (urn:uuid:...) со случайным UUID v4.
+     * Используется установщиком при создании .env.
+     */
+    public static function generateOpdsId()
+    {
+        return 'urn:uuid:' . self::uuidV4();
+    }
+
+    /**
+     * UUID v4 (RFC 4122).
+     */
+    public static function uuidV4()
+    {
+        $data = random_bytes(16);
+        $data[6] = chr((ord($data[6]) & 0x0F) | 0x40);
+        $data[8] = chr((ord($data[8]) & 0x3F) | 0x80);
+        $hex = bin2hex($data);
+
+        return sprintf(
+            '%s-%s-%s-%s-%s',
+            substr($hex, 0, 8),
+            substr($hex, 8, 4),
+            substr($hex, 12, 4),
+            substr($hex, 16, 4),
+            substr($hex, 20, 12)
+        );
+    }
+
+    /**
+     * Детерминированный уникальный идентификатор инсталляции.
+     * Стабилен между запросами, уникален для пары (корень, БД).
+     */
+    private static function deriveInstallUuid()
+    {
+        $seed = LOPDS_ROOT . '|' . self::getDbPath();
+        $hash = md5($seed);
+
+        // Приводим к формату валидного UUID: version 5, variant RFC 4122.
+        $hash[12] = '5';
+        $hash[16] = dechex((hexdec($hash[16]) & 0x3) | 0x8);
+
+        return sprintf(
+            '%s-%s-%s-%s-%s',
+            substr($hash, 0, 8),
+            substr($hash, 8, 4),
+            substr($hash, 12, 4),
+            substr($hash, 16, 4),
+            substr($hash, 20, 12)
+        );
+    }
 
     public static function getOpdsDefaultLang()
     {
         $lang = env('OPDS_DEFAULT_LANG', null);
 
-        if ($lang === null) {
+        if (null === $lang) {
             $lang = env('OPDS_LANG', 'ru');
 
-            if ($lang !== 'ru') {
+            if ('ru' !== $lang) {
                 // my_log("Using deprecated OPDS_LANG, please rename to OPDS_DEFAULT_LANG in .env");
             }
         }
@@ -172,12 +253,10 @@ class Config
         return  env('MEMORY_LIMIT', '512M');
     }
 
-
     public static function isQuerylogging()
     {
         return filter_var(env('Q_L', 'false'), FILTER_VALIDATE_BOOLEAN);
     }
-
 
     public static function isPageCacheEnabled()
     {
@@ -283,12 +362,20 @@ class Config
         'book_data' => ['ttl' => 3600],
         'statistics' => ['ttl' => 1800],
         'page_cache' => ['ttl' => 300],
+        // Полные OPDS-ленты кэшируются по URL (см. api/opds.php).
+        // Включаем тип в конфиг, чтобы «Очистка кэша» и инвалидация
+        // по типу действительно сбрасывали и их.
+        'opds_feeds' => ['ttl' => 3600],
     ];
-
 
     public static function isFulltextEnabled(): bool
     {
         return filter_var(env('FTS', 'true'), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function isDownloadEnabled(): bool
+    {
+        return filter_var(env('ALLOW_DOWNLOAD', 'true'), FILTER_VALIDATE_BOOLEAN);
     }
 
     public const SEARCH_OPTIMIZATION = [

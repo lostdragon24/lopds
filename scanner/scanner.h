@@ -37,6 +37,7 @@ typedef struct {
   int count;
   int shutdown;
   int total_processed;
+  int consumers; // Число живых потребителей (потоков-обработчиков)
   pthread_mutex_t mutex;
   pthread_cond_t not_empty;
   pthread_cond_t not_full;
@@ -74,8 +75,10 @@ typedef struct {
   int tail;
   int count;
   int shutdown;
+  int consumers; // Число живых потребителей (потоков-обработчиков)
   pthread_mutex_t mutex;
   pthread_cond_t not_empty;
+  pthread_cond_t not_full;
 } ResultQueue;
 
 // ============================================================
@@ -97,7 +100,10 @@ typedef struct {
   Config *config;
   DatabaseHandle *db_handle;
   int batch_size;
-  // Убираем db_handle_read
+  // Итоги работы DB-воркера (заполняются к завершению потока)
+  int books_inserted;
+  int books_skipped;
+  int archives_updated;
 } WorkerContext;
 
 // ============================================================
@@ -113,15 +119,14 @@ void *db_worker_thread(void *arg);
 // ============================================================
 // ОСНОВНЫЕ ФУНКЦИИ СКАНИРОВАНИЯ
 // ============================================================
-void scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
-                                  Config *config, int num_workers,
-                                  int batch_size);
+// Возвращает число изменённых записей (вставленные книги + обновлённые архивы)
+int scan_directory_multithreaded(const char *path, DatabaseHandle *db_handle,
+                                 Config *config, int num_workers,
+                                 int batch_size);
 
 // Старые функции остаются для совместимости
 void scan_directory(const char *path, DatabaseHandle *db_handle, Config *config,
                     int in_transaction);
-void process_single_file(const char *filepath, struct stat *statbuf,
-                         Config *config);
 
 void process_archive(const char *archive_path, DatabaseHandle *db_handle,
                      Config *config, int in_transaction);

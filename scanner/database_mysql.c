@@ -12,6 +12,13 @@
 #include <sys/stat.h>
 #include <time.h>
 
+// Если макрос MariaDB НЕ обнаружен, значит мы собираемся с оригинальным
+// MySQL 8.0+
+#ifndef MARIADB_BASE_VERSION
+// В MySQL типа my_bool больше нет, приравниваем его к стандартному bool
+typedef bool my_bool;
+#endif
+
 MySQLConnection *mysql_conn_connect(Config *config) {
   if (!config || !config->database.host || !config->database.user) {
     return NULL;
@@ -41,10 +48,6 @@ MySQLConnection *mysql_conn_connect(Config *config) {
   mysql_options(mysql_conn->mysql, MYSQL_OPT_READ_TIMEOUT, &timeout);
   mysql_options(mysql_conn->mysql, MYSQL_OPT_WRITE_TIMEOUT, &timeout);
 
-  mysql_query(mysql_conn->mysql, "SET unique_checks = 0");
-  mysql_query(mysql_conn->mysql, "SET foreign_key_checks = 0");
-  mysql_query(mysql_conn->mysql, "SET autocommit = 0");
-
   if (!mysql_real_connect(mysql_conn->mysql, config->database.host,
                           config->database.user, config->database.password,
                           NULL, config->database.port, config->database.socket,
@@ -58,15 +61,41 @@ MySQLConnection *mysql_conn_connect(Config *config) {
 
   log_message(config, "INFO", "Connected to MySQL server");
 
+  // Настройки соединения применяем ТОЛЬКО после успешного подключения,
+  // иначе mysql_query уйдёт в никуда (как это было раньше).
+  if (mysql_query(mysql_conn->mysql, "SET unique_checks = 0") ||
+      mysql_query(mysql_conn->mysql, "SET foreign_key_checks = 0") ||
+      mysql_query(mysql_conn->mysql, "SET autocommit = 0")) {
+    log_message(config, "WARNING", "Failed to apply MySQL session settings: %s",
+                mysql_error(mysql_conn->mysql));
+  }
+
   if (config->database.database) {
     log_message(config, "DEBUG", "Checking database '%s'...",
                 config->database.database);
+
+    // Экранируем имя БД как SQL-идентификатор: удваиваем обратные кавычки,
+    // отбрасываем управляющие символы.
+    char safe_db[256];
+    size_t si = 0;
+    for (const char *p = config->database.database;
+         *p && si + 2 < sizeof(safe_db); p++) {
+      if (*p == '`') {
+        safe_db[si++] = '`';
+        safe_db[si++] = '`';
+      } else if ((unsigned char)*p < 0x20) {
+        continue;
+      } else {
+        safe_db[si++] = *p;
+      }
+    }
+    safe_db[si] = '\0';
 
     char create_db_sql[512];
     snprintf(create_db_sql, sizeof(create_db_sql),
              "CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 COLLATE "
              "utf8mb4_unicode_ci",
-             config->database.database);
+             safe_db);
 
     if (mysql_query(mysql_conn->mysql, create_db_sql)) {
       log_message(config, "ERROR", "Failed to create database: %s",
@@ -148,6 +177,38 @@ void mysql_conn_close(MySQLConnection *mysql_conn) {
   free(mysql_conn);
 }
 
+/* Добавить колонку в таблицу MySQL, если её ещё нет (идемпотентно). */
+static void mysql_ensure_column(MySQLConnection *mysql_conn, const char *table,
+                                const char *column, const char *definition,
+                                Config *config) {
+  if (!mysql_conn || !mysql_conn->mysql)
+    return;
+
+  char q[256];
+  snprintf(q, sizeof(q), "SHOW COLUMNS FROM %s LIKE '%s'", table, column);
+  if (mysql_query(mysql_conn->mysql, q)) {
+    log_message(config, "WARNING", "SHOW COLUMNS failed for %s.%s: %s", table,
+                column, mysql_error(mysql_conn->mysql));
+    return;
+  }
+
+  MYSQL_RES *res = mysql_store_result(mysql_conn->mysql);
+  int found = res && mysql_num_rows(res) > 0;
+  if (res)
+    mysql_free_result(res);
+  if (found)
+    return;
+
+  char alter[320];
+  snprintf(alter, sizeof(alter), "ALTER TABLE %s ADD COLUMN %s %s", table,
+           column, definition);
+  if (mysql_execute_query(mysql_conn, alter, config)) {
+    log_message(config, "INFO", "Added column %s.%s", table, column);
+  } else {
+    log_message(config, "WARNING", "Failed to add column %s.%s", table, column);
+  }
+}
+
 int mysql_create_tables(MySQLConnection *mysql_conn, Config *config) {
   const char *create_books_table =
       "CREATE TABLE IF NOT EXISTS books ("
@@ -164,6 +225,7 @@ int mysql_create_tables(MySQLConnection *mysql_conn, Config *config) {
       "    genre TEXT,"
       "    series TEXT,"
       "    series_number INT,"
+      "    series_all LONGTEXT,"
       "    year INT,"
       "    language VARCHAR(10),"
       "    publisher TEXT,"
@@ -183,6 +245,10 @@ int mysql_create_tables(MySQLConnection *mysql_conn, Config *config) {
       "    INDEX idx_added_date (added_date),"
       "    INDEX idx_file_type (file_type),"
       "    INDEX idx_year (year),"
+      "    INDEX idx_genre_added (genre(50), added_date, id),"
+      "    INDEX idx_language_added (language, added_date, id),"
+      "    INDEX idx_file_type_added (file_type, added_date, id),"
+      "    INDEX idx_year_added (year, added_date, id),"
       "    FULLTEXT INDEX ft_search (title, author, genre, series, publisher, "
       "description)"
       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
@@ -191,7 +257,20 @@ int mysql_create_tables(MySQLConnection *mysql_conn, Config *config) {
     return 0;
   }
 
+  // Миграция уже существующих БД: колонка со списком всех серий книги.
+  mysql_ensure_column(mysql_conn, "books", "series_all", "LONGTEXT", config);
+
   if (!mysql_create_archive_table(mysql_conn, config)) {
+    return 0;
+  }
+
+  // Прикладные таблицы (серии + умные полки) — те же, что создаёт PHP
+  // (lib/DbSchema.php). Нужны, чтобы БД, поднятая сканером, была полной.
+  if (!mysql_create_series_tables(mysql_conn, config)) {
+    return 0;
+  }
+
+  if (!mysql_create_smart_shelves_tables(mysql_conn, config)) {
     return 0;
   }
 
@@ -234,6 +313,9 @@ int mysql_create_ratings_table(MySQLConnection *mysql_conn, Config *config) {
       "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
       "    CONSTRAINT chk_rating_range CHECK (rating >= 1 AND rating <= 5),"
       "    CONSTRAINT unique_user_book UNIQUE (user_ip, book_id),"
+      "    INDEX idx_book_rating_book (book_id),"
+      "    INDEX idx_book_rating_user (user_ip),"
+      "    INDEX idx_book_rating_composite (book_id, rating),"
       "    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
@@ -256,6 +338,9 @@ int mysql_create_favorites_table(MySQLConnection *mysql_conn, Config *config) {
       "    user_ip VARCHAR(45) NOT NULL,"
       "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
       "    CONSTRAINT unique_user_favorite UNIQUE (user_ip, book_id),"
+      "    INDEX idx_favorite_book (book_id),"
+      "    INDEX idx_favorite_user (user_ip),"
+      "    INDEX idx_favorite_composite (book_id, user_ip),"
       "    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
@@ -343,7 +428,7 @@ int mysql_create_bookmark_tags_table(MySQLConnection *mysql_conn,
 }
 
 int mysql_create_books_fts_table(MySQLConnection *mysql_conn, Config *config) {
-  // Для MySQL используем FULLTEXT индекс прямо в таблице bookmarks
+  // Для MySQL используем FULLTEXT индекс прямо в таблице books
   const char *query = "ALTER TABLE books "
                       "ADD FULLTEXT INDEX ft_search (title, "
                       "author, genre, series, publisher, description)";
@@ -399,7 +484,106 @@ int mysql_create_reading_history_table(MySQLConnection *mysql_conn,
       "    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
+  if (!mysql_execute_query(mysql_conn, query, config)) {
+    return 0;
+  }
+
+  if (!mysql_create_read_books_table(mysql_conn, config)) {
+    return 0;
+  }
+
+  return 1;
+}
+
+int mysql_create_read_books_table(MySQLConnection *mysql_conn, Config *config) {
+  const char *query =
+      "CREATE TABLE IF NOT EXISTS read_books ("
+      "    id INT AUTO_INCREMENT PRIMARY KEY,"
+      "    user_fingerprint VARCHAR(64) NOT NULL,"
+      "    book_id INT NOT NULL,"
+      "    finished_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+      "    UNIQUE KEY unique_user_read (user_fingerprint, book_id),"
+      "    INDEX idx_read_books_user (user_fingerprint),"
+      "    INDEX idx_read_books_book (book_id),"
+      "    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
   return mysql_execute_query(mysql_conn, query, config);
+}
+
+int mysql_create_series_tables(MySQLConnection *mysql_conn, Config *config) {
+  const char *create_series =
+      "CREATE TABLE IF NOT EXISTS series ("
+      "    id INT AUTO_INCREMENT PRIMARY KEY,"
+      "    name VARCHAR(255) NOT NULL,"
+      "    normalized_name VARCHAR(191) NOT NULL,"
+      "    description TEXT,"
+      "    cover_book_id INT NULL,"
+      "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+      "    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE "
+      "CURRENT_TIMESTAMP,"
+      "    UNIQUE KEY uq_series_norm (normalized_name)"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  if (!mysql_execute_query(mysql_conn, create_series, config)) {
+    return 0;
+  }
+
+  const char *create_book_series =
+      "CREATE TABLE IF NOT EXISTS book_series ("
+      "    book_id INT NOT NULL,"
+      "    series_id INT NOT NULL,"
+      "    seq_number DOUBLE,"
+      "    seq_raw VARCHAR(64),"
+      "    source VARCHAR(16) DEFAULT 'scanner',"
+      "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+      "    PRIMARY KEY (book_id, series_id),"
+      "    KEY idx_book_series_series (series_id, seq_number),"
+      "    KEY idx_book_series_book (book_id)"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  if (!mysql_execute_query(mysql_conn, create_book_series, config)) {
+    return 0;
+  }
+
+  const char *create_series_aliases =
+      "CREATE TABLE IF NOT EXISTS series_aliases ("
+      "    normalized_name VARCHAR(191) NOT NULL,"
+      "    series_id INT NOT NULL,"
+      "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+      "    PRIMARY KEY (normalized_name),"
+      "    KEY idx_series_aliases_target (series_id)"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  return mysql_execute_query(mysql_conn, create_series_aliases, config);
+}
+
+int mysql_create_smart_shelves_tables(MySQLConnection *mysql_conn,
+                                      Config *config) {
+  const char *create_smart_shelves =
+      "CREATE TABLE IF NOT EXISTS smart_shelves ("
+      "    id INT AUTO_INCREMENT PRIMARY KEY,"
+      "    title VARCHAR(255) NOT NULL,"
+      "    rules_json LONGTEXT NOT NULL,"
+      "    sort_by VARCHAR(32) NOT NULL DEFAULT 'new',"
+      "    show_on_home TINYINT(1) NOT NULL DEFAULT 1,"
+      "    user_fingerprint VARCHAR(64) NOT NULL DEFAULT '',"
+      "    user_ip VARCHAR(45) NOT NULL DEFAULT '',"
+      "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+      "    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE "
+      "CURRENT_TIMESTAMP,"
+      "    INDEX idx_shelves_owner (user_fingerprint),"
+      "    INDEX idx_shelves_home (show_on_home)"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  if (!mysql_execute_query(mysql_conn, create_smart_shelves, config)) {
+    return 0;
+  }
+
+  const char *create_smart_shelf_prefs =
+      "CREATE TABLE IF NOT EXISTS smart_shelf_prefs ("
+      "    user_fingerprint VARCHAR(64) NOT NULL PRIMARY KEY,"
+      "    home_ids LONGTEXT NOT NULL,"
+      "    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE "
+      "CURRENT_TIMESTAMP"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  return mysql_execute_query(mysql_conn, create_smart_shelf_prefs, config);
 }
 
 int mysql_archive_needs_rescan(MySQLConnection *mysql_conn,
@@ -449,8 +633,13 @@ int mysql_archive_needs_rescan(MySQLConnection *mysql_conn,
   mysql_real_escape_string(mysql_conn->mysql, escaped_path, archive_path,
                            strlen(archive_path));
 
-  char sql[2048];
-  snprintf(sql, sizeof(sql),
+  size_t sql_cap = strlen(escaped_path) + 256;
+  char *sql = malloc(sql_cap);
+  if (!sql) {
+    free(escaped_path);
+    return 1;
+  }
+  snprintf(sql, sql_cap,
            "SELECT archive_hash, last_modified, needs_rescan FROM archives "
            "WHERE archive_path = '%s'",
            escaped_path);
@@ -462,9 +651,11 @@ int mysql_archive_needs_rescan(MySQLConnection *mysql_conn,
     log_message(config, "ERROR",
                 "[MYSQL_ARCHIVE_NEEDS_RESCAN] Query failed: %s",
                 mysql_error(mysql_conn->mysql));
+    free(sql);
     free(escaped_path);
     return 1;
   }
+  free(sql);
 
   MYSQL_RES *result = mysql_store_result(mysql_conn->mysql);
   if (!result) {
@@ -509,17 +700,22 @@ int mysql_archive_needs_rescan(MySQLConnection *mysql_conn,
           "[MYSQL_ARCHIVE_NEEDS_RESCAN] Archive unchanged, skipping: %s",
           archive_path);
 
-      char update_sql[1024];
-      snprintf(
-          update_sql, sizeof(update_sql),
-          "UPDATE archives SET last_scanned = NOW() WHERE archive_path = '%s'",
-          escaped_path);
+      size_t upd_cap = strlen(escaped_path) + 128;
+      char *update_sql = malloc(upd_cap);
+      if (update_sql) {
+        snprintf(
+            update_sql, upd_cap,
+            "UPDATE archives SET last_scanned = NOW() WHERE archive_path = "
+            "'%s'",
+            escaped_path);
 
-      if (mysql_query(mysql_conn->mysql, update_sql)) {
-        log_message(
-            config, "WARNING",
-            "[MYSQL_ARCHIVE_NEEDS_RESCAN] Failed to update last_scanned: %s",
-            mysql_error(mysql_conn->mysql));
+        if (mysql_query(mysql_conn->mysql, update_sql)) {
+          log_message(
+              config, "WARNING",
+              "[MYSQL_ARCHIVE_NEEDS_RESCAN] Failed to update last_scanned: %s",
+              mysql_error(mysql_conn->mysql));
+        }
+        free(update_sql);
       }
 
       needs_rescan = 0;
@@ -582,8 +778,8 @@ void mysql_update_archive_info(MySQLConnection *mysql_conn,
 
   MYSQL_BIND bind[5];
   unsigned long lengths[5];
-  _Bool is_null[5] = {0};
-  _Bool false_val = 0;
+  my_bool is_null[5] = {0};
+  my_bool false_val = 0;
 
   memset(bind, 0, sizeof(bind));
 
@@ -661,7 +857,22 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
     }
   }
 
-  char sql[4096];
+  // Буфер под SQL считаем динамически, чтобы длинные пути не обрезались.
+  size_t sql_cap = 512;
+  if (file_hash)
+    sql_cap += strlen(file_hash) * 2;
+  if (filepath)
+    sql_cap += strlen(filepath) * 2;
+  if (archive_path)
+    sql_cap += strlen(archive_path) * 2;
+  if (internal_path)
+    sql_cap += strlen(internal_path) * 2;
+  char *sql = malloc(sql_cap);
+  if (!sql) {
+    log_message(config, "ERROR",
+                "[MYSQL_BOOK_EXISTS] Memory allocation failed for SQL");
+    return 0;
+  }
 
   // 1. Проверяем по хешу сначала (самый надёжный)
   if (file_hash && file_hash[0] != '\0') {
@@ -669,11 +880,12 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
     if (!escaped_hash) {
       log_message(config, "ERROR",
                   "[MYSQL_BOOK_EXISTS] Memory allocation failed for hash");
+      free(sql);
       return 0;
     }
     mysql_real_escape_string(mysql_conn->mysql, escaped_hash, file_hash,
                              strlen(file_hash));
-    snprintf(sql, sizeof(sql),
+    snprintf(sql, sql_cap,
              "SELECT id FROM books WHERE file_hash = '%s' LIMIT 1",
              escaped_hash);
     free(escaped_hash);
@@ -686,6 +898,7 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
         if (exists) {
           log_message(config, "DEBUG",
                       "[MYSQL_BOOK_EXISTS] Book exists by hash: %s", file_hash);
+          free(sql);
           return 1;
         }
       }
@@ -697,6 +910,7 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
 
   // 2. Проверяем по пути (только если filepath не NULL)
   if (!filepath || filepath[0] == '\0') {
+    free(sql);
     return 0;
   }
 
@@ -704,6 +918,7 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
   if (!escaped_filepath) {
     log_message(config, "ERROR",
                 "[MYSQL_BOOK_EXISTS] Memory allocation failed for filepath");
+    free(sql);
     return 0;
   }
   mysql_real_escape_string(mysql_conn->mysql, escaped_filepath, filepath,
@@ -713,6 +928,7 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
     char *escaped_archive = malloc(strlen(archive_path) * 2 + 1);
     if (!escaped_archive) {
       free(escaped_filepath);
+      free(sql);
       log_message(config, "ERROR",
                   "[MYSQL_BOOK_EXISTS] Memory allocation failed for archive");
       return 0;
@@ -730,20 +946,20 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
     }
 
     if (escaped_internal) {
-      snprintf(sql, sizeof(sql),
+      snprintf(sql, sql_cap,
                "SELECT id FROM books WHERE file_path = '%s' AND archive_path = "
                "'%s' AND archive_internal_path = '%s' LIMIT 1",
                escaped_filepath, escaped_archive, escaped_internal);
       free(escaped_internal);
     } else {
-      snprintf(sql, sizeof(sql),
+      snprintf(sql, sql_cap,
                "SELECT id FROM books WHERE file_path = '%s' AND archive_path = "
                "'%s' LIMIT 1",
                escaped_filepath, escaped_archive);
     }
     free(escaped_archive);
   } else {
-    snprintf(sql, sizeof(sql),
+    snprintf(sql, sql_cap,
              "SELECT id FROM books WHERE file_path = '%s' AND archive_path IS "
              "NULL LIMIT 1",
              escaped_filepath);
@@ -754,11 +970,13 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
   if (mysql_query(mysql_conn->mysql, sql)) {
     log_message(config, "ERROR", "[MYSQL_BOOK_EXISTS] Path query failed: %s",
                 mysql_error(mysql_conn->mysql));
+    free(sql);
     return 0;
   }
 
   MYSQL_RES *result = mysql_store_result(mysql_conn->mysql);
   if (!result) {
+    free(sql);
     return 0;
   }
 
@@ -770,6 +988,7 @@ int mysql_book_exists(MySQLConnection *mysql_conn, const char *filepath,
                 filepath);
   }
 
+  free(sql);
   return exists;
 }
 
@@ -786,6 +1005,9 @@ int mysql_reconnect(MySQLConnection *mysql_conn, Config *config) {
     mysql_close(mysql_conn->mysql);
     mysql_conn->mysql = NULL;
   }
+  // Подготовленный запрос привязан к старому соединению — сбрасываем,
+  // чтобы не оставить висячий указатель.
+  mysql_conn->stmt = NULL;
 
   // Создаём новое соединение
   mysql_conn->mysql = mysql_init(NULL);
@@ -883,6 +1105,8 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
       meta->genre ? malloc(strlen(meta->genre) * 2 + 1) : NULL;
   char *escaped_series =
       meta->series ? malloc(strlen(meta->series) * 2 + 1) : NULL;
+  char *escaped_series_all =
+      meta->series_all ? malloc(strlen(meta->series_all) * 2 + 1) : NULL;
   char *escaped_language =
       meta->language ? malloc(strlen(meta->language) * 2 + 1) : NULL;
   char *escaped_publisher =
@@ -892,9 +1116,20 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
       archive_path ? malloc(strlen(archive_path) * 2 + 1) : NULL;
   char *escaped_internal =
       internal_path ? malloc(strlen(internal_path) * 2 + 1) : NULL;
+  char *escaped_hash = (file_hash && file_hash[0] != '\0')
+                           ? malloc(strlen(file_hash) * 2 + 1)
+                           : NULL;
+  char *desc_truncated = NULL; // Хранит усечённое описание для освобождения
 
   if (!escaped_filepath || !escaped_filename || !escaped_filetype ||
-      !escaped_title || !escaped_author) {
+      !escaped_title || !escaped_author || (meta->genre && !escaped_genre) ||
+      (meta->series && !escaped_series) ||
+      (meta->series_all && !escaped_series_all) ||
+      (meta->language && !escaped_language) ||
+      (meta->publisher && !escaped_publisher) ||
+      (archive_path && !escaped_archive) ||
+      (internal_path && !escaped_internal) ||
+      ((file_hash && file_hash[0] != '\0') && !escaped_hash)) {
     log_message(config, "ERROR", "Memory allocation failed");
     free(escaped_filepath);
     free(escaped_filename);
@@ -903,11 +1138,13 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
     free(escaped_author);
     free(escaped_genre);
     free(escaped_series);
+    free(escaped_series_all);
     free(escaped_language);
     free(escaped_publisher);
     free(escaped_description);
     free(escaped_archive);
     free(escaped_internal);
+    free(escaped_hash);
     return 0;
   }
 
@@ -932,6 +1169,10 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
     mysql_real_escape_string(mysql_conn->mysql, escaped_series, meta->series,
                              strlen(meta->series));
   }
+  if (meta->series_all) {
+    mysql_real_escape_string(mysql_conn->mysql, escaped_series_all,
+                             meta->series_all, strlen(meta->series_all));
+  }
   if (meta->language) {
     mysql_real_escape_string(mysql_conn->mysql, escaped_language,
                              meta->language, strlen(meta->language));
@@ -947,6 +1188,10 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
   if (internal_path) {
     mysql_real_escape_string(mysql_conn->mysql, escaped_internal, internal_path,
                              strlen(internal_path));
+  }
+  if (escaped_hash) {
+    mysql_real_escape_string(mysql_conn->mysql, escaped_hash, file_hash,
+                             strlen(file_hash));
   }
 
   // ============================================================
@@ -971,15 +1216,15 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
         log_message(config, "WARNING", "Description too long (%zu), truncating",
                     desc_len);
         desc_len = 65535;
-        char *truncated = malloc(desc_len + 1);
-        if (truncated) {
-          memcpy(truncated, desc_to_use, desc_len);
-          truncated[desc_len] = '\0';
+        desc_truncated = malloc(desc_len + 1);
+        if (desc_truncated) {
+          memcpy(desc_truncated, desc_to_use, desc_len);
+          desc_truncated[desc_len] = '\0';
           if (sanitized) {
             free(sanitized);
             sanitized = NULL;
           }
-          desc_to_use = truncated;
+          desc_to_use = desc_truncated;
         }
       }
 
@@ -1000,7 +1245,38 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
   // ============================================================
   // ФОРМИРУЕМ SQL ЗАПРОС
   // ============================================================
-  char sql[32768]; // Увеличиваем буфер
+  // Динамический буфер под SQL: считаем суммарную длину всех экранированных
+  // компонентов плюс запас на ключевые слова, кавычки, числа и запятые.
+  size_t sql_cap = 4096;
+  sql_cap += strlen(escaped_filepath);
+  sql_cap += strlen(escaped_filename);
+  sql_cap += strlen(escaped_filetype);
+  sql_cap += strlen(escaped_title);
+  sql_cap += strlen(escaped_author);
+  if (escaped_genre)
+    sql_cap += strlen(escaped_genre);
+  if (escaped_series)
+    sql_cap += strlen(escaped_series);
+  if (escaped_series_all)
+    sql_cap += strlen(escaped_series_all);
+  if (escaped_language)
+    sql_cap += strlen(escaped_language);
+  if (escaped_publisher)
+    sql_cap += strlen(escaped_publisher);
+  if (escaped_archive)
+    sql_cap += strlen(escaped_archive);
+  if (escaped_internal)
+    sql_cap += strlen(escaped_internal);
+  if (escaped_hash)
+    sql_cap += strlen(escaped_hash);
+  if (escaped_description)
+    sql_cap += strlen(escaped_description);
+  char *sql = malloc(sql_cap);
+  if (!sql) {
+    log_message(config, "ERROR", "Memory allocation failed for SQL buffer");
+    result = 0;
+    goto cleanup;
+  }
   int len = 0;
   int written;
 
@@ -1009,47 +1285,47 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
   // char *sql = malloc(sql_size);
 
   written =
-      snprintf(sql + len, sizeof(sql) - len,
+      snprintf(sql + len, sql_cap - len,
                "INSERT IGNORE INTO books ("
                "file_path, file_name, file_size, file_type, "
                "archive_path, archive_internal_path, file_hash, title, author, "
-               "genre, series, series_number, year, language, publisher, "
-               "description, last_modified"
+               "genre, series, series_number, series_all, year, language, "
+               "publisher, description, last_modified"
                ") VALUES (");
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at header");
     goto cleanup;
   }
   len += written;
 
   // 1. file_path
-  written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_filepath);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_filepath);
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at file_path");
     goto cleanup;
   }
   len += written;
 
   // 2. file_name
-  written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_filename);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_filename);
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at file_name");
     goto cleanup;
   }
   len += written;
 
   // 3. file_size
-  written = snprintf(sql + len, sizeof(sql) - len, "%lld, ",
+  written = snprintf(sql + len, sql_cap - len, "%lld, ",
                      meta->file_size > 0 ? (long long)meta->file_size : 0);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at file_size");
     goto cleanup;
   }
   len += written;
 
   // 4. file_type
-  written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_filetype);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_filetype);
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at file_type");
     goto cleanup;
   }
@@ -1057,11 +1333,11 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 5. archive_path
   if (archive_path && archive_path[0] != '\0' && escaped_archive) {
-    written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_archive);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_archive);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at archive_path");
     goto cleanup;
   }
@@ -1069,12 +1345,11 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 6. archive_internal_path
   if (internal_path && internal_path[0] != '\0' && escaped_internal) {
-    written =
-        snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_internal);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_internal);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR",
                 "SQL buffer overflow at archive_internal_path");
     goto cleanup;
@@ -1082,28 +1357,28 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
   len += written;
 
   // 7. file_hash
-  if (file_hash && file_hash[0] != '\0') {
-    written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", file_hash);
+  if (escaped_hash) {
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_hash);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at file_hash");
     goto cleanup;
   }
   len += written;
 
   // 8. title
-  written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_title);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_title);
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at title");
     goto cleanup;
   }
   len += written;
 
   // 9. author
-  written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_author);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_author);
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at author");
     goto cleanup;
   }
@@ -1111,11 +1386,11 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 10. genre
   if (meta->genre && escaped_genre) {
-    written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_genre);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_genre);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at genre");
     goto cleanup;
   }
@@ -1123,29 +1398,41 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 11. series
   if (meta->series && escaped_series) {
-    written = snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_series);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_series);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at series");
     goto cleanup;
   }
   len += written;
 
   // 12. series_number
-  written = snprintf(sql + len, sizeof(sql) - len, "%d, ",
+  written = snprintf(sql + len, sql_cap - len, "%d, ",
                      meta->series_number > 0 ? meta->series_number : 0);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at series_number");
     goto cleanup;
   }
   len += written;
 
+  // 12b. series_all
+  if (meta->series_all && escaped_series_all) {
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_series_all);
+  } else {
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
+  }
+  if (written < 0 || (size_t)written >= sql_cap - len) {
+    log_message(config, "ERROR", "SQL buffer overflow at series_all");
+    goto cleanup;
+  }
+  len += written;
+
   // 13. year
-  written = snprintf(sql + len, sizeof(sql) - len, "%d, ",
+  written = snprintf(sql + len, sql_cap - len, "%d, ",
                      meta->year > 0 ? meta->year : 0);
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at year");
     goto cleanup;
   }
@@ -1153,12 +1440,11 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 14. language
   if (meta->language && escaped_language) {
-    written =
-        snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_language);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_language);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at language");
     goto cleanup;
   }
@@ -1166,12 +1452,11 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 15. publisher
   if (meta->publisher && escaped_publisher) {
-    written =
-        snprintf(sql + len, sizeof(sql) - len, "'%s', ", escaped_publisher);
+    written = snprintf(sql + len, sql_cap - len, "'%s', ", escaped_publisher);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL, ");
+    written = snprintf(sql + len, sql_cap - len, "NULL, ");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at publisher");
     goto cleanup;
   }
@@ -1179,20 +1464,19 @@ int mysql_insert_book(MySQLConnection *mysql_conn, const char *filepath,
 
   // 16. description
   if (escaped_description) {
-    written =
-        snprintf(sql + len, sizeof(sql) - len, "'%s'", escaped_description);
+    written = snprintf(sql + len, sql_cap - len, "'%s'", escaped_description);
   } else {
-    written = snprintf(sql + len, sizeof(sql) - len, "NULL");
+    written = snprintf(sql + len, sql_cap - len, "NULL");
   }
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at description");
     goto cleanup;
   }
   len += written;
 
   // 17. last_modified
-  written = snprintf(sql + len, sizeof(sql) - len, ", NOW())");
-  if (written < 0 || (size_t)written >= sizeof(sql) - len) {
+  written = snprintf(sql + len, sql_cap - len, ", NOW())");
+  if (written < 0 || (size_t)written >= sql_cap - len) {
     log_message(config, "ERROR", "SQL buffer overflow at last_modified");
     goto cleanup;
   }
@@ -1231,12 +1515,16 @@ cleanup:
   free(escaped_author);
   free(escaped_genre);
   free(escaped_series);
+  free(escaped_series_all);
   free(escaped_language);
   free(escaped_publisher);
   if (escaped_description)
     free(escaped_description);
   free(escaped_archive);
   free(escaped_internal);
+  free(escaped_hash);
+  free(desc_truncated);
+  free(sql);
 
   return result;
 }

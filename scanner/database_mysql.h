@@ -50,6 +50,10 @@ int mysql_create_bookmarks_fts_table(MySQLConnection *mysql_conn,
                                      Config *config);
 int mysql_create_reading_history_table(MySQLConnection *mysql_conn,
                                        Config *config);
+int mysql_create_read_books_table(MySQLConnection *mysql_conn, Config *config);
+int mysql_create_series_tables(MySQLConnection *mysql_conn, Config *config);
+int mysql_create_smart_shelves_tables(MySQLConnection *mysql_conn,
+                                      Config *config);
 
 // Функции для работы с архивами
 int mysql_archive_needs_rescan(MySQLConnection *mysql_conn,

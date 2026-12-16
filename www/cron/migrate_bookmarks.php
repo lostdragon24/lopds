@@ -1,5 +1,10 @@
 <?php
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only\n");
+}
+
 define('LOPDS_ROOT', __DIR__ . '/..');
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../lib/Database.php';
@@ -11,13 +16,13 @@ $dbType = Config::getDbType();
 echo "=== Миграция таблицы bookmarks ===\n";
 
 $columns = [];
-if ($dbType === 'sqlite') {
+if ('sqlite' === $dbType) {
     $stmt = $pdo->query("PRAGMA table_info('bookmarks')");
     while ($row = $stmt->fetch()) {
         $columns[] = $row['name'];
     }
 } else {
-    $stmt = $pdo->query("DESCRIBE bookmarks");
+    $stmt = $pdo->query('DESCRIBE bookmarks');
     while ($row = $stmt->fetch()) {
         $columns[] = $row['Field'];
     }
@@ -26,11 +31,11 @@ if ($dbType === 'sqlite') {
 $newColumns = [
     'type' => "TEXT DEFAULT 'bookmark'",
     'color' => "TEXT DEFAULT 'yellow'",
-    'selected_text' => "TEXT",
-    'context_before' => "TEXT",
-    'context_after' => "TEXT",
+    'selected_text' => 'TEXT',
+    'context_before' => 'TEXT',
+    'context_after' => 'TEXT',
     'tags' => "TEXT DEFAULT '[]'",
-    'is_public' => "INTEGER DEFAULT 0"
+    'is_public' => 'INTEGER DEFAULT 0',
 ];
 
 foreach ($newColumns as $name => $definition) {
@@ -49,13 +54,13 @@ foreach ($newColumns as $name => $definition) {
 
 // Индексы
 try {
-    if ($dbType === 'sqlite') {
-        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bookmarks_type ON bookmarks(type)");
-        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bookmarks_color ON bookmarks(color)");
+    if ('sqlite' === $dbType) {
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_bookmarks_type ON bookmarks(type)');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_bookmarks_color ON bookmarks(color)');
     }
     echo "  ✅ Индексы созданы\n";
 } catch (Exception $e) {
-    echo "  ⚠️ Индексы: " . $e->getMessage() . "\n";
+    echo '  ⚠️ Индексы: ' . $e->getMessage() . "\n";
 }
 
 echo "=== Миграция завершена ===\n";

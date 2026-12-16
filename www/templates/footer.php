@@ -38,11 +38,11 @@
                             <a href="favorites.php" class="btn btn-sm btn-outline-light">
                                 <i class="far fa-heart me-1"></i><?php echo __('favorites'); ?>
                             </a>
-                            <?php if (Config::isCacheEnabled()): ?>
+                            <?php if (Config::isCacheEnabled()) { ?>
                             <a href="cache_stats.php" class="btn btn-sm btn-outline-warning">
                                 <i class="fas fa-bolt me-1"></i><?php echo __('cache'); ?>
                             </a>
-                            <?php endif; ?>
+                            <?php } ?>
                         </div>
                     </div>
                 </div>
@@ -54,15 +54,14 @@
                 try {
                     // Используем кэшированное значение
                     $cacheKey = 'footer_stats';
-                    $cached = Cache::get($cacheKey);
+                    $cached = Cache::get($cacheKey, 'statistics');
 
-                    if ($cached !== null) {
+                    if (null !== $cached) {
                         $totalBooks = $cached;
                     } else {
 
                         $db = Database::getInstance();
-                        $stats = $db->getCollectionStats();
-                        $totalBooks = $stats['total_books'] ?? 0;
+                        $totalBooks = (int) $db->getTotalBooksCount();
                         Cache::set($cacheKey, $totalBooks, 'statistics', 3600);
                     }
 
@@ -114,17 +113,17 @@
                     <small class="text-light" style="opacity: 0.7;">
                         <i class="fas fa-code me-1"></i>
                         PHP <?php echo PHP_VERSION; ?>
-                        <?php if (Config::isCacheEnabled() && extension_loaded('apcu')): ?>
+                        <?php if (Config::isCacheEnabled() && extension_loaded('apcu')) { ?>
                         | <i class="fas fa-bolt me-1"></i>APCu
-                        <?php endif; ?>
+                        <?php } ?>
                         | <i class="fas fa-database me-1"></i><?php echo Config::getDbType(); ?>
                     </small>
 
-                    <?php if (Config::isCacheEnabled()): ?>
+                    <?php if (Config::isCacheEnabled()) { ?>
                     <span class="badge bg-warning text-dark">
                         <i class="fas fa-bolt me-1"></i><?php echo __('caching'); ?>
                     </span>
-                    <?php endif; ?>
+                    <?php } ?>
                     
                     <!-- Индикатор текущего языка -->
                     <span class="badge bg-info">
@@ -151,99 +150,6 @@ echo $detector->getLanguageFlag() . ' ' . $detector->getLanguageName();
         title="<?php echo __('back_to_top'); ?>">
     <i class="fas fa-arrow-up"></i>
 </button>
-
-<!-- Стили для футера и кнопки наверх -->
-<style>
-.footer {
-    background: #2c3e50;
-    margin-top: 3rem;
-}
-
-.btn-floating {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    width: 45px;
-    height: 45px;
-    border-radius: 50%;
-    display: none;
-    z-index: 1000;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-    transition: all 0.3s ease;
-}
-
-.btn-floating:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-}
-
-.footer a {
-    transition: opacity 0.3s ease;
-}
-
-.footer a:hover {
-    opacity: 1 !important;
-    transform: translateY(-2px);
-}
-
-.border-light {
-    border-color: rgba(255,255,255,0.1) !important;
-}
-
-.notification-alert {
-    animation: slideIn 0.3s ease;
-}
-
-@keyframes slideIn {
-    from {
-        transform: translateX(100%);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
-    }
-}
-
-@keyframes fa-spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-@media (max-width: 768px) {
-    .footer {
-        text-align: center;
-    }
-
-    .btn-floating {
-        width: 40px;
-        height: 40px;
-        bottom: 15px;
-        right: 15px;
-    }
-    
-    .footer .d-flex {
-        justify-content: center;
-    }
-}
-</style>
-
-<!-- JavaScript для кнопки "Наверх" -->
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const backToTop = document.getElementById('btn-back-to-top');
-    
-    if (backToTop) {
-        window.addEventListener('scroll', function() {
-            if (window.pageYOffset > 300) {
-                backToTop.style.display = 'block';
-            } else {
-                backToTop.style.display = 'none';
-            }
-        });
-    }
-});
-</script>
 
 </body>
 </html>

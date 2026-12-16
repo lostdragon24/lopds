@@ -1,0 +1,562 @@
+/* ============================================================
+   admin.css — стили панели администратора.
+   Цвета темы берутся из css/theme.css.
+
+   Страницы админки имеют на <body> класс admin-page-<action>.
+   Стили, которые в исходных шаблонах были локальными (в <style>
+   внутри страницы) и конфликтуют между страницами, привязаны к
+   этому классу, чтобы не «протекать» на другие страницы.
+   ============================================================ */
+
+/* ============================================
+   ОБЩИЙ КАРКАС
+   ============================================ */
+:root {
+    --sidebar-width: 250px;
+}
+
+body {
+    background: var(--c-surface-2);
+}
+
+.wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: var(--sidebar-width);
+    background: #2c3e50;
+    color: #fff;
+    position: fixed;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+.sidebar .nav-link {
+    color: rgba(255, 255, 255, 0.8);
+    padding: 12px 20px;
+    transition: all 0.3s;
+}
+
+.sidebar .nav-link:hover {
+    background: #34495e;
+    color: #fff;
+}
+
+.sidebar .nav-link.active {
+    background: #3498db;
+    color: #fff;
+}
+
+.sidebar .nav-link i {
+    width: 24px;
+    margin-right: 10px;
+}
+
+.content {
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--sidebar-width);
+    padding: 20px;
+}
+
+.navbar-top {
+    background: var(--c-surface);
+    box-shadow: 0 2px 10px var(--c-shadow);
+    margin-bottom: 20px;
+    padding: 15px 20px;
+    border-radius: 8px;
+}
+
+.card {
+    box-shadow: 0 2px 10px var(--c-shadow);
+    border: none;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.card-header {
+    background: var(--c-surface);
+    border-bottom: 1px solid var(--c-surface-3);
+    padding: 15px 20px;
+    font-weight: 600;
+}
+
+.card-header i {
+    margin-right: 8px;
+    color: #3498db;
+}
+
+.stat-card {
+    transition: transform 0.3s;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+@media (max-width: 768px) {
+    .wrapper {
+        flex-direction: column;
+    }
+    .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+    }
+    .content {
+        margin-left: 0;
+    }
+}
+
+/* ============================================
+   ТАБЛИЦЫ / БЕЙДЖИ / КНОПКИ / ФОРМЫ
+   ============================================ */
+
+/* --- Общие, безопасные --- */
+.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.sortable:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.table-cell {
+    vertical-align: middle;
+}
+
+.font-monospace {
+    font-family: 'Courier New', monospace;
+}
+
+code {
+    background: var(--c-surface-2);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    word-break: break-all;
+}
+
+.progress {
+    border-radius: 10px;
+    background-color: var(--c-border-soft);
+}
+
+.progress-bar {
+    transition: width 0.3s ease;
+}
+
+.alert {
+    border-radius: 8px;
+    border: none;
+}
+
+/* --- КНИГИ (books) --- */
+.admin-page-books .table td {
+    vertical-align: middle;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-page-books .table th {
+    white-space: nowrap;
+}
+
+.admin-page-books .btn-group .btn {
+    padding: 0.25rem 0.5rem;
+}
+
+.admin-page-books .badge {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.5rem;
+}
+
+.admin-page-books .page-link i {
+    font-size: 0.8rem;
+}
+
+.admin-page-books .card-header .badge {
+    font-size: 0.8rem;
+}
+
+/* --- ОБЗОР ТАБЛИЦ (browse_table) --- */
+.admin-page-browse_table .table td {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.admin-page-browse_table .table td:hover {
+    overflow: visible;
+    white-space: normal;
+    word-break: break-word;
+    background-color: var(--c-surface-2);
+    position: relative;
+    z-index: 10;
+    box-shadow: 0 2px 8px var(--c-shadow);
+}
+
+.admin-page-browse_table .page-link {
+    padding: 0.5rem 0.75rem;
+}
+
+.admin-page-browse_table .badge {
+    font-family: monospace;
+    font-size: 0.75rem;
+}
+
+.admin-page-browse_table .text-truncate {
+    max-width: 280px;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.admin-page-browse_table .btn-link {
+    text-decoration: none;
+    font-size: 0.7rem;
+}
+
+.admin-page-browse_table .btn-link:hover {
+    text-decoration: underline;
+}
+
+/* --- БАЗА ДАННЫХ (database) --- */
+.admin-page-database .table th {
+    white-space: nowrap;
+}
+
+.admin-page-database .table td code {
+    word-break: break-all;
+    white-space: normal;
+}
+
+.admin-page-database .badge {
+    font-size: 0.85rem;
+}
+
+.admin-page-database .progress {
+    background-color: var(--c-surface-active);
+}
+
+.admin-page-database .card {
+    box-shadow: 0 2px 10px var(--c-shadow);
+}
+
+.admin-page-database .btn-sm {
+    margin: 0 2px;
+}
+
+.admin-page-database .modal-body pre {
+    font-size: 12px;
+}
+
+/* --- НАСТРОЙКИ (settings) --- */
+.admin-page-settings .tab-content .card {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.admin-page-settings .form-switch .form-check-input {
+    width: 3em;
+    height: 1.5em;
+    cursor: pointer;
+}
+
+.admin-page-settings .form-switch .form-check-input:checked {
+    background-color: var(--c-success);
+    border-color: var(--c-success);
+}
+
+.admin-page-settings .form-label i {
+    cursor: help;
+}
+
+.admin-page-settings .table td {
+    vertical-align: middle;
+}
+
+.admin-page-settings .badge {
+    font-size: 0.9rem;
+}
+
+.admin-page-settings .input-group .btn {
+    border: 1px solid var(--c-border-strong);
+}
+
+.admin-page-settings .card-header .badge {
+    font-size: 0.8rem;
+}
+
+/* --- РЕЗЕРВНЫЕ КОПИИ (library_backup) --- */
+.admin-page-library_backup .table td {
+    vertical-align: middle;
+}
+
+.admin-page-library_backup .btn-group .btn {
+    margin: 0 2px;
+}
+
+.admin-page-library_backup .badge {
+    font-size: 0.9rem;
+}
+
+/* --- О ПАНЕЛИ (about) --- */
+.admin-page-about_site .badge {
+    font-size: 0.85rem;
+}
+
+.admin-page-about_site .table-sm th {
+    width: 40%;
+}
+
+/* --- ЖУРНАЛЫ / СКАНЕР: бейдж в заголовке карточки --- */
+.admin-page-logs .card-header .badge {
+    font-size: 0.75rem;
+}
+
+.admin-page-scanner .card-header .badge {
+    font-size: 0.9rem;
+}
+
+/* ============================================
+   АНИМАЦИИ УВЕДОМЛЕНИЙ
+   ============================================ */
+@keyframes slideInRight {
+    from { transform: translateX(120%); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+}
+@keyframes slideOutRight {
+    from { transform: translateX(0);    opacity: 1; }
+    to   { transform: translateX(120%); opacity: 0; }
+}
+
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0%   { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ============================================
+   ИСТОРИЯ ИЗМЕНЕНИЙ (about)
+   ============================================ */
+.changelog-item:last-child {
+    border-bottom: none !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+.changelog-item ul {
+    padding-left: 1.5rem;
+}
+.changelog-item ul li {
+    list-style-type: none;
+    padding: 2px 0;
+}
+.changelog-item ul li:before {
+    content: "• ";
+    color: #0d6efd;
+    font-weight: bold;
+}
+.changelog-item ul li:first-letter {
+    text-transform: uppercase;
+}
+@media (max-width: 768px) {
+    .changelog-item .d-flex {
+        flex-direction: column;
+    }
+}
+
+/* ============================================
+   ДЕДУПЛИКАЦИЯ АВТОРОВ
+   ============================================ */
+#authorsTable tbody tr {
+    transition: background-color 0.2s;
+}
+#authorsTable tbody tr:hover {
+    background-color: var(--c-surface-2);
+}
+.similar-item {
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+.similar-item:hover {
+    transform: scale(1.05);
+}
+#authorsTable .badge {
+    font-size: 0.8rem;
+}
+.similar-item-wrapper {
+    display: inline-block;
+}
+.similar-label {
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.similar-label:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px var(--c-shadow);
+}
+.btn-check:checked + .similar-label {
+    background-color: var(--c-warning);
+    border-color: var(--c-warning);
+    color: #000;
+    font-weight: bold;
+}
+
+/* ============================================
+   ДЕДУПЛИКАЦИЯ КНИГ
+   ============================================ */
+.book-dedup-book-row { transition: background-color .2s; }
+.book-dedup-book-row:hover { background-color: var(--c-surface-2); }
+
+.choice-option {
+    transition: background-color .15s, border-color .15s;
+}
+.choice-option:hover {
+    background-color: var(--c-surface-2);
+}
+.choice-option.border-success {
+    background-color: #d1e7dd;
+}
+.choice-option input[type="radio"] {
+    cursor: pointer;
+}
+.similar-card .reset-pair-btn {
+    padding: .125rem .375rem;
+}
+
+/* ============================================
+   ЖУРНАЛЫ (logs) — тёмная консоль
+   ============================================ */
+.log-container {
+    max-height: 500px;
+    overflow-y: auto;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+.log-container table {
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+.log-container td {
+    border-color: #333;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    padding: 8px 12px;
+}
+
+.log-line {
+    transition: background-color 0.2s ease;
+}
+
+.log-line:hover {
+    background-color: #2d2d2d !important;
+}
+
+.log-level-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: normal;
+}
+
+.log-level-danger    { border-left: 3px solid var(--c-danger); }
+.log-level-warning   { border-left: 3px solid var(--c-warning); }
+.log-level-success   { border-left: 3px solid var(--c-success); }
+.log-level-info      { border-left: 3px solid var(--c-info); }
+.log-level-secondary { border-left: 3px solid var(--c-muted); }
+
+.scanner-log-container .log-level-danger  { background-color: rgba(220, 53, 69, 0.1); }
+.scanner-log-container .log-level-warning { background-color: rgba(255, 193, 7, 0.1); }
+.scanner-log-container .log-level-success { background-color: rgba(40, 167, 69, 0.1); }
+.php-log-container .log-level-danger      { background-color: rgba(220, 53, 69, 0.1); }
+
+/* ============================================
+   СКАНЕР — тёмная консоль
+   ============================================ */
+.scanner-log {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 10px;
+}
+
+.scanner-log table {
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+.scanner-log td {
+    border-color: #333;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    max-width: 800px;
+}
+
+.scanner-log .text-danger  { color: #f44 !important; }
+.scanner-log .text-warning { color: #ff6 !important; }
+.scanner-log .text-success { color: #6f6 !important; }
+
+/* ============================================
+   АДАПТИВНОСТЬ
+   ============================================ */
+@media (max-width: 768px) {
+    .admin-page-books .table-responsive {
+        font-size: 0.85rem;
+    }
+    .admin-page-books .btn-group .btn {
+        padding: 0.2rem 0.4rem;
+    }
+    .admin-page-books .badge {
+        font-size: 0.7rem;
+    }
+
+    .admin-page-browse_table .table td {
+        max-width: 150px;
+        font-size: 0.8rem;
+    }
+    .admin-page-browse_table .text-truncate {
+        max-width: 120px;
+    }
+    .admin-page-browse_table .badge {
+        font-size: 0.65rem;
+    }
+
+    .admin-page-settings .col-sm-4,
+    .admin-page-settings .col-sm-8 {
+        width: 100%;
+    }
+    .admin-page-settings .form-switch {
+        margin-top: 0.5rem;
+    }
+    .admin-page-settings .btn-lg {
+        font-size: 0.9rem;
+        padding: 8px 16px;
+    }
+
+    .log-container {
+        font-size: 10px;
+    }
+    .log-level-badge {
+        font-size: 8px;
+        padding: 1px 4px;
+    }
+    .admin-page-logs .card-header .d-flex {
+        flex-direction: column;
+        gap: 8px;
+    }
+}

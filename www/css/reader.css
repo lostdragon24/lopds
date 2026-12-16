@@ -1,0 +1,546 @@
+
+/* ============================================
+   МОБИЛЬНАЯ АДАПТАЦИЯ
+   ============================================ */
+
+/* Планшет / узкий десктоп */
+@media (max-width: 992px) {
+    .reader-navbar .navbar-brand {
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* Мобильный — до 768px */
+@media (max-width: 768px) {
+    /* Верхняя панель — компактнее */
+    .reader-navbar {
+        padding: 0.25rem 0.5rem;
+    }
+
+    .reader-navbar .navbar-brand {
+        font-size: 0.9rem;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .reader-navbar .navbar-brand i {
+        margin-right: 4px !important;
+    }
+
+    /* Скрываем кнопку "Скачать" на мобильном */
+    .reader-navbar .btn-success {
+        display: none;
+    }
+
+    /* Fullscreen — тоже скрываем, он бесполезен */
+    .reader-navbar [onclick="toggleFullscreen()"] {
+        display: none;
+    }
+
+    /* Скрываем счётчик страниц сверху — он дублируется снизу */
+    #pageInfo {
+        display: none;
+    }
+
+    /* Нижняя панель — компактнее */
+    .reader-controls {
+        padding: 6px 0;
+    }
+
+    .reader-controls .row {
+        --bs-gutter-x: 0;
+    }
+
+    .reader-controls .col-4 {
+        padding: 0 4px;
+    }
+
+    /* Кнопки — крупнее для пальца */
+    .reader-controls .btn {
+        padding: 8px 10px;
+        font-size: 0.9rem;
+    }
+
+    /* Скрываем индикаторы "Сохранение" / "Чтение" на мобильном */
+    #save-indicator,
+    #activity-indicator {
+        display: none !important;
+    }
+
+    /* Кнопка размера шрифта — уменьшаем */
+    #fontSizeDisplay {
+        min-width: 44px;
+        font-size: 0.75rem;
+    }
+}
+
+/* Очень узкий экран — до 480px */
+@media (max-width: 480px) {
+    /* Скрываем текст на кнопках навигации, оставляем иконки */
+    .reader-controls .btn span {
+        display: none;
+    }
+
+    /* Левая группа: только + и − */
+    .reader-controls .col-4:first-child .btn-group {
+        display: flex;
+        width: 100%;
+    }
+
+    /* Переставляем: навигация в центр */
+    .reader-controls .col-4 {
+        padding: 0 2px;
+    }
+
+    /* Скрываем кнопку "Настройки" — она доступна через шестерёнку */
+    .reader-controls [onclick="toggleSettings()"] {
+        display: none;
+    }
+
+    /* Оставляем только: навигация + тема + закладка + заметки */
+    .reader-controls .btn-outline-secondary {
+        padding: 8px 8px;
+    }
+
+    /* Скрываем кнопку "Заметки" — badge всегда виден рядом */
+    .annotations-toggle-btn {
+        padding: 8px 10px;
+    }
+}
+
+.reader-wrapper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    z-index: 1050;
+    display: flex;
+    flex-direction: column;
+}
+
+.reader-navbar {
+    flex-shrink: 0;
+    border-radius: 0;
+    padding: 0.5rem 1rem;
+}
+
+.reader-container {
+    flex: 1;
+    overflow: hidden;
+    background: #f8f9fa;
+}
+
+.fb2-iframe,
+.epub-iframe,
+.pdf-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: inherit;
+}
+
+.reader-controls {
+    flex-shrink: 0;
+    background: #fff;
+    border-top: 1px solid #dee2e6;
+    padding: 10px 0;
+}
+
+.settings-panel {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    width: 300px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+    z-index: 1060;
+    animation: slideIn 0.3s ease;
+}
+
+.settings-panel-header {
+    padding: 15px;
+    border-bottom: 1px solid #dee2e6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.settings-panel-header h6 {
+    margin: 0;
+    font-weight: 600;
+}
+
+.settings-panel-body {
+    padding: 15px;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Темная тема - основные элементы */
+body.dark-theme .reader-wrapper {
+    background: #1a1a1a;
+}
+
+body.dark-theme .reader-container {
+    background: #1a1a1a;
+}
+
+body.dark-theme .reader-controls {
+    background: #2d2d2d;
+    border-top-color: #404040;
+}
+
+body.dark-theme .btn-outline-secondary {
+    color: #e0e0e0;
+    border-color: #404040;
+}
+
+body.dark-theme .btn-outline-secondary:hover {
+    background: #404040;
+    color: white;
+}
+
+body.dark-theme .settings-panel {
+    background: #2d2d2d;
+    color: #e0e0e0;
+    border: 1px solid #404040;
+}
+
+body.dark-theme .settings-panel-header {
+    border-bottom-color: #404040;
+}
+
+body.dark-theme .form-select {
+    background-color: #3d3d3d;
+    color: #e0e0e0;
+    border-color: #404040;
+}
+
+body.dark-theme .form-select option {
+    background-color: #3d3d3d;
+}
+
+/* ===== ПАНЕЛЬ АННОТАЦИЙ - ИСПРАВЛЕННАЯ ===== */
+.annotations-panel {
+    position: fixed;
+    top: 0;
+    right: -420px; /* Ширина панели + отступ */
+    width: 400px;
+    height: 100vh;
+    background: #ffffff;
+    box-shadow: -4px 0 20px rgba(0,0,0,0.15);
+    z-index: 1070;
+    display: flex;
+    flex-direction: column;
+    transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-left: 1px solid #dee2e6;
+    overflow: hidden;
+}
+
+.annotations-panel.open {
+    right: 0 !important; /* Важно: переопределяем !important */
+}
+
+/* Заголовок панели */
+.annotations-panel .panel-header {
+    padding: 16px 20px;
+    background: #2c3e50;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom: 2px solid #34495e;
+}
+
+.annotations-panel .panel-header h6 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* Кнопка закрытия */
+.btn-close-panel {
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.btn-close-panel:hover {
+    background: rgba(255,255,255,0.2);
+}
+
+/* Поиск и фильтры */
+.panel-search {
+    padding: 12px 16px;
+    border-bottom: 1px solid #eee;
+    flex-shrink: 0;
+    background: #f8f9fa;
+}
+
+.panel-filters {
+    padding: 8px 16px 12px;
+    border-bottom: 1px solid #eee;
+    flex-shrink: 0;
+    background: #f8f9fa;
+}
+
+/* Список аннотаций */
+.annotations-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px;
+    background: #ffffff;
+}
+
+.annotations-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.annotations-list::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.annotations-list::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+.annotations-list::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Элемент аннотации */
+.annotation-item {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-left: 4px solid #6c757d;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.annotation-item:hover {
+    background: #e9ecef;
+    transform: translateX(4px);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.annotation-item.type-quote { border-left-color: #ffc107; }
+.annotation-item.type-note { border-left-color: #17a2b8; }
+.annotation-item.type-highlight { border-left-color: #28a745; }
+.annotation-item.type-bookmark { border-left-color: #6c757d; }
+
+.annotation-item .annotation-text {
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    color: #333;
+    line-height: 1.5;
+    word-wrap: break-word;
+}
+
+.annotation-item .annotation-note {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-top: 4px;
+    padding: 6px 10px;
+    background: rgba(0,0,0,0.03);
+    border-radius: 4px;
+    border-left: 2px solid #dee2e6;
+}
+
+.annotation-item .annotation-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+.annotation-item .annotation-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.annotation-item .annotation-actions button {
+    padding: 2px 8px;
+    font-size: 0.7rem;
+    border-radius: 4px;
+}
+
+/* Подвал панели */
+.panel-footer {
+    padding: 12px 16px;
+    border-top: 1px solid #eee;
+    background: #f8f9fa;
+    flex-shrink: 0;
+}
+
+.annotation-stats {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.annotation-stats .badge {
+    font-size: 0.8rem;
+    padding: 6px 12px;
+}
+
+/* Кнопка открытия панели */
+.annotations-toggle-btn {
+    position: relative;
+    border-radius: 6px;
+    margin-right: 4px;
+    padding: 6px 12px;
+}
+
+.annotations-toggle-btn:hover {
+    transform: scale(1.05);
+}
+
+.annotation-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 0.6rem;
+    min-width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    padding: 0 5px;
+}
+
+/* ===== ТЕМНАЯ ТЕМА ===== */
+body.dark-theme .annotations-panel {
+    background: #1a1a1a;
+    color: #e0e0e0;
+    border-left-color: #404040;
+}
+
+body.dark-theme .panel-search,
+body.dark-theme .panel-filters,
+body.dark-theme .panel-footer {
+    border-color: #404040;
+    background: #2d2d2d;
+}
+
+body.dark-theme .annotations-list {
+    background: #1a1a1a;
+}
+
+body.dark-theme .annotation-item {
+    background: #2d2d2d;
+    color: #e0e0e0;
+}
+
+body.dark-theme .annotation-item:hover {
+    background: #3d3d3d;
+}
+
+body.dark-theme .annotation-item .annotation-text {
+    color: #e0e0e0;
+}
+
+body.dark-theme .annotation-item .annotation-note {
+    color: #b0b0b0;
+    background: rgba(255,255,255,0.05);
+}
+
+body.dark-theme .form-select,
+body.dark-theme .form-control {
+    background: #3d3d3d;
+    color: #e0e0e0;
+    border-color: #404040;
+}
+
+/* ===== АДАПТИВНОСТЬ ===== */
+@media (max-width: 768px) {
+    .annotations-panel {
+        width: 100%;
+        right: -100%;
+    }
+
+    .annotations-panel.open {
+        right: 0;
+    }
+}
+
+/* ============================================
+   ПЕРЕХОД К СЛЕДУЮЩЕЙ КНИГЕ СЕРИИ
+   ============================================ */
+
+/* Подписанная кнопка «Следующая книга» в верхней панели */
+.reader-next-btn {
+    white-space: nowrap;
+}
+
+/* Превью следующей книги в модальном окне */
+.next-book-preview {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 12px 14px;
+    border-left: 4px solid #0d6efd;
+}
+
+.next-book-preview .next-book-title {
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.next-book-preview .next-book-series {
+    margin-top: 4px;
+}
+
+body.dark-theme .next-book-preview {
+    background: #2d2d2d;
+    color: #e0e0e0;
+    border-left-color: #4d8ef7;
+}
+
+body.dark-theme .modal-content {
+    background: #2d2d2d;
+    color: #e0e0e0;
+    border-color: #404040;
+}
+
+body.dark-theme .modal-header,
+body.dark-theme .modal-footer {
+    border-color: #404040;
+}
+
+body.dark-theme .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}

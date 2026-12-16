@@ -9,13 +9,14 @@ if (!defined('INSTALL_MODE') || INSTALL_MODE !== true) {
 if (!class_exists('Database', false)) {
     class Database
     {
-        private static $instance = null;
+        private static $instance;
 
         public static function getInstance()
         {
-            if (self::$instance === null) {
+            if (null === self::$instance) {
                 self::$instance = new self();
             }
+
             return self::$instance;
         }
 

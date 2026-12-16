@@ -30,8 +30,6 @@ int main(int argc, char *argv[]) {
   log_message(NULL, "INFO", "=== SCANNER STARTING ===");
 
   // Проверяем, не запущена ли уже программа
-  // const char *lockfile_path = "/tmp/book_scanner.lock";
-
 #ifdef _WIN32
   const char *lockfile_path = "C:\\ProgramData\\book_scanner.lock";
 #else
@@ -129,11 +127,13 @@ int main(int argc, char *argv[]) {
   int num_workers = config->scanner.num_workers;
   int batch_size = config->scanner.batch_size;
 
+  int rows_changed = 0;
+
   if (inpx_imported == -1) {
     log_message(config, "DEBUG", "Starting directory scan...");
 
-    scan_directory_multithreaded(config->scanner.books_dir, db_handle, config,
-                                 num_workers, batch_size);
+    rows_changed += scan_directory_multithreaded(
+        config->scanner.books_dir, db_handle, config, num_workers, batch_size);
   } else {
     log_message(config, "DEBUG",
                 "INPX processing completed - imported %d books", inpx_imported);
@@ -145,10 +145,8 @@ int main(int argc, char *argv[]) {
 
   if (inpx_imported == 0) {
     log_message(config, "DEBUG", "Starting regular directory scan...");
-    //   scan_directory(config->scanner.books_dir, db_handle, config, 0);  // 0
-    //   = не в транзакции
-    scan_directory_multithreaded(config->scanner.books_dir, db_handle, config,
-                                 num_workers, batch_size);
+    rows_changed += scan_directory_multithreaded(
+        config->scanner.books_dir, db_handle, config, num_workers, batch_size);
 
   } else {
     log_message(config, "DEBUG",
@@ -168,6 +166,20 @@ int main(int argc, char *argv[]) {
         log_message(config, "INFO", "Final COMMIT executed");
       }
     }
+
+    // Обновляем статистику планировщика только если БД действительно менялась.
+    // Индексы обновляются инкрементально, а вот ANALYZE после массовых вставок
+    // нужен, чтобы оптимизатор строил корректные планы на больших таблицах.
+    if (rows_changed > 0) {
+      log_message(config, "INFO",
+                  "Changes detected (%d), refreshing planner statistics",
+                  rows_changed);
+      db_analyze(db_handle, config);
+    } else {
+      log_message(config, "DEBUG",
+                  "No changes detected, skipping statistics refresh");
+    }
+
     db_close(db_handle);
   }
 

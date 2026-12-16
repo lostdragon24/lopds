@@ -1,5 +1,5 @@
 
-// js/api-client.js - исправленная версия
+// js/api-client.js
 
 (function() {
     'use strict';

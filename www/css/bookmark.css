@@ -1,0 +1,47 @@
+.annotation-card {
+    transition: all 0.2s ease;
+}
+.annotation-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
+}
+.selected-text {
+    font-style: italic;
+    font-size: 0.95rem;
+    color: #333;
+    background-color: #f8f9fa;
+    padding: 10px 14px;
+    border-radius: 6px;
+    border-left: 4px solid #ffc107;
+}
+.note-content {
+    font-size: 0.9rem;
+    color: #555;
+    background: #f8f9fa;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border-left: 3px solid #17a2b8;
+}
+.btn-group .btn {
+    border-radius: 4px;
+}
+.btn-group .btn:first-child {
+    border-radius: 4px 0 0 4px;
+}
+.btn-group .btn:last-child {
+    border-radius: 0 4px 4px 0;
+}
+.nav-tabs .nav-link {
+    color: #495057;
+}
+.nav-tabs .nav-link.active {
+    font-weight: 600;
+}
+@media (max-width: 768px) {
+    .btn-group {
+        width: 100%;
+    }
+    .btn-group .btn {
+        flex: 1;
+    }
+}

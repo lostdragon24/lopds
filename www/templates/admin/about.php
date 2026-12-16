@@ -204,12 +204,12 @@ $csrf_token = $csrf_token ?? '';
                             </h6>
                         </div>
                         <div class="card-body">
-                            <?php if (empty($changelog)): ?>
+                            <?php if (empty($changelog)) { ?>
                                 <p class="text-muted text-center py-4">
                                     <?php echo __('about_no_changelog'); ?>
                                 </p>
-                            <?php else: ?>
-                                <?php foreach ($changelog as $version => $info): ?>
+                            <?php } else { ?>
+                                <?php foreach ($changelog as $version => $info) { ?>
                                     <div class="changelog-item mb-4 pb-4 border-bottom">
                                         <div class="d-flex justify-content-between align-items-start">
                                             <div>
@@ -224,13 +224,13 @@ $csrf_token = $csrf_token ?? '';
                                             </div>
                                         </div>
                                         <ul class="mt-2 mb-0">
-                                            <?php foreach ($info['changes'] as $change): ?>
+                                            <?php foreach ($info['changes'] as $change) { ?>
                                                 <li><?php echo $change; ?></li>
-                                            <?php endforeach; ?>
+                                            <?php } ?>
                                         </ul>
                                     </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
+                                <?php } ?>
+                            <?php } ?>
                         </div>
                     </div>
                 </div>
@@ -263,7 +263,7 @@ $csrf_token = $csrf_token ?? '';
                                     
                                     <h6 class="fw-bold mt-3"><?php echo __('about_extensions'); ?></h6>
                                     <table class="table table-sm">
-                                        <?php foreach ($requirements['extensions'] as $name => $loaded): ?>
+                                        <?php foreach ($requirements['extensions'] as $name => $loaded) { ?>
                                             <tr>
                                                 <th><?php echo $name; ?></th>
                                                 <td>
@@ -272,7 +272,7 @@ $csrf_token = $csrf_token ?? '';
                                                     </span>
                                                 </td>
                                             </tr>
-                                        <?php endforeach; ?>
+                                        <?php } ?>
                                     </table>
                                 </div>
                             </div>
@@ -353,7 +353,7 @@ $csrf_token = $csrf_token ?? '';
                                     </h6>
                                 </div>
                                 <div class="card-body">
-                                    <?php foreach ($credits['core'] as $name => $role): ?>
+                                    <?php foreach ($credits['core'] as $name => $role) { ?>
                                         <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
                                             <div>
                                                 <strong><?php echo htmlspecialchars($name); ?></strong>
@@ -362,7 +362,7 @@ $csrf_token = $csrf_token ?? '';
                                                 <span class="badge bg-secondary"><?php echo htmlspecialchars($role); ?></span>
                                             </div>
                                         </div>
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </div>
                             </div>
                             
@@ -374,13 +374,13 @@ $csrf_token = $csrf_token ?? '';
                                     </h6>
                                 </div>
                                 <div class="card-body">
-                                    <?php foreach ($credits['thanks'] as $name => $reason): ?>
+                                    <?php foreach ($credits['thanks'] as $name => $reason) { ?>
                                         <div class="py-2 border-bottom">
                                             <strong><?php echo htmlspecialchars($name); ?></strong>
                                             <br>
                                             <small class="text-muted">— <?php echo htmlspecialchars($reason); ?></small>
                                         </div>
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </div>
                             </div>
                         </div>
@@ -394,12 +394,12 @@ $csrf_token = $csrf_token ?? '';
                                     </h6>
                                 </div>
                                 <div class="card-body">
-                                    <?php foreach ($credits['libraries'] as $name => $purpose): ?>
+                                    <?php foreach ($credits['libraries'] as $name => $purpose) { ?>
                                         <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
                                             <span><strong><?php echo htmlspecialchars($name); ?></strong></span>
                                             <span class="badge bg-light text-dark"><?php echo htmlspecialchars($purpose); ?></span>
                                         </div>
-                                    <?php endforeach; ?>
+                                    <?php } ?>
                                 </div>
                             </div>
                             
@@ -419,6 +419,12 @@ $csrf_token = $csrf_token ?? '';
                                             <i class="fab fa-github me-2"></i>
                                             <?php echo __('about_github'); ?>
                                         </a>
+
+                                        <a href="<?php echo $about['website2']; ?>" target="_blank" class="btn btn-outline-primary">
+                                            <i class="fab fa-git me-2"></i>
+                                            <?php echo __('about_gitflic'); ?>
+                                        </a>
+
                                         <a href="mailto:ldragon24@gmail.com?subject=Little%20OPDS%20Support" class="btn btn-outline-secondary">
                                             <i class="fas fa-envelope me-2"></i>
                                             <?php echo __('about_contact'); ?>
@@ -435,36 +441,3 @@ $csrf_token = $csrf_token ?? '';
 </div>
 
 <!-- Стили -->
-<style>
-.changelog-item:last-child {
-    border-bottom: none !important;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-}
-.changelog-item ul {
-    padding-left: 1.5rem;
-}
-.changelog-item ul li {
-    list-style-type: none;
-    padding: 2px 0;
-}
-.changelog-item ul li:before {
-    content: "• ";
-    color: #0d6efd;
-    font-weight: bold;
-}
-.changelog-item ul li:first-letter {
-    text-transform: uppercase;
-}
-.badge {
-    font-size: 0.85rem;
-}
-.table-sm th {
-    width: 40%;
-}
-@media (max-width: 768px) {
-    .changelog-item .d-flex {
-        flex-direction: column;
-    }
-}
-</style>

@@ -8,6 +8,13 @@
 #include <sys/stat.h>
 #include <time.h>
 
+// Если макрос MariaDB НЕ обнаружен, значит мы собираемся с оригинальным
+// MySQL 8.0+
+#ifndef MARIADB_BASE_VERSION
+// В MySQL типа my_bool больше нет, приравниваем его к стандартному bool
+typedef bool my_bool;
+#endif
+
 DatabaseHandle *db_connect(Config *config) {
   if (!config) {
     log_message(NULL, "ERROR", "Config is NULL");
@@ -27,6 +34,7 @@ DatabaseHandle *db_connect(Config *config) {
   // Инициализируем структуру
   db_handle->connection = NULL;
   db_handle->db_type = -1; // Устанавливаем недопустимое значение по умолчанию
+  db_handle->stmt_insert_book = NULL;
 
   if (strcmp(config->database.type, "sqlite") == 0) {
     log_message(config, "DEBUG", "Connecting to SQLite database...");
@@ -38,13 +46,17 @@ DatabaseHandle *db_connect(Config *config) {
 
     if (rc == SQLITE_OK) {
       db_handle->connection = db;
-      db_handle->stmt_insert_book = NULL; // Изначально NULL
+      db_handle->stmt_insert_book = NULL; // Сразу NULL
 
       log_message(config, "INFO", "Connected to SQLite database: %s",
                   config->database.path);
 
       // Ждать до 10000 миллисекунд (10 секунд), если файл базы заблокирован
       sqlite3_busy_timeout(db, 10000);
+
+      // Расширенные коды ошибок: вместо SQLITE_BUSY (5) получим уточнённый код
+      // (например SQLITE_BUSY_SNAPSHOT = 517), что упрощает диагностику
+      sqlite3_extended_result_codes(db, 1);
 
       // 1. Включаем поддержку внешних ключей
       sqlite3_exec(db, "PRAGMA foreign_keys = ON;", NULL, NULL, NULL);
@@ -57,7 +69,7 @@ DatabaseHandle *db_connect(Config *config) {
       // Режим NORMAL в сочетании с WAL абсолютно безопасен при падении
       // приложения, но в редких случаях (сбой питания) может
       // повредить последние транзакции. Если нужна максимальная скорость и
-      // данные не критичны — можно поставить "OFF".
+      // данные не критичны — можно поставить "OFF", но лучше не надо.
       sqlite3_exec(db, "PRAGMA synchronous = NORMAL;", NULL, NULL, NULL);
 
       // 4. Увеличиваем размер кэша в оперативной памяти (например, до 1000000
@@ -75,7 +87,7 @@ DatabaseHandle *db_connect(Config *config) {
       return db_handle;
 
     } else {
-      // Важно: если sqlite3_open вернул ошибку, дескриптор 'db' все равно может
+      // Если sqlite3_open вернул ошибку, дескриптор 'db' все равно может
       // требовать освобождения, но только если он не NULL. Безопасная проверка:
       log_message(config, "ERROR", "Cannot open SQLite database: %s",
                   db ? sqlite3_errmsg(db) : "Unknown memory error");
@@ -113,8 +125,20 @@ void db_close(DatabaseHandle *db_handle) {
   case DB_SQLITE:
     if (db_handle->connection) {
       sqlite3 *db = (sqlite3 *)db_handle->connection;
+      // Вливаем содержимое -wal файла в базу и урезаем
+      // его, чтобы после завершения сканера не оставались висящие
+      // wal/shm файлы (иначе пользователи могут получить
+      // "attempt to write a readonly database" при правах от разных uid).
+      // Временно уменьшаем busy_timeout: TRUNCATE может подождать читателей,
+      // у которых открыт read-снимок, — не блокируем закрытие на все 10 сек,
+      // если чекпоинт не удался, wal просто останется.
+      sqlite3_busy_timeout(db, 250);
+      sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE);", NULL, NULL, NULL);
+      sqlite3_busy_timeout(db, 10000);
       // Закрываем все подготовленные запросы
-      while (sqlite3_close(db) == SQLITE_BUSY) {
+      for (int attempt = 0; attempt < 100; attempt++) {
+        if (sqlite3_close(db) != SQLITE_BUSY)
+          break;
         sqlite3_stmt *stmt;
         while ((stmt = sqlite3_next_stmt(db, NULL)) != NULL) {
           sqlite3_finalize(stmt);
@@ -162,6 +186,82 @@ int db_execute(DatabaseHandle *db_handle, const char *sql, Config *config) {
   }
 }
 
+// Обновление статистики планировщика после массовых изменений.
+// Индексы в SQLite/InnoDB поддерживаются инкрементально, поэтому «реиндексация»
+// не нужна — нужен только свежий ANALYZE, иначе на больших таблицах планировщик
+// может выбрать неоптимальный план.
+int db_analyze(DatabaseHandle *db_handle, Config *config) {
+  if (!db_handle || !db_handle->connection) {
+    log_message(config, "ERROR", "No database connection for ANALYZE");
+    return 0;
+  }
+
+  switch (db_handle->db_type) {
+  case DB_SQLITE:
+    log_message(config, "INFO",
+                "Updating query planner statistics (ANALYZE)...");
+    if (!db_execute(db_handle, "ANALYZE;", config)) {
+      log_message(config, "WARNING", "ANALYZE failed");
+      return 0;
+    }
+    log_message(config, "INFO", "ANALYZE completed");
+    return 1;
+  case DB_MYSQL:
+    log_message(config, "INFO", "Updating table statistics (ANALYZE TABLE)...");
+    if (!db_execute(db_handle,
+                    "ANALYZE TABLE books, book_ratings, book_favorites, "
+                    "bookmarks, reading_history, read_books",
+                    config)) {
+      log_message(config, "WARNING", "ANALYZE TABLE failed");
+      return 0;
+    }
+    log_message(config, "INFO", "ANALYZE TABLE completed");
+    return 1;
+  default:
+    log_message(config, "ERROR", "Unknown database type in analyze: %d",
+                db_handle->db_type);
+    return 0;
+  }
+}
+
+/* Добавить колонку в таблицу SQLite, если её ещё нет (идемпотентно).
+   Нужно для миграции уже существующих БД (CREATE TABLE IF NOT EXISTS
+   не добавляет новые колонки). */
+static void sqlite_ensure_column(DatabaseHandle *db_handle, const char *table,
+                                 const char *column, const char *type,
+                                 Config *config) {
+  if (!db_handle || !db_handle->connection)
+    return;
+  sqlite3 *db = (sqlite3 *)db_handle->connection;
+
+  char pragma[128];
+  snprintf(pragma, sizeof(pragma), "PRAGMA table_info(%s)", table);
+  sqlite3_stmt *stmt = NULL;
+  if (sqlite3_prepare_v2(db, pragma, -1, &stmt, NULL) != SQLITE_OK)
+    return;
+
+  int found = 0;
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    const unsigned char *name = sqlite3_column_text(stmt, 1);
+    if (name && strcmp((const char *)name, column) == 0) {
+      found = 1;
+      break;
+    }
+  }
+  sqlite3_finalize(stmt);
+  if (found)
+    return;
+
+  char alter[256];
+  snprintf(alter, sizeof(alter), "ALTER TABLE %s ADD COLUMN %s %s", table,
+           column, type);
+  if (db_execute(db_handle, alter, config)) {
+    log_message(config, "INFO", "Added column %s.%s", table, column);
+  } else {
+    log_message(config, "WARNING", "Failed to add column %s.%s", table, column);
+  }
+}
+
 int create_database_tables(DatabaseHandle *db_handle, Config *config) {
   if (!db_handle || !db_handle->connection) {
     log_message(config, "ERROR", "No database connection for creating tables");
@@ -185,6 +285,7 @@ int create_database_tables(DatabaseHandle *db_handle, Config *config) {
         "    genre TEXT,"
         "    series TEXT,"
         "    series_number INTEGER,"
+        "    series_all TEXT,"
         "    year INTEGER,"
         "    language TEXT,"
         "    publisher TEXT,"
@@ -269,6 +370,58 @@ int create_database_tables(DatabaseHandle *db_handle, Config *config) {
                   "Failed to create idx_books_publisher index");
     }
 
+    // Индексы для быстрой сортировки «новые книги» и статистики
+    const char *idx_books_added_date =
+        "CREATE INDEX IF NOT EXISTS idx_books_added_date ON books(added_date);";
+    if (!db_execute(db_handle, idx_books_added_date, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_added_date index");
+    }
+
+    const char *idx_books_file_type =
+        "CREATE INDEX IF NOT EXISTS idx_books_file_type ON books(file_type);";
+    if (!db_execute(db_handle, idx_books_file_type, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_file_type index");
+    }
+
+    // Составные индексы: фильтр каталога + сортировка «новые книги».
+    // Без них SQLite сортирует десятки тысяч строк во временном B-tree.
+    const char *idx_books_genre_added =
+        "CREATE INDEX IF NOT EXISTS idx_books_genre_added "
+        "ON books(genre, added_date, id);";
+    if (!db_execute(db_handle, idx_books_genre_added, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_genre_added index");
+    }
+
+    const char *idx_books_language_added =
+        "CREATE INDEX IF NOT EXISTS idx_books_language_added "
+        "ON books(language, added_date, id);";
+    if (!db_execute(db_handle, idx_books_language_added, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_language_added index");
+    }
+
+    const char *idx_books_file_type_added =
+        "CREATE INDEX IF NOT EXISTS idx_books_file_type_added "
+        "ON books(file_type, added_date, id);";
+    if (!db_execute(db_handle, idx_books_file_type_added, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_file_type_added index");
+    }
+
+    const char *idx_books_year_added =
+        "CREATE INDEX IF NOT EXISTS idx_books_year_added "
+        "ON books(year, added_date, id);";
+    if (!db_execute(db_handle, idx_books_year_added, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_books_year_added index");
+    }
+
+    // Миграция уже существующих БД: колонка со списком всех серий книги.
+    sqlite_ensure_column(db_handle, "books", "series_all", "TEXT", config);
+
     break;
   }
   case DB_MYSQL:
@@ -281,6 +434,17 @@ int create_database_tables(DatabaseHandle *db_handle, Config *config) {
   }
 
   if (!create_archive_table(db_handle, config)) {
+    return 0;
+  }
+
+  // Прикладные таблицы (серии + умные полки). Те же определяет PHP
+  // (www/lib/DbSchema.php, SeriesManager, SmartShelves) и инсталлятор —
+  // чтобы БД, поднятая сканером, сразу содержала полную схему.
+  if (!create_series_tables(db_handle, config)) {
+    return 0;
+  }
+
+  if (!create_smart_shelves_tables(db_handle, config)) {
     return 0;
   }
 
@@ -361,6 +525,31 @@ int create_ratings_table(DatabaseHandle *db_handle, Config *config) {
     }
 
     log_message(config, "DEBUG", "Ratings table created successfully");
+
+    const char *idx_book_ratings_book =
+        "CREATE INDEX IF NOT EXISTS idx_book_ratings_book_id ON "
+        "book_ratings(book_id);";
+    if (!db_execute(db_handle, idx_book_ratings_book, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_ratings_book_id index");
+    }
+
+    const char *idx_book_ratings_user =
+        "CREATE INDEX IF NOT EXISTS idx_book_ratings_user_ip ON "
+        "book_ratings(user_ip);";
+    if (!db_execute(db_handle, idx_book_ratings_user, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_ratings_user_ip index");
+    }
+
+    const char *idx_book_ratings_composite =
+        "CREATE INDEX IF NOT EXISTS idx_book_ratings_composite ON "
+        "book_ratings(book_id, rating);";
+    if (!db_execute(db_handle, idx_book_ratings_composite, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_ratings_composite index");
+    }
+
     break;
   }
   case DB_MYSQL:
@@ -405,6 +594,31 @@ int create_favorites_table(DatabaseHandle *db_handle, Config *config) {
     }
 
     log_message(config, "DEBUG", "Favorites table created successfully");
+
+    const char *idx_book_favorites_book =
+        "CREATE INDEX IF NOT EXISTS idx_book_favorites_book_id ON "
+        "book_favorites(book_id);";
+    if (!db_execute(db_handle, idx_book_favorites_book, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_favorites_book_id index");
+    }
+
+    const char *idx_book_favorites_user =
+        "CREATE INDEX IF NOT EXISTS idx_book_favorites_user_ip ON "
+        "book_favorites(user_ip);";
+    if (!db_execute(db_handle, idx_book_favorites_user, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_favorites_user_ip index");
+    }
+
+    const char *idx_book_favorites_composite =
+        "CREATE INDEX IF NOT EXISTS idx_book_favorites_composite ON "
+        "book_favorites(book_id, user_ip);";
+    if (!db_execute(db_handle, idx_book_favorites_composite, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_favorites_composite index");
+    }
+
     break;
   }
   case DB_MYSQL:
@@ -807,6 +1021,233 @@ int create_reading_history_table(DatabaseHandle *db_handle, Config *config) {
     return 0;
   }
 
+  if (!create_read_books_table(db_handle, config)) {
+    return 0;
+  }
+
+  return 1;
+}
+
+int create_read_books_table(DatabaseHandle *db_handle, Config *config) {
+  if (!db_handle || !db_handle->connection) {
+    log_message(config, "ERROR",
+                "No database connection for creating read_books table");
+    return 0;
+  }
+
+  switch (db_handle->db_type) {
+  case DB_SQLITE: {
+    const char *create_read_books_table_sql =
+        "CREATE TABLE IF NOT EXISTS read_books ("
+        "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "    user_fingerprint VARCHAR(64) NOT NULL,"
+        "    book_id INTEGER NOT NULL,"
+        "    finished_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+        "    UNIQUE(user_fingerprint, book_id),"
+        "    FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE"
+        ");";
+
+    if (!db_execute(db_handle, create_read_books_table_sql, config)) {
+      log_message(config, "ERROR", "Failed to create read_books table");
+      return 0;
+    }
+
+    log_message(config, "DEBUG", "Read_books table created successfully");
+
+    const char *idx_read_books_user =
+        "CREATE INDEX IF NOT EXISTS idx_read_books_user ON "
+        "read_books(user_fingerprint);";
+    if (!db_execute(db_handle, idx_read_books_user, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_read_books_user index");
+    }
+
+    const char *idx_read_books_book =
+        "CREATE INDEX IF NOT EXISTS idx_read_books_book ON "
+        "read_books(book_id);";
+    if (!db_execute(db_handle, idx_read_books_book, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_read_books_book index");
+    }
+
+    const char *idx_read_books_finished =
+        "CREATE INDEX IF NOT EXISTS idx_read_books_finished ON "
+        "read_books(finished_at DESC);";
+    if (!db_execute(db_handle, idx_read_books_finished, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_read_books_finished index");
+    }
+
+    break;
+  }
+  case DB_MYSQL:
+    return mysql_create_read_books_table(
+        (MySQLConnection *)db_handle->connection, config);
+  default:
+    log_message(config, "ERROR",
+                "Unknown database type in create read_books table: %d",
+                db_handle->db_type);
+    return 0;
+  }
+
+  return 1;
+}
+
+int create_series_tables(DatabaseHandle *db_handle, Config *config) {
+  if (!db_handle || !db_handle->connection) {
+    log_message(config, "ERROR",
+                "No database connection for creating series tables");
+    return 0;
+  }
+
+  switch (db_handle->db_type) {
+  case DB_SQLITE: {
+    const char *create_series =
+        "CREATE TABLE IF NOT EXISTS series ("
+        "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "    name TEXT NOT NULL,"
+        "    normalized_name VARCHAR(191) NOT NULL UNIQUE,"
+        "    description TEXT,"
+        "    cover_book_id INTEGER,"
+        "    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+        "    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP"
+        ");";
+    if (!db_execute(db_handle, create_series, config)) {
+      log_message(config, "ERROR", "Failed to create series table");
+      return 0;
+    }
+
+    const char *create_book_series =
+        "CREATE TABLE IF NOT EXISTS book_series ("
+        "    book_id INTEGER NOT NULL,"
+        "    series_id INTEGER NOT NULL,"
+        "    seq_number REAL,"
+        "    seq_raw TEXT,"
+        "    source VARCHAR(16) DEFAULT 'scanner',"
+        "    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+        "    PRIMARY KEY (book_id, series_id)"
+        ");";
+    if (!db_execute(db_handle, create_book_series, config)) {
+      log_message(config, "ERROR", "Failed to create book_series table");
+      return 0;
+    }
+
+    const char *create_series_aliases =
+        "CREATE TABLE IF NOT EXISTS series_aliases ("
+        "    normalized_name VARCHAR(191) NOT NULL PRIMARY KEY,"
+        "    series_id INTEGER NOT NULL,"
+        "    created_at DATETIME DEFAULT CURRENT_TIMESTAMP"
+        ");";
+    if (!db_execute(db_handle, create_series_aliases, config)) {
+      log_message(config, "ERROR", "Failed to create series_aliases table");
+      return 0;
+    }
+
+    const char *idx_book_series_series =
+        "CREATE INDEX IF NOT EXISTS idx_book_series_series ON "
+        "book_series(series_id, seq_number);";
+    if (!db_execute(db_handle, idx_book_series_series, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_series_series index");
+    }
+
+    const char *idx_book_series_book =
+        "CREATE INDEX IF NOT EXISTS idx_book_series_book ON "
+        "book_series(book_id);";
+    if (!db_execute(db_handle, idx_book_series_book, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_book_series_book index");
+    }
+
+    const char *idx_series_aliases_target =
+        "CREATE INDEX IF NOT EXISTS idx_series_aliases_target ON "
+        "series_aliases(series_id);";
+    if (!db_execute(db_handle, idx_series_aliases_target, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_series_aliases_target index");
+    }
+
+    log_message(config, "DEBUG", "Series tables created successfully");
+    break;
+  }
+  case DB_MYSQL:
+    return mysql_create_series_tables((MySQLConnection *)db_handle->connection,
+                                      config);
+  default:
+    log_message(config, "ERROR",
+                "Unknown database type in create series tables: %d",
+                db_handle->db_type);
+    return 0;
+  }
+
+  return 1;
+}
+
+int create_smart_shelves_tables(DatabaseHandle *db_handle, Config *config) {
+  if (!db_handle || !db_handle->connection) {
+    log_message(config, "ERROR",
+                "No database connection for creating smart shelves tables");
+    return 0;
+  }
+
+  switch (db_handle->db_type) {
+  case DB_SQLITE: {
+    const char *create_smart_shelves =
+        "CREATE TABLE IF NOT EXISTS smart_shelves ("
+        "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "    title TEXT NOT NULL,"
+        "    rules_json TEXT NOT NULL,"
+        "    sort_by VARCHAR(32) NOT NULL DEFAULT 'new',"
+        "    show_on_home INTEGER NOT NULL DEFAULT 1,"
+        "    user_fingerprint VARCHAR(64) NOT NULL DEFAULT '',"
+        "    user_ip VARCHAR(45) NOT NULL DEFAULT '',"
+        "    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+        "    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP"
+        ");";
+    if (!db_execute(db_handle, create_smart_shelves, config)) {
+      log_message(config, "ERROR", "Failed to create smart_shelves table");
+      return 0;
+    }
+
+    const char *create_smart_shelf_prefs =
+        "CREATE TABLE IF NOT EXISTS smart_shelf_prefs ("
+        "    user_fingerprint VARCHAR(64) PRIMARY KEY,"
+        "    home_ids TEXT NOT NULL DEFAULT '',"
+        "    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP"
+        ");";
+    if (!db_execute(db_handle, create_smart_shelf_prefs, config)) {
+      log_message(config, "ERROR", "Failed to create smart_shelf_prefs table");
+      return 0;
+    }
+
+    const char *idx_shelves_owner =
+        "CREATE INDEX IF NOT EXISTS idx_shelves_owner ON "
+        "smart_shelves(user_fingerprint);";
+    if (!db_execute(db_handle, idx_shelves_owner, config)) {
+      log_message(config, "WARNING",
+                  "Failed to create idx_shelves_owner index");
+    }
+
+    const char *idx_shelves_home =
+        "CREATE INDEX IF NOT EXISTS idx_shelves_home ON "
+        "smart_shelves(show_on_home);";
+    if (!db_execute(db_handle, idx_shelves_home, config)) {
+      log_message(config, "WARNING", "Failed to create idx_shelves_home index");
+    }
+
+    log_message(config, "DEBUG", "Smart shelves tables created successfully");
+    break;
+  }
+  case DB_MYSQL:
+    return mysql_create_smart_shelves_tables(
+        (MySQLConnection *)db_handle->connection, config);
+  default:
+    log_message(config, "ERROR",
+                "Unknown database type in create smart shelves tables: %d",
+                db_handle->db_type);
+    return 0;
+  }
+
   return 1;
 }
 
@@ -1053,12 +1494,62 @@ int book_exists(DatabaseHandle *db_handle, const char *filepath,
 // ============================================================
 // ВСТАВКА КНИГИ В БАЗУ ДАННЫХ С УМНОЙ ЛОГИКОЙ
 // ============================================================
+/* Привести все текстовые поля метаданных книги к корректному UTF-8.
+   Гарантирует, что в БД (SQLite TEXT / MySQL utf8mb4) попадают только
+   валидные UTF-8-строки, независимо от исходной кодировки файла. */
+static void normalize_meta_utf8(BookMeta *meta) {
+  if (!meta)
+    return;
+
+  char *n;
+
+  n = normalize_utf8_text(meta->title);
+  if (n) {
+    free(meta->title);
+    meta->title = n;
+  }
+  n = normalize_utf8_text(meta->author);
+  if (n) {
+    free(meta->author);
+    meta->author = n;
+  }
+  n = normalize_utf8_text(meta->genre);
+  if (n) {
+    free(meta->genre);
+    meta->genre = n;
+  }
+  n = normalize_utf8_text(meta->series);
+  if (n) {
+    free(meta->series);
+    meta->series = n;
+  }
+  n = normalize_utf8_text(meta->series_all);
+  if (n) {
+    free(meta->series_all);
+    meta->series_all = n;
+  }
+  n = normalize_utf8_text(meta->publisher);
+  if (n) {
+    free(meta->publisher);
+    meta->publisher = n;
+  }
+  n = normalize_utf8_text(meta->description);
+  if (n) {
+    free(meta->description);
+    meta->description = n;
+  }
+}
+
 int insert_book_to_db(DatabaseHandle *db_handle, const char *filepath,
                       BookMeta *meta, const char *archive_path,
                       const char *internal_path, const char *file_hash,
                       Config *config) {
   if (!db_handle) {
     log_message(config, "ERROR", "[INSERT_BOOK_TO_DB] Database handle is NULL");
+    return 0;
+  }
+  if (!config) {
+    log_message(NULL, "ERROR", "[INSERT_BOOK_TO_DB] Config is NULL");
     return 0;
   }
   if (!db_handle->connection) {
@@ -1074,6 +1565,10 @@ int insert_book_to_db(DatabaseHandle *db_handle, const char *filepath,
     log_message(config, "ERROR", "[INSERT_BOOK_TO_DB] meta is NULL");
     return 0;
   }
+
+  // Единая точка нормализации кодировки: всё, что попадает в books,
+  // должно быть валидным UTF-8.
+  normalize_meta_utf8(meta);
 
   log_message(config, "DEBUG", "[INSERT_BOOK_TO_DB] Processing: %s", filepath);
 
@@ -1167,8 +1662,9 @@ int insert_book_to_db(DatabaseHandle *db_handle, const char *filepath,
         "INSERT OR IGNORE INTO books ("
         "file_path, file_name, file_size, file_type, "
         "archive_path, archive_internal_path, file_hash, title, author, "
-        "genre, series, series_number, year, language, publisher, description"
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        "genre, series, series_number, series_all, year, language, publisher, "
+        "description"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     sqlite3_stmt *stmt = NULL;
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
@@ -1220,6 +1716,12 @@ int insert_book_to_db(DatabaseHandle *db_handle, const char *filepath,
 
     sqlite3_bind_int(stmt, param++,
                      meta->series_number > 0 ? meta->series_number : 0);
+
+    if (meta->series_all && meta->series_all[0])
+      sqlite3_bind_text(stmt, param++, meta->series_all, -1, SQLITE_STATIC);
+    else
+      sqlite3_bind_null(stmt, param++);
+
     sqlite3_bind_int(stmt, param++, meta->year > 0 ? meta->year : 0);
 
     if (meta->language && meta->language[0] != '\0')
@@ -1253,10 +1755,29 @@ int insert_book_to_db(DatabaseHandle *db_handle, const char *filepath,
     }
 
     rc = sqlite3_step(stmt);
+    // Повторы при занятой базе: SQLITE_BUSY может вернуться мгновенно
+    // (например BUSY_SNAPSHOT=517 — busy-обработчик ожидание не вызывает),
+    // поэтому делаем собственные ретраи с паузой. sqlite3_reset сохраняет
+    // привязанные параметры, так что повторный step безопасен.
+    int attempt = 0;
+    const int MAX_BUSY_ATTEMPTS = 10;
+    while (rc != SQLITE_DONE && (rc & 0xFF) == SQLITE_BUSY &&
+           attempt < MAX_BUSY_ATTEMPTS) {
+      attempt++;
+      log_message(config, "WARNING",
+                  "[INSERT_BOOK_TO_DB] Database busy (rc=%d), retry %d/%d: %s",
+                  rc, attempt, MAX_BUSY_ATTEMPTS, filepath);
+      sqlite3_reset(stmt);
+      usleep(100000 * attempt); /* 0.1 … 1.0 сек нарастающим отступом */
+      rc = sqlite3_step(stmt);
+    }
     if (rc != SQLITE_DONE) {
       log_message(config, "ERROR",
-                  "[INSERT_BOOK_TO_DB] Insert failed: %s (rc=%d)",
-                  sqlite3_errmsg(db), rc);
+                  "[INSERT_BOOK_TO_DB] Insert failed: %s (rc=%d)%s",
+                  sqlite3_errmsg(db), rc,
+                  (rc & 0xFF) == SQLITE_BUSY
+                      ? " — база оставалась занятой, книга пропущена"
+                      : "");
       sqlite3_finalize(stmt);
       if (desc_truncated)
         free(desc_truncated);
@@ -1316,7 +1837,28 @@ int db_begin_transaction(DatabaseHandle *db_handle, Config *config) {
     sqlite3 *db = (sqlite3 *)db_handle->connection;
 
     char *err_msg = NULL;
-    int rc = sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, &err_msg);
+    // BEGIN IMMEDIATE (а не deferred): write-лок берётся сразу при старте
+    // транзакции. Deferred-транзакция, которая сначала делает SELECT'ы, а потом
+    // пытается писать, в WAL-режиме получает мгновенный SQLITE_BUSY
+    // (BUSY_SNAPSHOT), если другой коннект успел сделать COMMIT после нашего
+    // read-снимка; busy_timeout в этом случае не помогает, лечится только
+    // ROLLBACK. С IMMEDIATE занятость обрабатывается честным ожиданием.
+    int rc = SQLITE_BUSY;
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      rc = sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, &err_msg);
+      if (rc == SQLITE_OK)
+        break;
+      if ((rc & 0xFF) == SQLITE_BUSY && attempt < 3) {
+        log_message(config, "WARNING",
+                    "BEGIN IMMEDIATE busy (rc=%d), attempt %d/3 — waiting", rc,
+                    attempt);
+        sqlite3_free(err_msg);
+        err_msg = NULL;
+        usleep(300000 * attempt); /* 0.3 / 0.6 сек + внутренний busy_timeout */
+        continue;
+      }
+      break;
+    }
     if (rc != SQLITE_OK) {
       log_message(config, "ERROR", "Failed to begin transaction: %s", err_msg);
       sqlite3_free(err_msg);
@@ -1507,7 +2049,7 @@ BookRecord *find_book_by_title_author(DatabaseHandle *db_handle,
 
     MYSQL_BIND bind[2];
     unsigned long lengths[2];
-    _Bool is_null[2] = {0, 0};
+    my_bool is_null[2] = {0, 0};
     memset(bind, 0, sizeof(bind));
 
     lengths[0] = strlen(title);
@@ -1548,12 +2090,12 @@ BookRecord *find_book_by_title_author(DatabaseHandle *db_handle,
 
     MYSQL_BIND result_bind[4];
     unsigned long result_lengths[4];
-    _Bool result_is_null[4] = {0};
+    my_bool result_is_null[4] = {0};
     memset(result_bind, 0, sizeof(result_bind));
     memset(result_lengths, 0, sizeof(result_lengths));
 
     int id = 0;
-    long file_size = 0;
+    long long file_size = 0;
     char file_path[PATH_MAX] = {0};
     char file_hash[128] = {0};
 
@@ -1562,7 +2104,7 @@ BookRecord *find_book_by_title_author(DatabaseHandle *db_handle,
     result_bind[0].is_null = &result_is_null[0];
     result_bind[0].length = &result_lengths[0];
 
-    result_bind[1].buffer_type = MYSQL_TYPE_LONG;
+    result_bind[1].buffer_type = MYSQL_TYPE_LONGLONG;
     result_bind[1].buffer = &file_size;
     result_bind[1].is_null = &result_is_null[1];
     result_bind[1].length = &result_lengths[1];
@@ -1593,12 +2135,12 @@ BookRecord *find_book_by_title_author(DatabaseHandle *db_handle,
       record = calloc(1, sizeof(BookRecord));
       if (record) {
         record->id = id;
-        record->file_size = file_size;
+        record->file_size = (long)file_size;
         record->file_path = result_is_null[2] ? NULL : strdup(file_path);
         record->file_hash = result_is_null[3] ? NULL : strdup(file_hash);
         log_message(config, "DEBUG",
-                    "[FIND_BOOK] Found book: ID=%d, size=%ld, path=%s",
-                    record->id, record->file_size,
+                    "[FIND_BOOK] Found book: ID=%d, size=%lld, path=%s",
+                    record->id, file_size,
                     record->file_path ? record->file_path : "NULL");
       } else {
         log_message(config, "ERROR",
@@ -1669,6 +2211,8 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
     return;
   }
 
+  normalize_meta_utf8(meta);
+
   log_message(config, "INFO",
               "[UPDATE_BOOK] Updating book ID %d: %s - %s (new size: %ld)",
               book_id, meta->title ? meta->title : "Unknown",
@@ -1681,7 +2225,7 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
         "UPDATE books SET "
         "file_path = ?, file_hash = ?, file_size = ?, "
         "title = ?, author = ?, genre = ?, series = ?, "
-        "series_number = ?, year = ?, language = ?, "
+        "series_number = ?, series_all = ?, year = ?, language = ?, "
         "publisher = ?, description = ?, last_modified = CURRENT_TIMESTAMP "
         "WHERE id = ?";
 
@@ -1734,6 +2278,13 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
     // series_number
     if (meta->series_number > 0) {
       sqlite3_bind_int(stmt, param++, meta->series_number);
+    } else {
+      sqlite3_bind_null(stmt, param++);
+    }
+
+    // series_all
+    if (meta->series_all && meta->series_all[0]) {
+      sqlite3_bind_text(stmt, param++, meta->series_all, -1, SQLITE_STATIC);
     } else {
       sqlite3_bind_null(stmt, param++);
     }
@@ -1850,8 +2401,9 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
     const char *sql = "UPDATE books SET "
                       "file_path = ?, file_hash = ?, file_size = ?, "
                       "title = ?, author = ?, genre = ?, series = ?, "
-                      "series_number = ?, year = ?, language = ?, "
-                      "publisher = ?, description = ?, last_modified = NOW() "
+                      "series_number = ?, series_all = ?, year = ?, "
+                      "language = ?, publisher = ?, description = ?, "
+                      "last_modified = NOW() "
                       "WHERE id = ?";
 
     MYSQL_STMT *stmt = mysql_stmt_init(mysql_conn->mysql);
@@ -1869,10 +2421,10 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
     }
 
     // Подготовка параметров
-    MYSQL_BIND bind[13];
-    unsigned long lengths[13];
-    _Bool is_null[13] = {0};
-    _Bool false_val = 0;
+    MYSQL_BIND bind[14];
+    unsigned long lengths[14];
+    my_bool is_null[14] = {0};
+    my_bool false_val = 0;
 
     memset(bind, 0, sizeof(bind));
     memset(lengths, 0, sizeof(lengths));
@@ -1958,6 +2510,20 @@ void update_book_in_db(DatabaseHandle *db_handle, int book_id, BookMeta *meta,
     bind[param].buffer_type = MYSQL_TYPE_LONG;
     bind[param].buffer = &series_num;
     is_null[param] = (meta->series_number <= 0) ? 1 : 0;
+    bind[param].is_null = &is_null[param];
+    param++;
+
+    // 8b. series_all
+    if (meta->series_all && meta->series_all[0]) {
+      lengths[param] = strlen(meta->series_all);
+      bind[param].buffer_type = MYSQL_TYPE_STRING;
+      bind[param].buffer = meta->series_all;
+      bind[param].buffer_length = lengths[param];
+      bind[param].length = &lengths[param];
+      is_null[param] = 0;
+    } else {
+      is_null[param] = 1;
+    }
     bind[param].is_null = &is_null[param];
     param++;
 

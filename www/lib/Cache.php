@@ -2,8 +2,8 @@
 
 // lib/Cache.php
 
-require_once __DIR__.'/../config/config.php';
-require_once __DIR__.'/../init.php';
+require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../init.php';
 
 class Cache
 {
@@ -40,13 +40,20 @@ class Cache
     /**
      * Получить данные из кэша.
      */
+    private static function getPrefixedKey($key, $type)
+    {
+        $prefix = Config::getCachePrefix();
+
+        return $prefix . '::' . $type . '::' . $key;
+    }
+
     public static function get($key, $type = 'default')
     {
         if (!Config::isCacheEnabled() || !self::$apcuEnabled) {
             return null;
         }
 
-        $prefixedKey = $type.'::'.$key;
+        $prefixedKey = self::getPrefixedKey($key, $type);
 
         $success = false;
         $value = apcu_fetch($prefixedKey, $success);
@@ -67,7 +74,7 @@ class Cache
             return false;
         }
 
-        $prefixedKey = $type.'::'.$key;
+        $prefixedKey = self::getPrefixedKey($key, $type);
 
         if (null === $ttl) {
             $config = Config::CACHE_CONFIG[$type] ?? ['ttl' => Config::isCacheTtl()];
@@ -95,7 +102,8 @@ class Cache
             return;
         }
 
-        $indexKey = 'type_idx_'.$type;
+        $prefix = Config::getCachePrefix();
+        $indexKey = $prefix . '::type_idx_' . $type;
         $keys = apcu_fetch($indexKey) ?: [];
 
         if (count($keys) < 10000) {
@@ -114,7 +122,8 @@ class Cache
             return 0;
         }
 
-        $indexKey = 'type_idx_'.$type;
+        $prefix = Config::getCachePrefix();
+        $indexKey = $prefix . '::type_idx_' . $type;
         $keys = apcu_fetch($indexKey) ?: [];
 
         $deleted = 0;
@@ -136,19 +145,15 @@ class Cache
     /**
      * Удалить данные из кэша.
      */
-    public static function delete($key)
+    public static function delete($key, $type = 'default')
     {
         if (!self::$apcuEnabled) {
             return false;
         }
 
-        $result = apcu_delete($key);
+        $prefixedKey = self::getPrefixedKey($key, $type);
 
-        if ($result && Config::isDevelopment()) {
-            my_log(sprintf(__('cache_deleted'), $key));
-        }
-
-        return $result;
+        return apcu_delete($prefixedKey);
     }
 
     /**
@@ -162,8 +167,16 @@ class Cache
             return false;
         }
 
-        apcu_clear_cache();
-        my_log(__('cache_cleared'));
+        // Очищаем по всем типам
+        $types = array_keys(Config::CACHE_CONFIG);
+        $types[] = 'default';
+
+        $totalDeleted = 0;
+        foreach ($types as $type) {
+            $totalDeleted += self::invalidateByType($type);
+        }
+
+        my_log(sprintf('Cache cleared: %d keys', $totalDeleted));
 
         return true;
     }
@@ -180,13 +193,29 @@ class Cache
 
         if (self::$apcuEnabled) {
             $apcuStats = apcu_cache_info(true);
+            $prefix = Config::getCachePrefix();
+
+            $hits = 0;
+            $misses = 0;
+            $memoryUsage = 0;
+            $entries = 0;
+
+            if (isset($apcuStats['cache_list'])) {
+                foreach ($apcuStats['cache_list'] as $entry) {
+                    if (0 === strpos($entry['key'], $prefix . '::')) {
+                        ++$entries;
+                        $memoryUsage += $entry['mem_size'] ?? 0;
+                    }
+                }
+            }
+
             $stats['apcu'] = [
-                'hits' => $apcuStats['num_hits'] ?? 0,
-                'misses' => $apcuStats['num_misses'] ?? 0,
-                'memory_usage' => $apcuStats['mem_size'] ?? 0,
-                'entries' => $apcuStats['num_entries'] ?? 0,
-                'effectiveness' => ($apcuStats['num_hits'] + $apcuStats['num_misses']) > 0 ?
-                    round($apcuStats['num_hits'] / ($apcuStats['num_hits'] + $apcuStats['num_misses']) * 100, 1) : 0,
+                'hits' => $apcuStats['num_hits'] ?? 0,        // общие, не фильтруются
+                'misses' => $apcuStats['num_misses'] ?? 0,    // общие, не фильтруются
+                'memory_usage' => $memoryUsage,
+                'entries' => $entries,
+                'effectiveness' => ($apcuStats['num_hits'] + $apcuStats['num_misses']) > 0
+                    ? round($apcuStats['num_hits'] / ($apcuStats['num_hits'] + $apcuStats['num_misses']) * 100, 1) : 0,
             ];
         }
 
@@ -233,7 +262,7 @@ class Cache
 
         $prefixedValues = [];
         foreach ($values as $key => $value) {
-            $prefixedValues[$type.'::'.$key] = $value;
+            $prefixedValues[$type . '::' . $key] = $value;
         }
 
         return apcu_store($prefixedValues, null, $ttl);

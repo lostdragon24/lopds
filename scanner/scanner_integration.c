@@ -24,7 +24,12 @@ char *find_inpx_file(const char *books_dir) {
       continue;
 
     char full_path[4096];
-    snprintf(full_path, sizeof(full_path), "%s/%s", books_dir, entry->d_name);
+    int path_len = snprintf(full_path, sizeof(full_path), "%s/%s", books_dir,
+                            entry->d_name);
+    if (path_len < 0 || (size_t)path_len >= sizeof(full_path)) {
+      // Путь усечён — пропускаем, чтобы не работать с неверным путём.
+      continue;
+    }
 
     struct stat statbuf;
     if (stat(full_path, &statbuf) == -1) {

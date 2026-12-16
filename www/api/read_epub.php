@@ -7,48 +7,49 @@ require_once __DIR__ . '/../init.php';
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     http_response_code(400);
-    die(__('error_invalid_id'));
+    exit(__('error_invalid_id'));
 }
 
 $db = Database::getInstance();
 $bookId = intval($_GET['id']);
 $book = $db->getBook($bookId);
 
-if (!$book || strtolower($book['file_type']) !== 'epub') {
+if (!$book || 'epub' !== strtolower($book['file_type'])) {
     http_response_code(404);
-    die(__('book_not_found'));
+    exit(__('book_not_found'));
 }
 
-// Определяем basePath для CSS и JS
+// ВАЖНО: получаем номер страницы из URL
+$page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
+
 $scriptPath = $_SERVER['SCRIPT_NAME'];
 $basePath = rtrim(dirname(dirname($scriptPath)), '/');
 
-// Читаем файл и конвертируем в base64
+// Читаем файл
 if ($book['archive_path'] && $book['archive_internal_path']) {
-    // Если книга в архиве
     $zip = new ZipArchive();
-    if ($zip->open($book['archive_path']) === true) {
+    if (true === $zip->open($book['archive_path'])) {
         $content = $zip->getFromName($book['archive_internal_path']);
         $zip->close();
     } else {
         http_response_code(500);
-        die(__('error_extract_failed'));
+        exit(__('error_extract_failed'));
     }
 } else {
-    // Прямой файл
     if (!file_exists($book['file_path'])) {
         http_response_code(404);
-        die(__('error_file_not_found'));
+        exit(__('error_file_not_found'));
     }
     $content = file_get_contents($book['file_path']);
 }
 
 if (!$content) {
     http_response_code(500);
-    die(__('error_extract_failed'));
+    exit(__('error_extract_failed'));
 }
 
 $base64 = base64_encode($content);
+$bookDataJson = json_encode($base64);
 ?>
 <!DOCTYPE html>
 <html>
@@ -56,206 +57,243 @@ $base64 = base64_encode($content);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo htmlspecialchars($book['title'] ?: __('book_untitled')); ?></title>
-    
-    <!-- JSZip должен быть загружен ДО EPUB.js -->
+
     <script src="<?php echo $basePath; ?>/js/epubjs/jszip.min.js"></script>
     <script src="<?php echo $basePath; ?>/js/epubjs/epub.min.js"></script>
-    
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            background: #f8f9fa;
-            height: 100vh;
-            overflow: hidden;
-            font-family: 'Georgia', serif;
-        }
-        
-        #viewer {
-            width: 100%;
-            height: 100%;
-            background: white;
-            overflow: hidden;
-        }
-        
-        /* Стили для темной темы */
-        body.dark-theme {
-            background: #1a1a1a;
-        }
-        
-        body.dark-theme #viewer {
-            background: #1a1a1a;
-            color: #e0e0e0;
-        }
-        
-        .epub-view iframe {
-            border: none;
-            width: 100%;
-            height: 100%;
-            background: inherit;
-        }
-        
-        #status {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            padding: 10px 20px;
-            background: #333;
-            color: white;
-            border-radius: 5px;
-            display: none;
-            z-index: 1000;
-        }
-        
-        #status.success {
-            background: #27ae60;
-        }
-        
-        #status.error {
-            background: #e74c3c;
-        }
-    </style>
+
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/css/reader_epub.css">
 </head>
 <body>
     <div id="viewer"></div>
     <div id="status"></div>
-    
+
     <script>
-        (function() {
-            const statusDiv = document.getElementById('status');
-            const translations = {
-                loading: '<?php echo __('reader_loading'); ?>',
-                error: '<?php echo __('error_occurred'); ?>',
-                success: '<?php echo __('success_operation'); ?>'
-            };
-            const bookData = '<?php echo $base64; ?>';
-            
-            function setStatus(msg, type = 'info') {
-                statusDiv.textContent = msg;
-                statusDiv.className = type;
-                statusDiv.style.display = 'block';
-                setTimeout(() => {
-                    statusDiv.style.display = 'none';
-                }, 3000);
-                console.log(msg);
-            }
-            
-            // Сообщаем родительскому окну о готовности
-            window.parent.postMessage({ type: 'ready' }, '*');
-            
+(function() {
+    const statusDiv = document.getElementById('status');
+    const translations = {
+        loading: <?php echo json_encode(__('reader_loading')); ?>,
+        error: <?php echo json_encode(__('error_occurred')); ?>,
+        success: <?php echo json_encode(__('success_operation')); ?>
+    };
+
+    const bookData = <?php echo $bookDataJson; ?>;
+    const startPage = <?php echo json_encode($page); ?>;
+
+    function setStatus(msg, type = 'info') {
+        statusDiv.textContent = msg;
+        statusDiv.className = type;
+        statusDiv.style.display = 'block';
+        setTimeout(() => { statusDiv.style.display = 'none'; }, 3000);
+        console.log(msg);
+    }
+
+    try {
+        if (typeof JSZip === 'undefined') throw new Error('JSZip not loaded');
+        if (typeof ePub === 'undefined') throw new Error('EPUB.js not loaded');
+
+        console.log('JSZip version:', JSZip.version);
+        console.log('EPUB.js version:', ePub.VERSION);
+        console.log('Book data length:', bookData.length);
+        console.log('Start page:', startPage);
+
+        const book = ePub();
+        let rendition = null;
+        let locationsReady = false;
+        let totalLocations = 0;
+        let lastReportedPage = -1;
+
+        // ============================================
+        // ФУНКЦИЯ: получить текущий номер страницы
+        // ============================================
+        function getCurrentPageNumber() {
+            if (!locationsReady || !rendition) return 1;
+
             try {
-                // Проверяем загрузку библиотек
-                if (typeof JSZip === 'undefined') {
-                    throw new Error('JSZip not loaded');
+                const currentLocation = rendition.currentLocation();
+
+                if (!currentLocation || !currentLocation.start) {
+                    return 1;
                 }
-                if (typeof ePub === 'undefined') {
-                    throw new Error('EPUB.js not loaded');
-                }
-                
-                console.log('JSZip version:', JSZip.version);
-                console.log('EPUB.js version:', ePub.VERSION);
-                console.log('Book data length:', bookData.length);
-                
-                // Создаем книгу
-                const book = ePub();
-                
-                // Открываем книгу из base64
-                book.open(bookData, 'base64').then(function() {
-                    console.log('Book opened successfully');
-                    
-                    // Создаем рендерер
-                    const rendition = book.renderTo('viewer', {
-                        width: '100%',
-                        height: '100%',
-                        spread: 'none',
-                        flow: 'paginated'
-                    });
-                    
-                    // Отображаем первую страницу
-                    return rendition.display().then(function() {
-                        console.log('First page displayed');
-                        
-                        // Генерируем пагинацию
-                        return book.locations.generate();
-                    }).then(function() {
-                        const total = book.locations.length() || 1;
-                        console.log('Total pages:', total);
-                        
-                        // Отправляем информацию о пагинации
-                        window.parent.postMessage({
-                            type: 'pagination',
-                            currentPage: 1,
-                            totalPages: total
-                        }, '*');
-                        
-                        // Отслеживаем смену страниц
-                        rendition.on('relocated', function(location) {
-                            if (location && location.start) {
-                                window.parent.postMessage({
-                                    type: 'pagination',
-                                    currentPage: location.start.index + 1,
-                                    totalPages: book.locations.length() || 1
-                                }, '*');
-                            }
-                        });
-                        
-                        // Слушаем команды от родительского окна
-                        window.addEventListener('message', function(event) {
-                            if (!event.data || !event.data.type) return;
-                            
-                            switch (event.data.type) {
-                                case 'navigate':
-                                    if (event.data.direction === 'next') {
-                                        rendition.next();
-                                    } else if (event.data.direction === 'prev') {
-                                        rendition.prev();
-                                    }
-                                    break;
-                                    
-                                case 'fontSize':
-                                    rendition.themes.fontSize(event.data.size + '%');
-                                    break;
-                                    
-                                case 'theme':
-                                    document.body.classList.toggle('dark-theme', event.data.dark);
-                                    if (event.data.dark) {
-                                        rendition.themes.update({ 
-                                            body: { 
-                                                background: '#1a1a1a', 
-                                                color: '#e0e0e0' 
-                                            } 
-                                        });
-                                    } else {
-                                        rendition.themes.update({ 
-                                            body: { 
-                                                background: '#fff', 
-                                                color: '#000' 
-                                            } 
-                                        });
-                                    }
-                                    break;
-                            }
-                        });
-                        
-                    }).catch(function(err) {
-                        console.error('Error generating locations:', err);
-                        setStatus(translations.error + ': ' + err.message, 'error');
-                    });
-                    
-                }).catch(function(err) {
-                    console.error('Error opening book:', err);
-                    setStatus(translations.error + ': ' + err.message, 'error');
-                });
-                
-            } catch (err) {
-                console.error('Initialization error:', err);
-                setStatus(translations.error + ': ' + err.message, 'error');
+
+                const cfi = currentLocation.start.cfi;
+                if (!cfi) return 1;
+
+                const percentage = book.locations.percentageFromCfi(cfi);
+                if (percentage == null || isNaN(percentage)) return 1;
+
+                return Math.max(1, Math.min(totalLocations, Math.round(percentage * totalLocations)));
+            } catch (e) {
+                console.warn('getCurrentPageNumber error:', e);
+                return 1;
             }
-        })();
+        }
+
+        // ============================================
+        // ФУНКЦИЯ: сообщить родителю о позиции
+        // ============================================
+        function reportPosition(force = false) {
+            if (!locationsReady) return;
+
+            const page = getCurrentPageNumber();
+
+            // Не отправляем дубликаты, если не force
+            if (!force && page === lastReportedPage) return;
+            lastReportedPage = page;
+
+            console.log('Reporting position:', page, '/', totalLocations);
+
+            window.parent.postMessage({
+                type: 'pagination',
+                currentPage: page,
+                totalPages: totalLocations,
+                percentage: (page / totalLocations) * 100
+            }, '*');
+        }
+
+        // ============================================
+        // ЗАГРУЗКА КНИГИ
+        // ============================================
+        book.open(bookData, 'base64').then(function() {
+            console.log('Book opened successfully');
+
+            rendition = book.renderTo('viewer', {
+                width: '100%',
+                height: '100%',
+                spread: 'none',
+                flow: 'paginated'
+            });
+
+            return rendition.display().then(function() {
+                console.log('First page displayed');
+                return book.locations.generate(1000);
+            }).then(function() {
+                locationsReady = true;
+                totalLocations = book.locations.length() || 1;
+                console.log('Total locations:', totalLocations);
+
+                // ============================================
+                // ПОДПИСКА НА СОБЫТИЯ РЕНДЕРЕРА
+                // ============================================
+
+                // 1. Событие relocated — срабатывает при навигации
+                rendition.on('relocated', function(location) {
+                    console.log('EVENT: relocated', location ? location.start.cfi : 'no location');
+                    // Небольшая задержка, чтобы epub.js успел обновить currentLocation
+                    setTimeout(() => reportPosition(), 50);
+                });
+
+                // 2. Событие rendered — срабатывает при отрисовке страниц
+                rendition.on('rendered', function(section, view) {
+                    console.log('EVENT: rendered section', section ? section.href : 'no section');
+                    setTimeout(() => reportPosition(), 50);
+                });
+
+                // 3. Событие attached — когда рендерер прикреплён
+                rendition.on('attached', function() {
+                    console.log('EVENT: attached');
+                });
+
+                // ============================================
+                // ПЕРЕХОД НА НУЖНУЮ СТРАНИЦУ
+                // ============================================
+                if (startPage > 1) {
+                    const targetIndex = Math.min(startPage - 1, totalLocations - 1);
+                    const cfi = book.locations.cfiFromLocation(targetIndex);
+
+                    console.log('Navigating to page:', startPage, 'index:', targetIndex, 'cfi:', cfi);
+
+                    if (cfi) {
+                        return rendition.display(cfi).then(function() {
+                            console.log('Navigated to page:', startPage);
+                            reportPosition(true);
+                        });
+                    }
+                }
+
+                reportPosition(true);
+                return null;
+            }).then(function() {
+                // Разрешаем relocated после полной инициализации
+                setTimeout(function() {
+                    console.log('Reader fully initialized');
+                }, 500);
+
+                // ============================================
+                // ОБРАБОТЧИК КОМАНД ОТ РОДИТЕЛЯ
+                // ============================================
+                window.addEventListener('message', function(event) {
+                    const data = event.data || {};
+                    if (!data.type) return;
+
+                    switch (data.type) {
+                        case 'navigate':
+                            if (data.direction === 'next') {
+                                rendition.next().then(() => {
+                                    setTimeout(() => reportPosition(), 100);
+                                });
+                            } else if (data.direction === 'prev') {
+                                rendition.prev().then(() => {
+                                    setTimeout(() => reportPosition(), 100);
+                                });
+                            } else if (data.page) {
+                                // Прямой переход на страницу
+                                const targetIndex = Math.min(Math.max(0, data.page - 1), totalLocations - 1);
+                                const cfi = book.locations.cfiFromLocation(targetIndex);
+                                if (cfi) {
+                                    rendition.display(cfi).then(() => {
+                                        setTimeout(() => reportPosition(true), 100);
+                                    });
+                                }
+                            }
+                            break;
+
+                        case 'fontSize':
+                            rendition.themes.fontSize(data.size + '%');
+                            setTimeout(() => reportPosition(true), 300);
+                            break;
+
+                        case 'theme':
+                            document.body.classList.toggle('dark-theme', data.dark);
+                            rendition.themes.override('color', data.dark ? '#e0e0e0' : '#000', true);
+                            rendition.themes.override('background', data.dark ? '#1a1a1a' : '#fff', true);
+                            setTimeout(() => reportPosition(true), 300);
+                            break;
+
+                        case 'fontFamily':
+                            const map = {
+                                'default': '"Georgia", serif',
+                                'serif': '"Georgia", serif',
+                                'sans-serif': '-apple-system, sans-serif',
+                                'monospace': '"Courier New", monospace'
+                            };
+                            rendition.themes.override('font-family', map[data.family] || map['default'], true);
+                            setTimeout(() => reportPosition(true), 300);
+                            break;
+
+                        case 'lineHeight':
+                            rendition.themes.override('line-height', data.height, true);
+                            setTimeout(() => reportPosition(true), 300);
+                            break;
+                    }
+                });
+
+                window.parent.postMessage({ type: 'ready' }, '*');
+
+            }).catch(function(err) {
+                console.error('Error in initialization:', err);
+                setStatus(translations.error + ': ' + err.message, 'error');
+            });
+
+        }).catch(function(err) {
+            console.error('Error opening book:', err);
+            setStatus(translations.error + ': ' + err.message, 'error');
+        });
+
+    } catch (err) {
+        console.error('Initialization error:', err);
+        setStatus(translations.error + ': ' + err.message, 'error');
+    }
+})();
     </script>
 </body>
 </html>

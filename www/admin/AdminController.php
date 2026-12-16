@@ -42,11 +42,11 @@ class AdminController
     }
 
     /**
-     * Инициализация сессии с правильными параметрами
+     * Инициализация сессии с правильными параметрами.
      */
     private function initSession()
     {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (PHP_SESSION_NONE === session_status()) {
             // Устанавливаем параметры сессии ДО её старта
             $cookieParams = session_get_cookie_params();
             session_set_cookie_params(
@@ -54,7 +54,7 @@ class AdminController
                 '/', // path - корень сайта
                 '', // domain
                 false, // secure (только для HTTPS)
-                true // httponly
+                true, // httponly
             );
 
             session_name('ADMIN_SESSION');
@@ -68,33 +68,27 @@ class AdminController
         $action = $_GET['action'] ?? 'dashboard';
         $postAction = $_POST['action'] ?? '';
 
-        my_log("=== HANDLE REQUEST ===");
-        my_log("Session ID: " . session_id());
-        my_log("Action: " . $action);
-        my_log("POST Action: " . $postAction);
+        my_log('=== HANDLE REQUEST ===');
+        my_log('Session ID: ' . session_id());
+        my_log('Action: ' . $action);
+        my_log('POST Action: ' . $postAction);
 
         // Публичные действия (не требуют авторизации)
-        $publicActions = ['login', 'do_login', 'debug_session', 'log_download'];
+        $publicActions = ['login', 'do_login', 'log_download'];
 
         // Проверяем авторизацию для всех действий, кроме публичных
         if (!in_array($action, $publicActions) && !in_array($postAction, $publicActions)) {
             if (!$this->checkAuth()) {
                 $this->showLogin();
+
                 return;
             }
         }
 
-        if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) &&
-            strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-            // AJAX запросы обрабатываются в отдельном файле
-            // Просто возвращаем управление
-            return;
-        }
-
-
-        // Обработка POST запросов
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($postAction)) {
+        if ('POST' === $_SERVER['REQUEST_METHOD'] && !empty($postAction)) {
+            // Если это AJAX — handlePost отдаст JSON и завершит скрипт
             $this->handlePost($postAction);
+
             return;
         }
 
@@ -111,11 +105,27 @@ class AdminController
                 $id = $_GET['id'] ?? null;
                 $this->showBookEdit($id);
                 break;
+            case 'series':
+                $this->showSeries();
+                break;
+            case 'shelves':
+                $this->showShelves();
+                break;
             case 'scanner':
                 $this->showScanner();
                 break;
             case 'settings':
                 $this->showSettings();
+                break;
+            case 'cache_clear':
+                // Очистка кэша — только для администратора. Кнопка на
+                // публичной cache_stats.php ведёт сюда, чтобы destructive
+                // действие не было доступно анонимно (DoS-вектор).
+                Cache::clear();
+                if (method_exists($this->db, 'clearCache')) {
+                    $this->db->clearCache();
+                }
+                header('Location: ../cache_stats.php?cleared=1');
                 break;
             case 'database':
                 $this->showDatabase();
@@ -148,7 +158,12 @@ class AdminController
             case 'about_site':
                 $this->showAbout();
                 break;
-
+            case 'book_deduplicate':
+                $this->showBookDeduplicate();
+                break;
+            case 'orphaned':
+                $this->showOrphaned();
+                break;
             default:
                 $this->showDashboard();
         }
@@ -156,33 +171,38 @@ class AdminController
 
     private function handlePost($action)
     {
-        my_log("=== HANDLE POST DEBUG ===");
-        my_log("Action: " . $action);
-        my_log("POST data: " . print_r($_POST, true));
-        my_log("Session CSRF: " . ($_SESSION['csrf_token'] ?? 'not set'));
-        my_log("POST CSRF: " . ($_POST['csrf_token'] ?? 'not set'));
+        my_log('=== HANDLE POST DEBUG ===');
+        my_log('Action: ' . $action);
+        my_log('POST data: ' . print_r($_POST, true));
+        my_log('Session CSRF: ' . ($_SESSION['csrf_token'] ?? 'not set'));
+        my_log('POST CSRF: ' . ($_POST['csrf_token'] ?? 'not set'));
 
-        // ВАЖНО: проверяем CSRF для всех действий кроме login
-        if ($action !== 'do_login') {
-            $csrfToken = $_POST['csrf_token'] ?? '';
-            if (empty($csrfToken)) {
-                my_log("CSRF token missing in POST");
-                $_SESSION['message'] = __('admin_error_csrf_missing');
-                $_SESSION['message_type'] = 'danger';
-                header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '?action=dashboard'));
-                exit;
-            }
+        // 1. Инициализируем переменную дефолтным значением на случай неудачи
+        $response = [
+            'success' => false,
+            'message' => __('admin_books_edit_error'),
+        ];
 
-            if (!Config::validateCsrfToken($csrfToken)) {
-                my_log("CSRF validation failed. Token: $csrfToken");
-                $_SESSION['message'] = __('admin_error_csrf_invalid');
-                $_SESSION['message_type'] = 'danger';
-                header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '?action=dashboard'));
-                exit;
-            }
 
-            my_log("CSRF validation passed");
+        // ВАЖНО: проверяем CSRF для ВСЕХ POST-действий, включая login
+        $csrfToken = $_POST['csrf_token'] ?? '';
+        if (empty($csrfToken)) {
+            my_log('CSRF token missing in POST');
+            $_SESSION['message'] = __('admin_error_csrf_missing');
+            $_SESSION['message_type'] = 'danger';
+            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '?action=dashboard'));
+            exit;
         }
+
+        if (!Config::validateCsrfToken($csrfToken)) {
+            my_log("CSRF validation failed. Token: $csrfToken");
+            $_SESSION['message'] = __('admin_error_csrf_invalid');
+            $_SESSION['message_type'] = 'danger';
+            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '?action=dashboard'));
+            exit;
+        }
+
+        my_log('CSRF validation passed');
 
         switch ($action) {
             case 'do_login':
@@ -191,29 +211,34 @@ class AdminController
 
             case 'book_save':
                 try {
+                    ini_set("pcre.jit", "0");
                     // Получаем загруженный файл
                     $file = $_FILES['book_file'] ?? null;
 
                     // Дополнительная проверка для файлов
-                    if ($file && $file['error'] === UPLOAD_ERR_OK) {
+                    if ($file && UPLOAD_ERR_OK === $file['error']) {
                         // Проверяем MIME-тип (для дополнительной безопасности)
                         $finfo = finfo_open(FILEINFO_MIME_TYPE);
                         $mimeType = finfo_file($finfo, $file['tmp_name']);
                         finfo_close($finfo);
 
                         $allowedMimes = [
-                            'fb2' => ['application/xml', 'text/xml', 'application/x-fictionbook+xml'],
-                            'epub' => ['application/epub+zip', 'application/zip'],
-                            'pdf' => ['application/pdf'],
-                            'txt' => ['text/plain']
-                        ];
+    'fb2' => ['application/xml', 'text/xml', 'application/x-fictionbook+xml',
+              'text/plain', 'application/octet-stream'],
+    'epub' => ['application/epub+zip', 'application/zip',
+               'application/octet-stream'],
+    'pdf' => ['application/pdf', 'application/octet-stream'],
+    'txt' => ['text/plain', 'application/octet-stream'],
+    'zip' => ['application/zip', 'application/x-zip-compressed',
+              'multipart/x-zip', 'application/octet-stream'],
+];
 
                         $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
                         $isValid = false;
 
                         if (isset($allowedMimes[$extension])) {
                             foreach ($allowedMimes[$extension] as $allowedMime) {
-                                if (strpos($mimeType, $allowedMime) !== false) {
+                                if (false !== strpos($mimeType, $allowedMime)) {
                                     $isValid = true;
                                     break;
                                 }
@@ -221,7 +246,7 @@ class AdminController
                         }
 
                         // Для ZIP-архивов (EPUB) дополнительная проверка
-                        if ($extension === 'epub' && $mimeType === 'application/zip') {
+                        if ('epub' === $extension && 'application/zip' === $mimeType) {
                             $isValid = true;
                         }
 
@@ -231,21 +256,53 @@ class AdminController
                     }
 
                     // Вызываем saveBook с файлом
+                    // Вызываем saveBook с файлом
                     if ($this->bookManager->saveBook($_POST, $file)) {
                         $_SESSION['message'] = __('admin_books_edit_success');
                         $_SESSION['message_type'] = 'success';
+
+                        // Перезаписываем в случае успеха
+                        $response = [
+                            'success' => true,
+                            'message' => __('admin_books_edit_success'),
+                            'redirect' => '?action=books',
+                        ];
+                    } else {
+                        // 2. ОБЯЗАТЕЛЬНО: обрабатываем ситуацию, если saveBook вернул false,
+                        // но не выбросил исключение Exception
+                        $_SESSION['message'] = __('admin_books_edit_error');
+                        $_SESSION['message_type'] = 'danger';
+
+                        $response = [
+                            'success' => false,
+                            'message' => __('admin_books_edit_failed_reason'), // Ваше сообщение об ошибке
+                        ];
                     }
                 } catch (Exception $e) {
                     $_SESSION['message'] = __('admin_books_edit_error') . ': ' . $e->getMessage();
                     $_SESSION['message_type'] = 'danger';
 
-                    // Сохраняем ошибку загрузки в сессию для отображения в форме
+                    // Перезаписываем в случае исключения
+                    $response = [
+                        'success' => false,
+                        'message' => $e->getMessage(),
+                    ];
+
                     if (empty($_POST['id'])) {
                         $_SESSION['upload_error'] = $e->getMessage();
-                        header('Location: ?action=book_edit');
-                        exit;
                     }
                 }
+
+                // ЕСЛИ AJAX — ВОЗВРАЩАЕМ JSON
+                my_log('=== BEFORE AJAX CHECK ===');
+                if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && 'xmlhttprequest' === strtolower($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+                    my_log('=== AJAX DETECTED, SENDING JSON ===');
+                    header('Content-Type: application/json');
+                    echo json_encode($response); // Теперь PHPStan уверен, что $response существует
+                    exit;
+                }
+
+                my_log('=== NOT AJAX, REDIRECTING ===');
                 header('Location: ?action=books');
                 break;
 
@@ -272,13 +329,19 @@ class AdminController
                 header('Location: ?action=books');
                 break;
 
+            case 'orphaned_restore':
+            case 'orphaned_delete':
+            case 'orphaned_purge':
+                $this->handleOrphanedPost($action);
+                break;
+
             case 'scanner_start':
                 $mode = $_POST['mode'] ?? 'normal';
-                my_log("Scanner start requested, mode from POST: " . $mode);
-                $background = isset($_POST['background']) && $_POST['background'] == '1';
+                my_log('Scanner start requested, mode from POST: ' . $mode);
+                $background = isset($_POST['background']) && '1' == $_POST['background'];
 
                 try {
-                    if ($mode === 'inpx') {
+                    if ('inpx' === $mode) {
                         // Используем отдельный метод для INPX
                         $result = $this->scanner->importInpx();
                     } else {
@@ -287,11 +350,11 @@ class AdminController
 
                     $_SESSION['scanner_message'] = $result['message'];
                     if (isset($result['pid'])) {
-                        $_SESSION['scanner_message'] .= " (PID: " . $result['pid'] . ")";
+                        $_SESSION['scanner_message'] .= ' (PID: ' . $result['pid'] . ')';
                     }
                 } catch (Exception $e) {
                     $_SESSION['scanner_error'] = $e->getMessage();
-                    my_log("Scanner start error: " . $e->getMessage());
+                    my_log('Scanner start error: ' . $e->getMessage());
                 }
                 header('Location: ?action=scanner');
                 break;
@@ -331,13 +394,45 @@ class AdminController
                 header('Location: ?action=settings');
                 break;
 
+            case 'settings_test_db':
+                // AJAX-проверка подключения к БД (кнопка в Настройках).
+                // Раньше обработчика не было: запрос уходил в default
+                // (редирект на дашборд), fetch получал HTML вместо JSON,
+                // и JS падал с "Unexpected token '<'".
+                header('Content-Type: application/json');
+
+                $settings = $_POST;
+
+                // Если пароль БД не менялся (пусто или маска) — берём
+                // сохранённое значение из .env.
+                if (empty($settings['DB_PASS']) || '********' === $settings['DB_PASS']) {
+                    $settings['DB_PASS'] = EnvLoader::get('DB_PASS', '');
+                }
+
+                try {
+                    $result = $this->settingsManager->testDatabaseConnection($settings);
+
+                    $response = [
+                        'success' => !empty($result['success']),
+                        'message' => $result['message'] ?? __('settings_test_error'),
+                    ];
+                } catch (Exception $e) {
+                    $response = [
+                        'success' => false,
+                        'message' => $e->getMessage(),
+                    ];
+                }
+
+                echo json_encode($response);
+                exit;
+
             case 'database_backup':
                 $result = $this->databaseManager->createBackup();
                 if ($result['success']) {
                     $_SESSION['message'] = sprintf(
                         __('admin_db_backup_created'),
                         $result['filename'],
-                        $result['size_formatted']
+                        $result['size_formatted'],
                     );
                     $_SESSION['message_type'] = 'success';
                 } else {
@@ -441,6 +536,30 @@ class AdminController
                 $this->downloadLibraryBackup();
                 break;
 
+            case 'series_rebuild':
+                $this->seriesRebuild();
+                break;
+
+            case 'series_prune':
+                $this->seriesPrune();
+                break;
+
+            case 'series_merge':
+                $this->seriesMerge();
+                break;
+
+            case 'series_cover_set':
+                $this->seriesCoverSet();
+                break;
+
+            case 'shelf_save':
+                $this->shelfSave();
+                break;
+
+            case 'shelf_delete':
+                $this->shelfDelete();
+                break;
+
             case 'log_clear':
                 try {
                     $logType = $_POST['log_type'] ?? '';
@@ -478,7 +597,7 @@ class AdminController
                 break;
 
             default:
-                my_log("Unknown POST action: " . $action);
+                my_log('Unknown POST action: ' . $action);
                 header('Location: ?action=dashboard');
         }
         exit;
@@ -508,43 +627,285 @@ class AdminController
         }
     }
 
+    /**
+     * Проверить, попадает ли IP под правило белого списка.
+     *
+     * Правило — либо точный адрес (`10.0.0.5`), либо CIDR-подсеть
+     * (`192.168.1.0/24`, `2001:db8::/32`). Поддерживаются IPv4 и IPv6;
+     * адреса разных семейств не совпадают.
+     */
+    private static function ipMatchesRule($ip, $rule)
+    {
+        $rule = trim((string) $rule);
+        if ('' === $rule || '' === $ip) {
+            return false;
+        }
 
+        // Без "/" — точное совпадение.
+        if (false === strpos($rule, '/')) {
+            return $ip === $rule;
+        }
+
+        [$subnet, $bits] = explode('/', $rule, 2);
+        if (!is_numeric($bits)) {
+            return false;
+        }
+        $bits = (int) $bits;
+
+        $ipBin = @inet_pton($ip);
+        $subnetBin = @inet_pton(trim($subnet));
+        if (false === $ipBin || false === $subnetBin) {
+            return false;
+        }
+        // Разные семейства (IPv4 vs IPv6) — совпадения быть не может.
+        if (strlen($ipBin) !== strlen($subnetBin)) {
+            return false;
+        }
+
+        $maxBits = strlen($ipBin) * 8;
+        if ($bits < 0 || $bits > $maxBits) {
+            return false;
+        }
+
+        $fullBytes = intdiv($bits, 8);
+        $remBits = $bits % 8;
+
+        // Сравниваем целые байты префикса.
+        if ($fullBytes > 0
+            && substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) {
+            return false;
+        }
+        // Остаточные биты в неполном байте.
+        if ($remBits > 0) {
+            $mask = (0xFF << (8 - $remBits)) & 0xFF;
+            if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subnetBin[$fullBytes]) & $mask)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private function checkAuth()
     {
-        $isLogged = isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true;
-        my_log("checkAuth() - Result: " . ($isLogged ? 'true' : 'false'));
-        return $isLogged;
+        $isLogged = isset($_SESSION['admin_logged_in']) && true === $_SESSION['admin_logged_in'];
+
+        if (!$isLogged) {
+            my_log('checkAuth() - Result: false (not logged in)');
+
+            return false;
+        }
+
+        // Проверка whitelist административных IP (ADMIN_ALLOWED_IPS, через
+        // запятую). Поддерживаются точные адреса и CIDR-подсети.
+        // Если список не задан — ограничение не применяется.
+        $allowedIps = trim((string) EnvLoader::get('ADMIN_ALLOWED_IPS', ''));
+        if ('' !== $allowedIps) {
+            $clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
+            $list = array_values(array_filter(array_map('trim', explode(',', $allowedIps)), static function ($ip) {
+                return '' !== $ip;
+            }));
+
+            $isAllowed = false;
+
+            // Для loopback-клиента проверяем все эквивалентные формы
+            // (::1, 127.0.0.1, ::ffff:127.0.0.1): иначе админ может
+            // оказаться заблокирован при dual-stack прослушивании Apache,
+            // когда правило задано в «другой» форме или подсетью (::1/128).
+            $loopback = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+            $candidates = in_array($clientIp, $loopback, true) ? $loopback : [$clientIp];
+
+            foreach ($list as $rule) {
+                foreach ($candidates as $candidate) {
+                    if (self::ipMatchesRule($candidate, $rule)) {
+                        $isAllowed = true;
+                        break 2;
+                    }
+                }
+            }
+
+            if (!$isAllowed) {
+                my_log('checkAuth() - IP denied: ' . $clientIp . ' (allowed: ' . $allowedIps . ')');
+                // Показываем причину прямо на странице входа: иначе
+                // пользователь видит лишь форму логина без объяснений.
+                $_SESSION['login_error'] = __('admin_error_access_denied')
+                    . ' (IP: ' . $clientIp . ')';
+                $_SESSION['message'] = __('admin_error_access_denied');
+                $_SESSION['message_type'] = 'danger';
+
+                return false;
+            }
+        }
+
+        my_log('checkAuth() - Result: true');
+
+        return true;
     }
 
     private function doLogin($post)
     {
-        my_log("=== DO LOGIN ===");
+        my_log('=== DO LOGIN ===');
 
-        $username = $post['username'] ?? '';
-        $password = $post['password'] ?? '';
+        $username = (string) ($post['username'] ?? '');
+        $password = (string) ($post['password'] ?? '');
+
+        // Простой throttle против брутфорса (ip + username)
+        if ($this->isLoginThrottled($username)) {
+            my_log('Login throttled for user: ' . $username);
+            $_SESSION['login_error'] = __('error_too_many_login_attempts');
+            header('Location: ?action=login');
+            exit;
+        }
 
         $adminUser = EnvLoader::get('ADMIN_USER', 'admin');
         $adminHash = EnvLoader::get('ADMIN_PASSWORD_HASH', '');
 
         if ($username === $adminUser && password_verify($password, $adminHash)) {
             // Успешный вход
+            $this->clearLoginFailures($username);
             $_SESSION['admin_logged_in'] = true;
             $_SESSION['admin_user'] = $username;
 
             // Регенерируем ID сессии для безопасности
             session_regenerate_id(true);
 
-            my_log("Login successful. Session: " . print_r($_SESSION, true));
+            my_log('Login successful. Session: ' . print_r($_SESSION, true));
 
             header('Location: ?action=dashboard');
             exit;
-        } else {
-            my_log("Login failed for user: " . $username);
-            $_SESSION['login_error'] = __('login_error');
-            header('Location: ?action=login');
-            exit;
         }
+        $this->registerLoginFailure($username);
+        my_log('Login failed for user: ' . $username);
+        $_SESSION['login_error'] = __('login_error');
+        header('Location: ?action=login');
+        exit;
+
+    }
+
+    /**
+     * Максимальное число неудачных попыток входа в окне throttle.
+     */
+    private const LOGIN_MAX_ATTEMPTS = 5;
+
+    /**
+     * Окно throttle в секундах (15 минут).
+     */
+    private const LOGIN_THROTTLE_WINDOW = 900;
+
+    /**
+     * Сформировать ключ throttle по ip + username.
+     */
+    private function loginThrottleKey($username)
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
+        return 'admin_login_' . md5($ip . '|' . strtolower((string) $username));
+    }
+
+    /**
+     * Проверить, заблокирован ли вход по ip + username.
+     */
+    private function isLoginThrottled($username)
+    {
+        $data = $this->throttleGet($this->loginThrottleKey($username));
+        if (!is_array($data)) {
+            return false;
+        }
+
+        $first = (int) ($data['first'] ?? 0);
+        $count = (int) ($data['count'] ?? 0);
+
+        return $count >= self::LOGIN_MAX_ATTEMPTS && (time() - $first) < self::LOGIN_THROTTLE_WINDOW;
+    }
+
+    /**
+     * Зарегистрировать неудачную попытку входа.
+     */
+    private function registerLoginFailure($username)
+    {
+        $key = $this->loginThrottleKey($username);
+        $data = $this->throttleGet($key);
+
+        if (!is_array($data) || (time() - (int) ($data['first'] ?? 0)) >= self::LOGIN_THROTTLE_WINDOW) {
+            $data = ['count' => 0, 'first' => time()];
+        }
+
+        $data['count'] = (int) ($data['count'] ?? 0) + 1;
+        $this->throttleSet($key, $data, self::LOGIN_THROTTLE_WINDOW);
+    }
+
+    /**
+     * Сбросить счётчик неудачных попыток после успешного входа.
+     */
+    private function clearLoginFailures($username)
+    {
+        $this->throttleDelete($this->loginThrottleKey($username));
+    }
+
+    /**
+     * Прочитать данные throttle (APCu, иначе файл в кэше).
+     */
+    private function throttleGet($key)
+    {
+        if (function_exists('apcu_fetch')) {
+            $success = false;
+            $value = apcu_fetch($key, $success);
+
+            return $success ? $value : null;
+        }
+
+        $file = $this->throttleFile($key);
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $data = json_decode((string) @file_get_contents($file), true);
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * Сохранить данные throttle.
+     */
+    private function throttleSet($key, $value, $ttl)
+    {
+        if (function_exists('apcu_store')) {
+            apcu_store($key, $value, $ttl);
+
+            return;
+        }
+
+        @file_put_contents($this->throttleFile($key), json_encode($value), LOCK_EX);
+    }
+
+    /**
+     * Удалить данные throttle.
+     */
+    private function throttleDelete($key)
+    {
+        if (function_exists('apcu_delete')) {
+            apcu_delete($key);
+
+            return;
+        }
+
+        $file = $this->throttleFile($key);
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * Путь к файлу throttle в кэше (фолбэк без APCu).
+     */
+    private function throttleFile($key)
+    {
+        $dir = Config::getCacheDir() . '/login_throttle';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        return $dir . '/' . preg_replace('/[^a-zA-Z0-9_]/', '', (string) $key) . '.json';
     }
 
     private function logout()
@@ -560,28 +921,42 @@ class AdminController
         $error = $_SESSION['login_error'] ?? '';
         unset($_SESSION['login_error']);
 
+        // Если форма логина повторно показывается после неудачной
+        // авторизации/проверки CSRF, показать и flash-сообщение —
+        // иначе причина блокировки остаётся невидимой.
+        if ('' === $error && !empty($_SESSION['message'])) {
+            $error = $_SESSION['message'];
+        }
+        unset($_SESSION['message'], $_SESSION['message_type']);
+
         // Генерируем CSRF токен для формы входа
         $csrfToken = Config::getCsrfToken();
 
         $this->render('login', [
             'error' => $error,
-            'csrf_token' => $csrfToken
+            'csrf_token' => $csrfToken,
         ]);
     }
 
     private function debugSession()
     {
-        echo "<pre>";
-        echo "Session ID: " . session_id() . "\n";
-        echo "Session data: ";
+        // Действие доступно только администратору в режиме разработки
+        if (!Config::isDevelopment() || !$this->checkAuth()) {
+            http_response_code(403);
+            exit(__('admin_error_access_denied'));
+        }
+
+        echo '<pre>';
+        echo 'Session ID: ' . session_id() . "\n";
+        echo 'Session data: ';
         print_r($_SESSION);
         echo "\n\n";
-        echo "POST data: ";
+        echo 'POST data: ';
         print_r($_POST);
         echo "\n\n";
-        echo "GET data: ";
+        echo 'GET data: ';
         print_r($_GET);
-        echo "</pre>";
+        echo '</pre>';
 
         echo '<br><a href="?action=login">' . __('back_to_list') . '</a>';
         exit;
@@ -595,7 +970,7 @@ class AdminController
             'recent_books' => $this->widgets->getRecentBooks(10),
             'scanner_status' => $this->widgets->getScannerStatus(),
             'cache_stats' => $this->widgets->getCacheStats(),
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
 
         $this->render('dashboard', $data);
@@ -610,14 +985,14 @@ class AdminController
             $fileTypesList = $this->bookManager->getAllFileTypes();
             $authorsList = $this->bookManager->getAllAuthors();
         } catch (Exception $e) {
-            my_log("Error loading filter data: " . $e->getMessage());
+            my_log('Error loading filter data: ' . $e->getMessage());
             $genresList = [];
             $fileTypesList = [];
             $authorsList = [];
         }
 
         $data = [
-            'books' => $this->bookManager->getBooks($page, 20, $filters),
+            'books' => $this->bookManager->getBooks($page, 100, $filters),
             'total' => $this->bookManager->getTotalBooks($filters),
             'page' => $page,
             'filter' => $filters,
@@ -626,14 +1001,13 @@ class AdminController
             'authorsList' => $authorsList,
             'message' => $_SESSION['message'] ?? '',
             'message_type' => $_SESSION['message_type'] ?? '',
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
 
         unset($_SESSION['message'], $_SESSION['message_type']);
 
         $this->render('books', $data);
     }
-
 
     private function showBookEdit($id)
     {
@@ -642,7 +1016,12 @@ class AdminController
         } else {
             $book = null;
 
-            // Проверяем права на запись в директорию книг
+            // ВОССТАНАВЛИВАЕМ ДАННЫЕ ИЗ СЕССИИ, ЕСЛИ БЫЛИ
+            if (!empty($_SESSION['book_form_data'])) {
+                $book = $_SESSION['book_form_data'];
+                unset($_SESSION['book_form_data']);
+            }
+
             $booksDir = Config::getBooksDir();
             if (!is_writable($booksDir)) {
                 $_SESSION['message'] = sprintf(__('admin_book_dir_not_writable'), $booksDir);
@@ -655,7 +1034,7 @@ class AdminController
             'genres' => GenreManager::getAllGenres(),
             'action' => $id ? 'edit' : 'add',
             'csrf_token' => Config::getCsrfToken(),
-            'upload_error' => $_SESSION['upload_error'] ?? ''
+            'upload_error' => $_SESSION['upload_error'] ?? '',
         ];
 
         unset($_SESSION['upload_error']);
@@ -678,13 +1057,13 @@ class AdminController
         try {
             $stats = $this->scanner->getStats();
         } catch (Exception $e) {
-            my_log("Error getting scanner stats: " . $e->getMessage());
+            my_log('Error getting scanner stats: ' . $e->getMessage());
         }
 
         // Объединяем данные
         $viewData = array_merge($status, [
             'stats' => $stats,
-            'scanner_info' => $scannerInfo
+            'scanner_info' => $scannerInfo,
         ]);
 
         // Получаем сообщения из сессии
@@ -705,7 +1084,7 @@ class AdminController
             'csrf_token' => $csrf_token,
             'hasInpx' => $hasInpx,
             'scanner' => $this->scanner,
-            'scanner_info' => $scannerInfo  // Добавляем отдельно для шаблона
+            'scanner_info' => $scannerInfo,  // Добавляем отдельно для шаблона
         ];
 
         $this->render('scanner', $data);
@@ -718,7 +1097,7 @@ class AdminController
             'backups' => $this->settingsManager->getBackups(),
             'message' => $_SESSION['message'] ?? '',
             'message_type' => $_SESSION['message_type'] ?? '',
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
         unset($_SESSION['message'], $_SESSION['message_type']);
 
@@ -734,7 +1113,7 @@ class AdminController
             'cache_stats' => Cache::getStats(),
             'message' => $_SESSION['message'] ?? '',
             'message_type' => $_SESSION['message_type'] ?? '',
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
         unset($_SESSION['message'], $_SESSION['message_type']);
 
@@ -747,7 +1126,7 @@ class AdminController
             'php_log' => $this->logManager->getPhpLog(100),
             'scanner_log' => $this->logManager->getScannerLog(100),
             'system_log' => $this->logManager->getSystemLog(100),
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
 
         $this->render('logs', $data);
@@ -772,7 +1151,6 @@ class AdminController
         require __DIR__ . '/../templates/admin/layout/footer.php';
     }
 
-
     private function showLibraryBackup()
     {
         $backupManager = new LibraryBackupManager();
@@ -784,7 +1162,7 @@ class AdminController
             'backup_stats' => $backupManager->getBackupStats(),
             'csrf_token' => Config::getCsrfToken(),
             'message' => $_SESSION['message'] ?? '',
-            'message_type' => $_SESSION['message_type'] ?? ''
+            'message_type' => $_SESSION['message_type'] ?? '',
         ];
 
         unset($_SESSION['message'], $_SESSION['message_type']);
@@ -900,7 +1278,7 @@ class AdminController
             'credits' => $aboutManager->getCredits(),
             'requirements' => $aboutManager->getSystemRequirements(),
             'stats' => $stats,
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
 
         $this->render('about', $data);
@@ -911,7 +1289,7 @@ class AdminController
         require_once __DIR__ . '/AuthorDeduplicator.php';
         $deduplicator = new AuthorDeduplicator();
 
-        $threshold = isset($_GET['threshold']) ? (int)$_GET['threshold'] : 70;
+        $threshold = isset($_GET['threshold']) ? (int) $_GET['threshold'] : 70;
         $threshold = max(50, min(95, $threshold));
         $thresholdFloat = $threshold / 100;
 
@@ -921,7 +1299,7 @@ class AdminController
         $mergeCount = 0;
 
         // Автоматическое объединение
-        //if (isset($_GET['auto_merge']) && $_GET['auto_merge'] == 1) {
+        // if (isset($_GET['auto_merge']) && $_GET['auto_merge'] == 1) {
         //    $result = $deduplicator->autoMergeAll($thresholdFloat);
         //    if ($result['success']) {
         //        $mergeCount = $result['merged'];
@@ -937,10 +1315,10 @@ class AdminController
         //    }
         //    header('Location: ?action=author_deduplicate&threshold=' . $threshold);
         //    exit;
-        //}
+        // }
 
         // Обработка ручного объединения
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'author_merge') {
+        if ('POST' === $_SERVER['REQUEST_METHOD'] && isset($_POST['action']) && 'author_merge' === $_POST['action']) {
             $main = $_POST['main_author'] ?? '';
             $duplicate = $_POST['duplicate_author'] ?? '';
 
@@ -977,7 +1355,7 @@ class AdminController
             'mergeCount' => $mergeCount,
             'message' => $_SESSION['message'] ?? '',
             'message_type' => $_SESSION['message_type'] ?? '',
-            'csrf_token' => Config::getCsrfToken()
+            'csrf_token' => Config::getCsrfToken(),
         ];
 
         unset($_SESSION['message'], $_SESSION['message_type']);
@@ -985,11 +1363,10 @@ class AdminController
         $this->render('author_deduplicate', $data);
     }
 
-
     private function browseTable($tableName)
     {
         // Проверяем разрешенные таблицы
-        $allowedTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx', 'books_fts', 'books_fts_config', 'books_fts_data', 'books_fts_docsize', 'books_fts_idx'];
+        $allowedTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'read_books', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx', 'books_fts', 'books_fts_config', 'books_fts_data', 'books_fts_docsize', 'books_fts_idx', 'series', 'series_aliases', 'smart_shelf_prefs', 'smart_shelves'];
 
 
 
@@ -997,10 +1374,11 @@ class AdminController
             $_SESSION['message'] = __('admin_error_access_denied');
             $_SESSION['message_type'] = 'danger';
             header('Location: ?action=database');
+
             return;
         }
 
-        $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+        $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
         $perPage = 50;
         $offset = ($page - 1) * $perPage;
 
@@ -1024,7 +1402,7 @@ class AdminController
                 $columnNames = array_keys($rows[0]);
             } else {
                 // Если нет данных, получаем структуру таблицы
-                if ($this->db->getDbType() === 'sqlite') {
+                if ('sqlite' === $this->db->getDbType()) {
                     $stmt = $pdo->query("PRAGMA table_info(\"$tableName\")");
                     $columns = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     $columnNames = array_column($columns, 'name');
@@ -1048,17 +1426,341 @@ class AdminController
                 'debug' => [
                     'has_rows' => !empty($rows),
                     'column_count' => count($columnNames),
-                    'row_count' => count($rows)
-                ]
+                    'row_count' => count($rows),
+                ],
             ];
 
             $this->render('browse_table', $data);
 
         } catch (Exception $e) {
-            my_log("Error browsing table: " . $e->getMessage());
+            my_log('Error browsing table: ' . $e->getMessage());
             $_SESSION['message'] = __('admin_error_database') . ': ' . $e->getMessage();
             $_SESSION['message_type'] = 'danger';
             header('Location: ?action=database');
         }
+    }
+
+    private function showBookDeduplicate()
+    {
+        require_once __DIR__ . '/BookDeduplicator.php';
+        $dedup = new BookDeduplicator();
+
+        $threshold = isset($_GET['threshold']) ? (int) $_GET['threshold'] : 85;
+        $threshold = max(50, min(99, $threshold));
+
+        $data = [
+            'stats' => $dedup->getStats(),
+            'history' => $dedup->getDeletionHistory(50),
+            'threshold' => $threshold,
+            'csrf_token' => Config::getCsrfToken(),
+        ];
+
+        $this->render('book_deduplicate', $data);
+    }
+
+    private function showOrphaned()
+    {
+        require_once __DIR__ . '/OrphanedManager.php';
+        $manager = new OrphanedManager();
+
+        $u = $_GET['u'] ?? 'files';
+        $u = ('archives' === $u) ? 'archives' : 'files';
+
+        $data = [
+            'tab' => $u,
+            'entries' => $manager->list(),
+            'stats' => $manager->stats(),
+            'archive_analytics' => $manager->archiveAnalytics(200),
+            'csrf_token' => Config::getCsrfToken(),
+            'message' => $_SESSION['message'] ?? '',
+            'message_type' => $_SESSION['message_type'] ?? '',
+        ];
+
+        unset($_SESSION['message'], $_SESSION['message_type']);
+
+        $this->render('orphaned', $data);
+    }
+
+    // =================================================================
+    // Серии книг (сущность series, Этап 1)
+    // =================================================================
+
+    private function seriesManager()
+    {
+        require_once __DIR__ . '/../lib/SeriesManager.php';
+
+        return new SeriesManager();
+    }
+
+    private function smartShelves()
+    {
+        require_once __DIR__ . '/../lib/SmartShelves.php';
+
+        return new SmartShelves();
+    }
+
+    private function showShelves()
+    {
+        $mgr = $this->smartShelves();
+        $mgr->ensureSchema();
+
+        $editId = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
+        $editShelf = $editId > 0 ? $mgr->getShelf($editId) : null;
+
+        $shelves = $mgr->listAllShelves();
+        foreach ($shelves as &$s) {
+            try {
+                $s['books_count'] = $mgr->countShelfBooks($s, '');
+            } catch (Throwable $e) {
+                $s['books_count'] = 0;
+            }
+            $s['rules_desc'] = $mgr->describeRules($s['rules'] ?? []);
+            $s['is_global'] = $mgr->isGlobal($s);
+            $s['owner_label'] = $s['is_global'] ? __('admin_shelves_owner_global') : (string) $s['user_fingerprint'];
+        }
+        unset($s);
+
+        $data = [
+            'shelves' => $shelves,
+            'edit_shelf' => $editShelf,
+            'fields' => SmartShelves::fieldMeta(),
+            'operators' => SmartShelves::operatorMeta(),
+            'sorts' => SmartShelves::sortOptions(),
+            'max_shelves' => SmartShelves::MAX_SHELVES,
+            'max_per_user' => SmartShelves::MAX_PER_USER,
+            'csrf_token' => Config::getCsrfToken(),
+            'message' => $_SESSION['message'] ?? '',
+            'message_type' => $_SESSION['message_type'] ?? '',
+        ];
+
+        unset($_SESSION['message'], $_SESSION['message_type']);
+
+        $this->render('shelves', $data);
+    }
+
+    private function shelfSave()
+    {
+        $mgr = $this->smartShelves();
+        $mgr->ensureSchema();
+
+        $id = (int) ($_POST['id'] ?? 0);
+        $title = (string) ($_POST['title'] ?? '');
+        $sortBy = (string) ($_POST['sort_by'] ?? 'new');
+        $showOnHome = !empty($_POST['show_on_home']);
+
+        $fields = $_POST['field'] ?? [];
+        $ops = $_POST['op'] ?? [];
+        $vals = $_POST['value'] ?? [];
+        $conds = [];
+        if (is_array($fields)) {
+            foreach (array_values($fields) as $i => $f) {
+                $conds[] = [
+                    'field' => (string) $f,
+                    'op' => (string) ($ops[$i] ?? ''),
+                    'value' => (string) ($vals[$i] ?? ''),
+                ];
+            }
+        }
+        $rules = ['match' => (string) ($_POST['match'] ?? 'all'), 'conditions' => $conds];
+
+        try {
+            $mgr->saveShelf($id, $title, $rules, $sortBy, $showOnHome);
+            $_SESSION['message'] = __('admin_shelves_saved');
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+
+        header('Location: ?action=shelves');
+        exit;
+    }
+
+    private function shelfDelete()
+    {
+        $mgr = $this->smartShelves();
+        $mgr->ensureSchema();
+
+        $id = (int) ($_POST['id'] ?? 0);
+        try {
+            $mgr->deleteShelf($id);
+            $_SESSION['message'] = __('admin_shelves_deleted');
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+
+        header('Location: ?action=shelves');
+        exit;
+    }
+
+    private function showSeries()
+    {
+        $mgr = $this->seriesManager();
+
+        $query = trim((string) ($_GET['q'] ?? ''));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage = 50;
+
+        if ('' !== $query) {
+            $items = $mgr->searchSeries($query, 200);
+            $total = count($items);
+            $totalPages = 1;
+        } else {
+            $total = $mgr->getSeriesCount();
+            $totalPages = max(1, (int) ceil($total / $perPage));
+            if ($page > $totalPages) {
+                $page = $totalPages;
+            }
+            $items = $mgr->listSeries($page, $perPage, 'books');
+        }
+
+        // Подбор похожих серий выполняется через AJAX (admin/ajax/series_search.php),
+        // поэтому здесь только стартовый порог слайдера.
+        $threshold = isset($_GET['threshold']) ? (int) $_GET['threshold'] : 85;
+        $threshold = max(50, min(99, $threshold));
+
+        $data = [
+            'items' => $items,
+            'query' => $query,
+            'page' => $page,
+            'total' => $total,
+            'total_pages' => $totalPages,
+            'series_count' => $mgr->getSeriesCount(),
+            'links_count' => $this->seriesLinksCount(),
+            'threshold' => $threshold,
+            'csrf_token' => Config::getCsrfToken(),
+            'message' => $_SESSION['message'] ?? '',
+            'message_type' => $_SESSION['message_type'] ?? '',
+        ];
+
+        unset($_SESSION['message'], $_SESSION['message_type']);
+
+        $this->render('series', $data);
+    }
+
+    private function seriesLinksCount()
+    {
+        try {
+            $pdo = Database::getInstance()->getConnection();
+
+            return (int) $pdo->query('SELECT COUNT(*) FROM book_series')->fetchColumn();
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function seriesRebuild()
+    {
+        try {
+            $result = $this->seriesManager()->rebuild();
+            $_SESSION['message'] = sprintf(
+                __('admin_series_rebuild_done'),
+                $result['processed'],
+                $result['linked'],
+                $result['series']
+            );
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = __('admin_series_error') . ': ' . $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+        header('Location: ?action=series');
+        exit;
+    }
+
+    private function seriesPrune()
+    {
+        try {
+            $n = $this->seriesManager()->pruneEmptySeries();
+            $_SESSION['message'] = sprintf(__('admin_series_prune_done'), $n);
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = __('admin_series_error') . ': ' . $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+        header('Location: ?action=series');
+        exit;
+    }
+
+    private function seriesMerge()
+    {
+        $target = (int) ($_POST['target_id'] ?? 0);
+        $sources = $_POST['source_ids'] ?? [];
+        if (is_string($sources)) {
+            $sources = preg_split('/[\s,]+/', $sources, -1, PREG_SPLIT_NO_EMPTY);
+        }
+        $sources = array_map('intval', (array) $sources);
+        $sources = array_values(array_filter($sources, static function ($v) {
+            return $v > 0;
+        }));
+
+        try {
+            if ($target <= 0 || empty($sources)) {
+                throw new Exception(__('admin_error_missing_params'));
+            }
+            $r = $this->seriesManager()->mergeSeries($sources, $target);
+            $_SESSION['message'] = sprintf(__('admin_series_merge_done'), $r['moved'], $r['merged']);
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = __('admin_series_error') . ': ' . $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+        header('Location: ?action=series');
+        exit;
+    }
+
+    private function seriesCoverSet()
+    {
+        $seriesId = (int) ($_POST['series_id'] ?? 0);
+        $bookId = (int) ($_POST['book_id'] ?? 0);
+
+        try {
+            if ($seriesId <= 0) {
+                throw new Exception(__('admin_error_missing_params'));
+            }
+            $this->seriesManager()->setCoverBook($seriesId, $bookId);
+            $_SESSION['message'] = __('admin_series_cover_done');
+            $_SESSION['message_type'] = 'success';
+        } catch (Throwable $e) {
+            $_SESSION['message'] = __('admin_series_error') . ': ' . $e->getMessage();
+            $_SESSION['message_type'] = 'danger';
+        }
+        header('Location: ?action=series');
+        exit;
+    }
+
+    private function handleOrphanedPost(string $action): void
+    {
+        require_once __DIR__ . '/OrphanedManager.php';
+        $manager = new OrphanedManager();
+
+        $_SESSION['message_type'] = 'success';
+
+        switch ($action) {
+            case 'orphaned_restore':
+                $result = $manager->restore((string) ($_POST['entry_id'] ?? ''));
+                $_SESSION['message'] = $result['message'];
+                if (empty($result['success'])) {
+                    $_SESSION['message_type'] = 'danger';
+                }
+                break;
+
+            case 'orphaned_delete':
+                $result = $manager->delete((string) ($_POST['entry_id'] ?? ''));
+                $_SESSION['message'] = $result['message'];
+                if (empty($result['success'])) {
+                    $_SESSION['message_type'] = 'danger';
+                }
+                break;
+
+            case 'orphaned_purge':
+                $result = $manager->purgeExpired();
+                $_SESSION['message'] = $result['message'];
+                break;
+        }
+
+        header('Location: ?action=orphaned');
     }
 }

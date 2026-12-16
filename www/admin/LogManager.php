@@ -21,7 +21,7 @@ class LogManager
     }
 
     /**
-     * Получить PHP лог
+     * Получить PHP лог.
      */
     public function getPhpLog($lines = 100)
     {
@@ -37,12 +37,12 @@ class LogManager
             'size' => $info['size'],
             'size_formatted' => $info['size_formatted'],
             'writable' => $info['writable'],
-            'readable' => $info['readable']
+            'readable' => $info['readable'],
         ];
     }
 
     /**
-     * Получить лог сканера
+     * Получить лог сканера.
      */
     public function getScannerLog($lines = 100)
     {
@@ -62,12 +62,12 @@ class LogManager
             'size_formatted' => $info['size_formatted'],
             'writable' => $info['writable'],
             'readable' => $info['readable'],
-            'stats' => $stats
+            'stats' => $stats,
         ];
     }
 
     /**
-     * Получить системный лог
+     * Получить системный лог.
      */
     public function getSystemLog($lines = 100)
     {
@@ -83,12 +83,12 @@ class LogManager
             'size' => $info['size'],
             'size_formatted' => $info['size_formatted'],
             'writable' => $info['writable'],
-            'readable' => $info['readable']
+            'readable' => $info['readable'],
         ];
     }
 
     /**
-     * Получить все логи для дашборда (краткая информация)
+     * Получить все логи для дашборда (краткая информация).
      */
     public function getLogsSummary()
     {
@@ -97,7 +97,7 @@ class LogManager
         $logs = [
             'php' => $this->phpLogFile,
             'scanner' => $this->scannerLogFile,
-            'system' => $this->systemLogFile
+            'system' => $this->systemLogFile,
         ];
 
         foreach ($logs as $name => $file) {
@@ -109,7 +109,7 @@ class LogManager
                 'size' => $info['size_formatted'],
                 'last_modified' => $info['last_modified'],
                 'last_modified_formatted' => $info['last_modified_formatted'],
-                'has_errors' => $name === 'php' ? $this->hasPhpErrors() : false
+                'has_errors' => 'php' === $name ? $this->hasPhpErrors() : false,
             ];
         }
 
@@ -117,7 +117,7 @@ class LogManager
     }
 
     /**
-     * Получить количество ошибок в PHP логе
+     * Получить количество ошибок в PHP логе.
      */
     public function getPhpErrorCount($hours = 24)
     {
@@ -135,25 +135,25 @@ class LogManager
                     // Ищем строки с ошибками
                     if (preg_match('/\[(.*?)\]/', $line, $matches)) {
                         $logTime = strtotime($matches[1]);
-                        if ($logTime >= $cutoff &&
-                            (stripos($line, 'error') !== false ||
-                             stripos($line, 'warning') !== false ||
-                             stripos($line, 'notice') !== false)) {
-                            $errorCount++;
+                        if ($logTime >= $cutoff
+                            && (false !== stripos($line, 'error')
+                             || false !== stripos($line, 'warning')
+                             || false !== stripos($line, 'notice'))) {
+                            ++$errorCount;
                         }
                     }
                 }
                 fclose($handle);
             }
         } catch (Exception $e) {
-            my_log("Error counting PHP errors: " . $e->getMessage());
+            my_log('Error counting PHP errors: ' . $e->getMessage());
         }
 
         return $errorCount;
     }
 
     /**
-     * Записать сообщение в системный лог
+     * Записать сообщение в системный лог.
      */
     public function writeSystemLog($message, $level = 'INFO')
     {
@@ -162,7 +162,7 @@ class LogManager
             date('Y-m-d H:i:s'),
             $level,
             $_SERVER['REMOTE_ADDR'] ?? 'CLI',
-            $message
+            $message,
         );
 
         file_put_contents($this->systemLogFile, $logEntry, FILE_APPEND | LOCK_EX);
@@ -174,7 +174,7 @@ class LogManager
     }
 
     /**
-     * Очистить лог-файл
+     * Очистить лог-файл.
      */
     public function clearLog($logType)
     {
@@ -188,6 +188,7 @@ class LogManager
             // Файл не существует - создаём пустой
             file_put_contents($logFile, '');
             chmod($logFile, 0644);
+
             return true;
         }
 
@@ -203,10 +204,11 @@ class LogManager
                 date('Y-m-d H:i:s'),
                 'INFO',
                 $_SERVER['REMOTE_ADDR'] ?? 'CLI',
-                __('log_cleared')
+                __('log_cleared'),
             );
             file_put_contents($logFile, $header);
             chmod($logFile, 0644);
+
             return true;
         }
 
@@ -214,7 +216,7 @@ class LogManager
     }
 
     /**
-     * Скачать лог-файл
+     * Скачать лог-файл.
      */
     public function downloadLog($logType)
     {
@@ -257,21 +259,21 @@ class LogManager
     }
 
     /**
-     * Получить лог-файл по типу
+     * Получить лог-файл по типу.
      */
     private function getLogFileByType($type)
     {
         $logFiles = [
             'php' => $this->phpLogFile,
             'scanner' => $this->scannerLogFile,
-            'system' => $this->systemLogFile
+            'system' => $this->systemLogFile,
         ];
 
         return $logFiles[$type] ?? null;
     }
 
     /**
-     * Ротация системного лога (создание бэкапа)
+     * Ротация системного лога (создание бэкапа).
      */
     private function rotateSystemLog()
     {
@@ -302,7 +304,7 @@ class LogManager
     }
 
     /**
-     * Прочитать последние N строк из файла
+     * Прочитать последние N строк из файла.
      */
     private function readLastLines($file, $lines)
     {
@@ -320,7 +322,7 @@ class LogManager
                 // Читаем построчно
                 while (!feof($handle)) {
                     $line = fgets($handle);
-                    if ($line !== false) {
+                    if (false !== $line) {
                         $data[] = rtrim($line);
                         if (count($data) > $lines) {
                             array_shift($data);
@@ -330,7 +332,7 @@ class LogManager
                 fclose($handle);
             }
         } catch (Exception $e) {
-            my_log("Error reading log file: " . $e->getMessage());
+            my_log('Error reading log file: ' . $e->getMessage());
         }
 
         // Обрабатываем каждую строку для форматирования
@@ -342,7 +344,7 @@ class LogManager
     }
 
     /**
-     * Форматировать строку лога для отображения
+     * Форматировать строку лога для отображения.
      */
     private function formatLogLine($line)
     {
@@ -353,15 +355,15 @@ class LogManager
             'NOTICE' => 'info',
             'INFO' => 'secondary',
             'SUCCESS' => 'success',
-            'DEBUG' => 'light'
+            'DEBUG' => 'light',
         ];
 
         foreach ($levels as $level => $class) {
-            if (stripos($line, $level) !== false) {
+            if (false !== stripos($line, $level)) {
                 $line = [
                     'text' => htmlspecialchars($line),
                     'level' => $level,
-                    'class' => $class
+                    'class' => $class,
                 ];
                 break;
             }
@@ -371,7 +373,7 @@ class LogManager
             $line = [
                 'text' => htmlspecialchars($line),
                 'level' => 'INFO',
-                'class' => 'secondary'
+                'class' => 'secondary',
             ];
         }
 
@@ -379,7 +381,7 @@ class LogManager
     }
 
     /**
-     * Получить информацию о лог-файле
+     * Получить информацию о лог-файле.
      */
     private function getLogFileInfo($file)
     {
@@ -390,7 +392,7 @@ class LogManager
             'writable' => false,
             'readable' => false,
             'last_modified' => 0,
-            'last_modified_formatted' => ''
+            'last_modified_formatted' => '',
         ];
 
         if (file_exists($file)) {
@@ -407,21 +409,21 @@ class LogManager
     }
 
     /**
-     * Получить название типа лога
+     * Получить название типа лога.
      */
     private function getLogTypeName($type)
     {
         $names = [
             'php' => __('log_type_php'),
             'scanner' => __('log_type_scanner'),
-            'system' => __('log_type_system')
+            'system' => __('log_type_system'),
         ];
 
         return $names[$type] ?? $type;
     }
 
     /**
-     * Проверить наличие ошибок в PHP логе
+     * Проверить наличие ошибок в PHP логе.
      */
     private function hasPhpErrors()
     {
@@ -430,11 +432,12 @@ class LogManager
         }
 
         $content = file_get_contents($this->phpLogFile, false, null, -1, 10240);
-        return stripos($content, 'error') !== false || stripos($content, 'warning') !== false;
+
+        return false !== stripos($content, 'error') || false !== stripos($content, 'warning');
     }
 
     /**
-     * Анализировать лог сканера
+     * Анализировать лог сканера.
      */
     private function analyzeScannerLog($logLines)
     {
@@ -443,22 +446,22 @@ class LogManager
             'errors' => 0,
             'warnings' => 0,
             'success' => 0,
-            'last_scan' => null
+            'last_scan' => null,
         ];
 
         foreach ($logLines as $line) {
             $text = is_array($line) ? $line['text'] : $line;
 
-            if (stripos($text, 'error') !== false) {
-                $stats['errors']++;
+            if (false !== stripos($text, 'error')) {
+                ++$stats['errors'];
             }
-            if (stripos($text, 'warning') !== false) {
-                $stats['warnings']++;
+            if (false !== stripos($text, 'warning')) {
+                ++$stats['warnings'];
             }
-            if (stripos($text, 'success') !== false || stripos($text, 'completed') !== false) {
-                $stats['success']++;
+            if (false !== stripos($text, 'success') || false !== stripos($text, 'completed')) {
+                ++$stats['success'];
             }
-            if (stripos($text, 'scan started') !== false && !$stats['last_scan']) {
+            if (false !== stripos($text, 'scan started') && !$stats['last_scan']) {
                 $stats['last_scan'] = $text;
             }
         }
@@ -467,7 +470,7 @@ class LogManager
     }
 
     /**
-     * Форматировать байты
+     * Форматировать байты.
      */
     private function formatBytes($bytes, $precision = 2)
     {

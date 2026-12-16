@@ -1,8 +1,25 @@
 <?php
 
-// Определяем протокол
-$protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'];
+// Определяем протокол (допускаем только http/https)
+$protocol = 'http';
+if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+    // За прокси
+    $protocol = ('https' === strtolower(trim((string) $_SERVER['HTTP_X_FORWARDED_PROTO']))) ? 'https' : 'http';
+} elseif (!empty($_SERVER['HTTPS']) && 'off' !== $_SERVER['HTTPS']) {
+    $protocol = 'https';
+} elseif (isset($_SERVER['SERVER_PORT']) && 443 == $_SERVER['SERVER_PORT']) {
+    $protocol = 'https';
+}
+
+// Валидируем Host: сырой HTTP_HOST в CSP не подставляем
+// (защита от host-header injection).
+$host = $_SERVER['HTTP_HOST'] ?? '';
+if (!preg_match('/^(?:[A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?$/', $host)) {
+    $host = $_SERVER['SERVER_NAME'] ?? 'localhost';
+    if (!preg_match('/^[A-Za-z0-9.\-]+$/', (string) $host)) {
+        $host = 'localhost';
+    }
+}
 $baseUrl = $protocol . '://' . $host;
 
 // Базовые директивы CSP

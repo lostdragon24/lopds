@@ -19,11 +19,11 @@ class DashboardWidgets
             ['label' => __('dashboard_total_books'), 'value' => '0', 'icon' => 'fa-book', 'color' => 'primary'],
             ['label' => __('dashboard_total_authors'), 'value' => '0', 'icon' => 'fa-users', 'color' => 'success'],
             ['label' => __('dashboard_total_genres'), 'value' => '0', 'icon' => 'fa-tags', 'color' => 'info'],
-            ['label' => __('dashboard_total_series'), 'value' => '0', 'icon' => 'fa-layer-group', 'color' => 'warning']
+            ['label' => __('dashboard_total_series'), 'value' => '0', 'icon' => 'fa-layer-group', 'color' => 'warning'],
         ];
 
         try {
-            $stmt = $this->db->getConnection()->query("SELECT COUNT(*) as count FROM books");
+            $stmt = $this->db->getConnection()->query('SELECT COUNT(*) as count FROM books');
             $stats[0]['value'] = number_format($stmt->fetchColumn());
 
             $stmt = $this->db->getConnection()->query("SELECT COUNT(DISTINCT author) as count FROM books WHERE author IS NOT NULL AND author != ''");
@@ -35,7 +35,7 @@ class DashboardWidgets
             $stmt = $this->db->getConnection()->query("SELECT COUNT(DISTINCT series) as count FROM books WHERE series IS NOT NULL AND series != ''");
             $stats[3]['value'] = number_format($stmt->fetchColumn());
         } catch (Exception $e) {
-            my_log("Error getting stats: " . $e->getMessage());
+            my_log('Error getting stats: ' . $e->getMessage());
             // Оставляем значения по умолчанию
         }
 
@@ -50,7 +50,7 @@ class DashboardWidgets
             __('dashboard_caching') => Config::isCacheEnabled() ? __('dashboard_enabled') : __('dashboard_disabled'),
             __('dashboard_apcu') => extension_loaded('apcu') ? __('dashboard_available') : __('dashboard_unavailable'),
             __('dashboard_memory_limit') => ini_get('memory_limit'),
-            __('dashboard_books_dir') => basename(Config::getBooksDir())
+            __('dashboard_books_dir') => basename(Config::getBooksDir()),
         ];
 
         return $info;
@@ -60,15 +60,17 @@ class DashboardWidgets
     {
         try {
             $stmt = $this->db->getConnection()->prepare(
-                "SELECT id, title, author, added_date 
+                'SELECT id, title, author, added_date 
                  FROM books 
                  ORDER BY added_date DESC 
-                 LIMIT ?"
+                 LIMIT ?',
             );
             $stmt->execute([$limit]);
+
             return $stmt->fetchAll();
         } catch (Exception $e) {
-            my_log("Error getting recent books: " . $e->getMessage());
+            my_log('Error getting recent books: ' . $e->getMessage());
+
             return [];
         }
     }
@@ -81,7 +83,7 @@ class DashboardWidgets
             'scanner_path' => Config::getScannerPath(),
             'last_scan' => null,
             'status_text' => '',
-            'status_class' => ''
+            'status_class' => '',
         ];
 
         // Добавляем текст статуса
@@ -101,7 +103,7 @@ class DashboardWidgets
         // Получаем время последнего сканирования
         try {
             $stmt = $this->db->getConnection()->query(
-                "SELECT MAX(last_scanned) as last FROM archives"
+                'SELECT MAX(last_scanned) as last FROM archives',
             );
             $result = $stmt->fetch();
             if ($result && $result['last']) {
@@ -120,9 +122,8 @@ class DashboardWidgets
         return Cache::getStats();
     }
 
-
     /**
-     * Получить класс CSS для уровня лога
+     * Получить класс CSS для уровня лога.
      */
     private function getLogLevelClass($level)
     {
@@ -140,9 +141,8 @@ class DashboardWidgets
         }
     }
 
-
     /**
-     * Форматировать байты
+     * Форматировать байты.
      */
     private function formatBytes($bytes, $precision = 2)
     {

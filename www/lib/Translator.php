@@ -6,7 +6,7 @@ require_once __DIR__ . '/LanguageDetector.php';
 
 class Translator
 {
-    private static $instance = null;
+    private static $instance;
     private $translations = [];
     private $languageDetector;
     private static $translationsCache = [];
@@ -19,18 +19,24 @@ class Translator
 
     public static function getInstance()
     {
-        if (self::$instance === null) {
+        if (null === self::$instance) {
             self::$instance = new self();
         }
+
         return self::$instance;
     }
 
     private function loadLanguage($lang)
     {
+        $isDebug = Config::isDevelopment();
         // Проверяем кэш в памяти
         if (isset(self::$translationsCache[$lang])) {
             $this->translations = self::$translationsCache[$lang];
-            my_log("Translator: Using cached translations for {$lang}");
+
+            if ($isDebug) {
+                my_log("Translator: Using cached translations for {$lang}");
+            }
+
             return;
         }
 
@@ -38,9 +44,12 @@ class Translator
         if (file_exists($langFile)) {
             $this->translations = include $langFile;
             self::$translationsCache[$lang] = $this->translations;
-            my_log("Translator: Loaded " . count($this->translations) . " translations from $langFile");
+
+            if ($isDebug) {
+                my_log('Translator: Loaded ' . count($this->translations) . " translations from $langFile");
+            }
         } else {
-            $fallback = __DIR__ . "/../lang/ru.php";
+            $fallback = __DIR__ . '/../lang/ru.php';
             if (file_exists($fallback)) {
                 $this->translations = include $fallback;
                 self::$translationsCache['ru'] = $this->translations;
@@ -52,7 +61,6 @@ class Translator
     {
         return $this->translations;
     }
-
 
     public function translate($key, $params = [])
     {
@@ -67,7 +75,7 @@ class Translator
             }
         } elseif (!empty($params) && !is_array($params)) {
             // Логируем проблему, но не падаем
-            error_log("Translator::translate() called with non-array params: " . gettype($params));
+            error_log('Translator::translate() called with non-array params: ' . gettype($params));
         }
 
         return $text;
@@ -80,17 +88,26 @@ class Translator
 
     public function setLanguage($lang)
     {
-        my_log("Translator::setLanguage() called with: " . $lang);
+        $isDebug = Config::isDevelopment();
+        if ($isDebug) {
+            my_log('Translator::setLanguage() called with: ' . $lang);
+        }
 
         if ($this->languageDetector->setLanguage($lang)) {
             $this->loadLanguage($lang);
             if (class_exists('GenreManager')) {
                 GenreManager::reload();
             }
-            my_log("Translator::setLanguage() - Language changed to: " . $lang);
+            if ($isDebug) {
+                my_log('Translator::setLanguage() - Language changed to: ' . $lang);
+            }
+
             return true;
         }
-        my_log("Translator::setLanguage() - Failed to change language");
+        if ($isDebug) {
+            my_log('Translator::setLanguage() - Failed to change language');
+        }
+
         return false;
     }
 

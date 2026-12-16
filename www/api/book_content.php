@@ -8,7 +8,7 @@ header('Content-Type: application/json');
 $db = Database::getInstance();
 $fingerprint = $_COOKIE['device_fp'] ?? '';
 
-$bookId = (int)($_GET['id'] ?? 0);
+$bookId = (int) ($_GET['id'] ?? 0);
 $format = $_GET['format'] ?? 'json'; // json или raw
 
 if (!$bookId) {
@@ -17,9 +17,9 @@ if (!$bookId) {
 }
 
 // Получаем информацию о книге
-$stmt = $db->getConnection()->prepare("
+$stmt = $db->getConnection()->prepare('
     SELECT * FROM books WHERE id = ?
-");
+');
 $stmt->execute([$bookId]);
 $book = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -29,7 +29,7 @@ if (!$book) {
 }
 
 // Проверяем, что это FB2
-if ($book['file_type'] !== 'fb2') {
+if ('fb2' !== $book['file_type']) {
     echo json_encode(['success' => false, 'message' => 'Not an FB2 file']);
     exit;
 }
@@ -44,7 +44,7 @@ if ($book['archive_path'] && !empty($book['archive_path'])) {
     $archiveReader = new ArchiveReader();
     $content = $archiveReader->extractFile(
         $book['archive_path'],
-        $book['archive_internal_path']
+        $book['archive_internal_path'],
     );
 } else {
     // Обычный файл
@@ -58,7 +58,7 @@ if (!$content) {
     exit;
 }
 
-if ($format === 'raw') {
+if ('raw' === $format) {
     header('Content-Type: application/xml');
     echo $content;
     exit;
@@ -70,6 +70,6 @@ echo json_encode([
     'metadata' => [
         'title' => $book['title'],
         'author' => $book['author'],
-        'language' => $book['language'] ?? 'ru'
-    ]
+        'language' => $book['language'] ?? 'ru',
+    ],
 ]);

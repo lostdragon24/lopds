@@ -1,0 +1,22 @@
+.table-hover tbody tr:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+.star-rating {
+    display: inline-block;
+    white-space: nowrap;
+}
+.badge.rounded-circle {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+}
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}

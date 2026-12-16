@@ -17,7 +17,5 @@
     <!-- Bootstrap JS -->
     <script src="<?php echo $basePath; ?>/css/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Installer JS -->
-    <script src="assets/js/installer.js"></script>
 </body>
 </html>

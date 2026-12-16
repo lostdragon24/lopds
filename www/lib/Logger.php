@@ -4,7 +4,7 @@
 
 class Logger
 {
-    private static $instance = null;
+    private static $instance;
     private $logFile;
     private $logLevels = [
         'DEBUG' => 7,
@@ -14,14 +14,15 @@ class Logger
         'ERROR' => 3,
         'CRITICAL' => 2,
         'ALERT' => 1,
-        'EMERGENCY' => 0
+        'EMERGENCY' => 0,
     ];
 
     public static function getInstance($logFile = null)
     {
-        if (self::$instance === null) {
+        if (null === self::$instance) {
             self::$instance = new self($logFile);
         }
+
         return self::$instance;
     }
 
@@ -47,9 +48,8 @@ class Logger
         }
     }
 
-
     /**
-     * Основная функция логирования
+     * Основная функция логирования.
      */
     public function log($message, $level = 'INFO', $context = [])
     {
@@ -61,14 +61,18 @@ class Logger
         // Форматируем сообщение
         $formattedMessage = $this->formatMessage($message, $context);
 
+        $clientAddress = ($_SERVER['REMOTE_ADDR'] ?? '') !== ''
+            ? $_SERVER['REMOTE_ADDR'] . ':' . ($_SERVER['REMOTE_PORT'] ?? '0')
+            : 'cli:0';
+
         $logLine = sprintf(
             "[%s] [php:%s] [pid %d:tid %d] [client %s] %s\n",
             $timestamp,
             $levelTag,
             getmypid(),
             $this->getThreadId(),
-            $_SERVER['REMOTE_ADDR'] . ':' . ($_SERVER['REMOTE_PORT'] ?? '0'),
-            $formattedMessage
+            $clientAddress,
+            $formattedMessage,
         );
 
         file_put_contents($this->logFile, $logLine, FILE_APPEND | LOCK_EX);
@@ -80,17 +84,18 @@ class Logger
     }
 
     /**
-     * Форматирует timestamp как в Apache
+     * Форматирует timestamp как в Apache.
      */
     private function formatTimestamp()
     {
         $timestamp = time();
-        $microseconds = sprintf("%06d", (microtime(true) - floor(microtime(true))) * 1000000);
+        $microseconds = sprintf('%06d', (microtime(true) - floor(microtime(true))) * 1000000);
+
         return date('D M d H:i:s.', $timestamp) . $microseconds . ' ' . date('Y', $timestamp);
     }
 
     /**
-     * Форматирует уровень логирования
+     * Форматирует уровень логирования.
      */
     private function formatLevel($level)
     {
@@ -103,45 +108,48 @@ class Logger
             'WARNING' => 'warning',
             'NOTICE' => 'notice',
             'INFO' => 'info',
-            'DEBUG' => 'debug'
+            'DEBUG' => 'debug',
         ];
+
         return $map[$level] ?? strtolower($level);
     }
 
     /**
-     * Получает информацию о процессе
+     * Получает информацию о процессе.
      */
     private function getProcessInfo()
     {
         return [
             'pid' => getmypid(),
-            'tid' => $this->getThreadId()
+            'tid' => $this->getThreadId(),
         ];
     }
 
     /**
-     * Получает ID потока (если доступно)
+     * Получает ID потока (если доступно).
      */
     private function getThreadId()
     {
         if (function_exists('posix_getpid')) {
             return posix_getpid(); // В PHP нет прямого доступа к TID
         }
+
         return getmypid();
     }
 
     /**
-     * Получает информацию о клиенте
+     * Получает информацию о клиенте.
      */
     private function getClientInfo()
     {
         $ip = $_SERVER['REMOTE_ADDR'] ?? 'localhost';
         $port = $_SERVER['REMOTE_PORT'] ?? '0';
+
         return $ip . ':' . $port;
     }
 
     /**
-     * Форматирует сообщение
+     * Форматирует сообщение.
      */
     private function formatMessage($message, $context)
     {
@@ -159,11 +167,12 @@ class Logger
                 $parts[] = "$key: " . ($value ? 'true' : 'false');
             }
         }
+
         return implode(', ', $parts);
     }
 
     /**
-     * Ротация лог-файла
+     * Ротация лог-файла.
      */
     private function rotateLog()
     {
@@ -188,30 +197,37 @@ class Logger
     {
         $this->log($message, 'EMERGENCY', $context);
     }
+
     public function alert($message, $context = [])
     {
         $this->log($message, 'ALERT', $context);
     }
+
     public function critical($message, $context = [])
     {
         $this->log($message, 'CRITICAL', $context);
     }
+
     public function error($message, $context = [])
     {
         $this->log($message, 'ERROR', $context);
     }
+
     public function warning($message, $context = [])
     {
         $this->log($message, 'WARNING', $context);
     }
+
     public function notice($message, $context = [])
     {
         $this->log($message, 'NOTICE', $context);
     }
+
     public function info($message, $context = [])
     {
         $this->log($message, 'INFO', $context);
     }
+
     public function debug($message, $context = [])
     {
         $this->log($message, 'DEBUG', $context);

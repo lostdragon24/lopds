@@ -6,28 +6,29 @@ require_once __DIR__ . '/../init.php';
 
 class DatabaseChecker
 {
-    private static $instance = null;
-    private $dbAvailable = null;
-    private $tablesExist = null;
-    private $errorMessage = null;
+    private static $instance;
+    private $dbAvailable;
+    private $tablesExist;
+    private $errorMessage;
     private $checkResults = [];
-    private $cachedStatus = null;
-    private $cacheTime = null;
+    private $cachedStatus;
+    private $cacheTime;
 
     public static function getInstance()
     {
-        if (self::$instance === null) {
+        if (null === self::$instance) {
             self::$instance = new self();
         }
+
         return self::$instance;
     }
 
     /**
-     * Проверить доступность базы данных И наличие таблиц
+     * Проверить доступность базы данных И наличие таблиц.
      */
     public function checkDatabase($checkTables = true)
     {
-        if ($this->dbAvailable !== null && $this->tablesExist !== null) {
+        if (null !== $this->dbAvailable && null !== $this->tablesExist) {
             return $this->dbAvailable && ($checkTables ? $this->tablesExist : true);
         }
 
@@ -69,7 +70,7 @@ class DatabaseChecker
     }
 
     /**
-     * Проверить SQLite базу данных
+     * Проверить SQLite базу данных.
      */
     private function checkSqliteDatabase($path)
     {
@@ -83,13 +84,14 @@ class DatabaseChecker
             'tables_found' => [],
             'journal_mode' => null,
             'page_size' => null,
-            'encoding' => null
+            'encoding' => null,
         ];
 
         // Проверяем существование файла
         if (!file_exists($path)) {
             $result['error'] = __('db_checker_sqlite_file_not_found');
             $this->errorMessage = sprintf(__('db_checker_sqlite_file_not_found_path'), $path);
+
             return $result;
         }
 
@@ -100,6 +102,7 @@ class DatabaseChecker
         if (!$result['file_readable']) {
             $result['error'] = __('db_checker_sqlite_file_not_readable');
             $this->errorMessage = sprintf(__('db_checker_sqlite_file_not_readable_path'), $path);
+
             return $result;
         }
 
@@ -107,16 +110,16 @@ class DatabaseChecker
         try {
             $pdo = new PDO('sqlite:' . $path);
             $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            $pdo->setAttribute(PDO::ATTR_TIMEOUT, 5);
+            $pdo->setAttribute(PDO::ATTR_TIMEOUT, 60);
 
             // Получаем информацию о базе данных
-            $stmt = $pdo->query("PRAGMA journal_mode");
+            $stmt = $pdo->query('PRAGMA journal_mode');
             $result['journal_mode'] = $stmt->fetchColumn();
 
-            $stmt = $pdo->query("PRAGMA page_size");
+            $stmt = $pdo->query('PRAGMA page_size');
             $result['page_size'] = $stmt->fetchColumn();
 
-            $stmt = $pdo->query("PRAGMA encoding");
+            $stmt = $pdo->query('PRAGMA encoding');
             $result['encoding'] = $stmt->fetchColumn();
 
             // Проверяем наличие основных таблиц
@@ -125,7 +128,7 @@ class DatabaseChecker
             $result['tables_found'] = $tables;
 
             // Проверяем наличие необходимых таблиц
-            $requiredTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx'];
+            $requiredTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'read_books', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx', 'series', 'series_aliases', 'smart_shelf_prefs', 'smart_shelves'];
             $existingTables = array_intersect($requiredTables, $tables);
 
             $result['tables_exist'] = in_array('books', $tables) && !empty($existingTables);
@@ -136,8 +139,8 @@ class DatabaseChecker
             // Дополнительная проверка - можем ли мы писать
             if ($result['file_writable']) {
                 try {
-                    $pdo->exec("CREATE TABLE IF NOT EXISTS _test (id INTEGER)");
-                    $pdo->exec("DROP TABLE IF EXISTS _test");
+                    $pdo->exec('CREATE TABLE IF NOT EXISTS _test (id INTEGER)');
+                    $pdo->exec('DROP TABLE IF EXISTS _test');
                     $result['write_test'] = true;
                 } catch (Exception $e) {
                     $result['write_test'] = false;
@@ -155,7 +158,7 @@ class DatabaseChecker
     }
 
     /**
-     * Проверить MySQL базу данных
+     * Проверить MySQL базу данных.
      */
     private function checkMysqlDatabase($config)
     {
@@ -165,50 +168,51 @@ class DatabaseChecker
             'db_exists' => false,
             'tables_found' => [],
             'server_version' => null,
-            'connection_test' => false
+            'connection_test' => false,
         ];
 
         try {
             // Сначала проверяем подключение к серверу
-            $dsn = 'mysql:host=' . $config['host'] .
-                   (isset($config['port']) ? ';port=' . $config['port'] : '') .
-                   ';charset=utf8mb4';
+            $dsn = 'mysql:host=' . $config['host']
+                   . (isset($config['port']) ? ';port=' . $config['port'] : '')
+                   . ';charset=utf8mb4';
 
             $pdo = new PDO($dsn, $config['user'], $config['pass'], [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_TIMEOUT => 5
+                PDO::ATTR_TIMEOUT => 5,
             ]);
 
             $result['connection_test'] = true;
 
             // Получаем версию сервера
-            $stmt = $pdo->query("SELECT VERSION()");
+            $stmt = $pdo->query('SELECT VERSION()');
             $result['server_version'] = $stmt->fetchColumn();
 
             // Проверяем существование базы данных
-            $stmt = $pdo->query("SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA 
-                                 WHERE SCHEMA_NAME = " . $pdo->quote($config['name']));
-            $result['db_exists'] = $stmt->fetch() !== false;
+            $stmt = $pdo->query('SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA 
+                                 WHERE SCHEMA_NAME = ' . $pdo->quote($config['name']));
+            $result['db_exists'] = false !== $stmt->fetch();
 
             if (!$result['db_exists']) {
                 $result['error'] = __('db_checker_mysql_db_not_exists');
                 $this->errorMessage = sprintf(__('db_checker_mysql_db_not_exists_path'), $config['name']);
                 $result['available'] = true; // Сервер доступен, БД будет создана
+
                 return $result;
             }
 
             // Подключаемся к конкретной базе данных
             $pdo = new PDO($dsn . ';dbname=' . $config['name'], $config['user'], $config['pass'], [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_TIMEOUT => 5
+                PDO::ATTR_TIMEOUT => 5,
             ]);
 
             // Получаем список таблиц
-            $tables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+            $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
             $result['tables_found'] = $tables;
 
             // Проверяем наличие необходимых таблиц
-            $requiredTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx', 'books_fts', 'books_fts_config', 'books_fts_data', 'books_fts_docsize', 'books_fts_idx'];
+            $requiredTables = ['books', 'book_ratings', 'book_favorites', 'archives', 'bookmarks', 'reading_history', 'read_books', 'bookmark_tags', 'bookmarks_fts', 'bookmarks_fts_config', 'bookmarks_fts_data', 'bookmarks_fts_docsize', 'bookmarks_fts_idx', 'books_fts', 'books_fts_config', 'books_fts_data', 'books_fts_docsize', 'books_fts_idx', 'series', 'series_aliases', 'smart_shelf_prefs', 'smart_shelves'];
             $existingTables = array_intersect($requiredTables, $tables);
 
             $result['tables_exist'] = in_array('books', $tables) && !empty($existingTables);
@@ -217,7 +221,7 @@ class DatabaseChecker
             $result['required_tables_missing'] = array_diff($requiredTables, $existingTables);
 
             // Проверяем права пользователя
-            $stmt = $pdo->query("SHOW GRANTS");
+            $stmt = $pdo->query('SHOW GRANTS');
             $grants = $stmt->fetchAll(PDO::FETCH_COLUMN);
             $result['grants'] = $grants;
 
@@ -231,12 +235,12 @@ class DatabaseChecker
     }
 
     /**
-     * Получить детальную информацию о состоянии
+     * Получить детальную информацию о состоянии.
      */
     public function getDetailedStatus($force = false)
     {
 
-        if (!$force && $this->cachedStatus !== null && $this->cacheTime > time() - 600) {
+        if (!$force && null !== $this->cachedStatus && $this->cacheTime > time() - 600) {
             return $this->cachedStatus;
         }
         $this->checkDatabase(false);
@@ -248,7 +252,7 @@ class DatabaseChecker
             'error' => $this->errorMessage,
             'check_results' => $this->checkResults,
             'status_text' => '',
-            'status_class' => ''
+            'status_class' => '',
         ];
 
         // Добавляем информацию о том, какой шаг не пройден
@@ -277,7 +281,7 @@ class DatabaseChecker
     }
 
     /**
-     * Получить сообщение об ошибке
+     * Получить сообщение об ошибке.
      */
     public function getErrorMessage()
     {
@@ -285,7 +289,7 @@ class DatabaseChecker
     }
 
     /**
-     * Проверить, существует ли таблица books
+     * Проверить, существует ли таблица books.
      */
     public function hasBooksTable()
     {
@@ -296,23 +300,25 @@ class DatabaseChecker
         $dbConfig = Config::getDbConfig();
 
         try {
-            if ($dbConfig['type'] === 'sqlite') {
+            if ('sqlite' === $dbConfig['type']) {
                 $pdo = new PDO('sqlite:' . $dbConfig['path']);
                 $result = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='books'");
-                return $result->fetch() !== false;
-            } else {
-                $dsn = 'mysql:host=' . $dbConfig['host'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4';
-                $pdo = new PDO($dsn, $dbConfig['user'], $dbConfig['pass']);
-                $result = $pdo->query("SHOW TABLES LIKE 'books'");
-                return $result->fetch() !== false;
+
+                return false !== $result->fetch();
             }
+            $dsn = 'mysql:host=' . $dbConfig['host'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4';
+            $pdo = new PDO($dsn, $dbConfig['user'], $dbConfig['pass']);
+            $result = $pdo->query("SHOW TABLES LIKE 'books'");
+
+            return false !== $result->fetch();
+
         } catch (Exception $e) {
             return false;
         }
     }
 
     /**
-     * Получить версию базы данных
+     * Получить версию базы данных.
      */
     public function getDatabaseVersion()
     {
@@ -323,21 +329,23 @@ class DatabaseChecker
         $dbConfig = Config::getDbConfig();
 
         try {
-            if ($dbConfig['type'] === 'sqlite') {
+            if ('sqlite' === $dbConfig['type']) {
                 $pdo = new PDO('sqlite:' . $dbConfig['path']);
+
                 return $pdo->query('SELECT sqlite_version()')->fetchColumn();
-            } else {
-                $dsn = 'mysql:host=' . $dbConfig['host'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4';
-                $pdo = new PDO($dsn, $dbConfig['user'], $dbConfig['pass']);
-                return $pdo->query('SELECT VERSION()')->fetchColumn();
             }
+            $dsn = 'mysql:host=' . $dbConfig['host'] . ';dbname=' . $dbConfig['name'] . ';charset=utf8mb4';
+            $pdo = new PDO($dsn, $dbConfig['user'], $dbConfig['pass']);
+
+            return $pdo->query('SELECT VERSION()')->fetchColumn();
+
         } catch (Exception $e) {
             return null;
         }
     }
 
     /**
-     * Сбросить кэш конфигурации (для тестов)
+     * Сбросить кэш конфигурации (для тестов).
      */
     public static function resetConfig()
     {

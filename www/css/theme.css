@@ -1,0 +1,99 @@
+/* ============================================================
+   theme.css — единый источник палитры (дизайн-токены)
+   ------------------------------------------------------------
+   Здесь определены все цвета интерфейса. Чтобы изменить дизайн,
+   правьте переменные ниже: светлые значения в :root, тёмные — в
+   body.dark-theme. Компонентные файлы (site.css, admin.css,
+   readers.css, maintenance.css, installer.css) используют только
+   эти переменные и не содержат «магических» цветов темы.
+   ============================================================ */
+
+:root {
+    /* --- Поверхности / фоны --- */
+    --c-bg:              #ffffff;   /* фон страницы */
+    --c-surface:         #ffffff;   /* карточки, панели */
+    --c-surface-2:       #f8f9fa;   /* приглушённый фон (bg-light) */
+    --c-surface-3:       #f0f0f0;   /* поля ввода, заглушки обложек */
+    --c-surface-hover:   #f8f9fa;   /* ховер карточек/строк */
+    --c-surface-active:  #e9ecef;
+
+    /* --- Текст --- */
+    --c-text:            #212529;   /* основной текст */
+    --c-text-strong:     #495057;   /* полужирный/акцентный текст */
+    --c-heading:         #2c3e50;   /* заголовки */
+    --c-muted:           #6c757d;   /* второстепенный текст */
+    --c-soft:            #adb5bd;   /* очень приглушённый текст */
+    --c-inverse:         #ffffff;   /* текст на тёмном/цветном фоне */
+
+    /* --- Границы --- */
+    --c-border:          #dee2e6;
+    --c-border-soft:     #e9ecef;
+    --c-border-strong:   #ced4da;
+
+    /* --- Акценты --- */
+    --c-primary:         #007bff;
+    --c-primary-hover:   #0069d9;
+    --c-link:            #007bff;
+    --c-link-hover:      #0056b3;
+    --c-success:         #28a745;
+    --c-success-hover:   #218838;
+    --c-danger:          #dc3545;
+    --c-danger-hover:    #c82333;
+    --c-warning:         #ffc107;
+    --c-info:            #17a2b8;
+
+    /* --- Эффекты --- */
+    --c-shadow:          rgba(0, 0, 0, 0.1);
+    --c-shadow-strong:   rgba(0, 0, 0, 0.25);
+    --c-overlay:         rgba(0, 0, 0, 0.7);
+
+    /* --- Навбар (hero/site header) --- */
+    --c-navbar-bg:       #212529;
+    --c-navbar-text:     #ffffff;
+}
+
+/* ============================================================
+   ТЁМНАЯ ТЕМА — значения тех же токенов
+   ============================================================ */
+body.dark-theme {
+    --c-bg:              #1a1a1a;
+    --c-surface:         #2d2d2d;
+    --c-surface-2:       #2d2d2d;
+    --c-surface-3:       #3d3d3d;
+    --c-surface-hover:   #3a3a3a;
+    --c-surface-active:  #404040;
+
+    --c-text:            #e0e0e0;
+    --c-text-strong:     #b0b0b0;
+    --c-heading:         #e0e0e0;
+    --c-muted:           #b0b0b0;
+    --c-soft:            #888888;
+    --c-inverse:         #ffffff;
+
+    --c-border:          #404040;
+    --c-border-soft:     #404040;
+    --c-border-strong:   #555555;
+
+    --c-primary:         #007bff;
+    --c-primary-hover:   #0069d9;
+    --c-link:            #66b0ff;
+    --c-link-hover:      #99ccff;
+
+    --c-shadow:          rgba(0, 0, 0, 0.3);
+    --c-shadow-strong:   rgba(0, 0, 0, 0.4);
+    --c-overlay:         rgba(0, 0, 0, 0.8);
+
+    --c-navbar-bg:       #2d2d2d;
+    --c-navbar-text:     #e0e0e0;
+
+    background: var(--c-bg);
+    color: var(--c-text);
+}
+
+/* Совместимость с Bootstrap-переменными там, где это безопасно */
+body.dark-theme .table {
+    --bs-table-bg: #2b2b2b !important;
+    --bs-table-striped-bg: #333333 !important;
+    --bs-table-border-color: var(--c-border) !important;
+    color: var(--c-text) !important;
+}

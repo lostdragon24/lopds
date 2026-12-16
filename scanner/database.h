@@ -34,8 +34,14 @@ int create_books_fts_table(DatabaseHandle *db_handle, Config *config);
 int create_bookmarks_fts_table(DatabaseHandle *db_handle, Config *config);
 int create_bookmark_tags_table(DatabaseHandle *db_handle, Config *config);
 int create_reading_history_table(DatabaseHandle *db_handle, Config *config);
+int create_read_books_table(DatabaseHandle *db_handle, Config *config);
+int create_series_tables(DatabaseHandle *db_handle, Config *config);
+int create_smart_shelves_tables(DatabaseHandle *db_handle, Config *config);
 
 int db_execute(DatabaseHandle *db_handle, const char *sql, Config *config);
+
+// Обновление статистики планировщика (ANALYZE) после массовых изменений
+int db_analyze(DatabaseHandle *db_handle, Config *config);
 
 // Функции для работы с архивами
 int archive_needs_rescan(DatabaseHandle *db_handle, const char *archive_path,

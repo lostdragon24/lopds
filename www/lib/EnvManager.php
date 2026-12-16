@@ -7,7 +7,7 @@ require_once __DIR__ . '/../init.php';
 class EnvManager
 {
     private $envFile;
-    private $envData = null;
+    private $envData;
     private $loaded = false;
 
     public function __construct()
@@ -16,7 +16,7 @@ class EnvManager
     }
 
     /**
-     * Загрузить данные из .env
+     * Загрузить данные из .env.
      */
     public function load()
     {
@@ -30,11 +30,11 @@ class EnvManager
             $lines = file($this->envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
             foreach ($lines as $line) {
                 // Пропускаем комментарии
-                if (strpos(trim($line), '#') === 0) {
+                if (0 === strpos(trim($line), '#')) {
                     continue;
                 }
 
-                if (strpos($line, '=') !== false) {
+                if (false !== strpos($line, '=')) {
                     list($key, $value) = explode('=', $line, 2);
                     $key = trim($key);
                     $value = trim($value, " \t\n\r\0\x0B\"'");
@@ -46,29 +46,32 @@ class EnvManager
         }
 
         $this->loaded = true;
+
         return $this->envData;
     }
 
     /**
-     * Получить значение
+     * Получить значение.
      */
     public function get($key, $default = null)
     {
         $this->load();
+
         return $this->envData[$key] ?? $default;
     }
 
     /**
-     * Получить все значения
+     * Получить все значения.
      */
     public function getAll()
     {
         $this->load();
+
         return $this->envData;
     }
 
     /**
-     * Сохранить данные в .env
+     * Сохранить данные в .env.
      */
     public function save($data)
     {
@@ -97,7 +100,7 @@ class EnvManager
         }
 
         // Сохраняем
-        if (file_put_contents($this->envFile, $content) === false) {
+        if (false === file_put_contents($this->envFile, $content)) {
             throw new Exception(__('env_manager_save_failed'));
         }
 
@@ -110,7 +113,7 @@ class EnvManager
     }
 
     /**
-     * Объединить текущие данные с новыми, сохраняя пароль
+     * Объединить текущие данные с новыми, сохраняя пароль.
      */
     private function mergeWithCurrent($current, $new)
     {
@@ -118,9 +121,9 @@ class EnvManager
 
         foreach ($new as $key => $value) {
             // Специальная обработка для паролей
-            if ($key === 'DB_PASS') {
+            if ('DB_PASS' === $key) {
                 // Если новый пароль пустой или равен '********', сохраняем старый
-                if (empty($value) || $value === '********') {
+                if (empty($value) || '********' === $value) {
                     if (isset($current[$key])) {
                         $result[$key] = $current[$key];
                     }
@@ -136,31 +139,35 @@ class EnvManager
     }
 
     /**
-     * Сгенерировать содержимое .env
+     * Сгенерировать содержимое .env.
      */
     private function generateContent($data)
     {
-        $content = "; " . __('env_manager_header') . "\n";
-        $content .= "; " . sprintf(__('env_manager_generated'), date('Y-m-d H:i:s')) . "\n\n";
+        $content = '; ' . __('env_manager_header') . "\n";
+        $content .= '; ' . sprintf(__('env_manager_generated'), date('Y-m-d H:i:s')) . "\n\n";
 
         // Секции для лучшей читаемости
         $sections = [
-            'site' => ['SITE_TITLE', 'ITEMS_PER_PAGE', 'FTS'],
+            'site' => ['SITE_TITLE', 'ITEMS_PER_PAGE', 'FTS', 'ALLOW_DOWNLOAD'],
             'opds' => ['OPDS_TITLE', 'OPDS_AUTHOR', 'OPDS_ID', 'OPDS_DEFAULT_LANG'],
             'database' => ['DB_TYPE', 'DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS', 'DB_PATH'],
             'cache' => ['ENABLE_CACHE', 'USE_APCU', 'CACHE_TTL', 'PAGE_CACHE_ENABLED'],
             'paths' => ['BOOKS_DIR', 'CACHE_DIR', 'COVER_CACHE_DIR', 'SCANNER_PATH'],
             'performance' => ['MEMORY_LIMIT', 'MAX_SEARCH_RESULTS'],
-            'security' => ['ADMIN_USER', 'ADMIN_PASSWORD_HASH', 'ADMIN_ALLOWED_IPS']
+            'security' => ['ADMIN_USER', 'ADMIN_PASSWORD_HASH', 'ADMIN_ALLOWED_IPS'],
         ];
 
         foreach ($sections as $section => $keys) {
             $content .= "\n; " . __('env_manager_section_' . $section) . "\n";
             foreach ($keys as $key) {
                 if (isset($data[$key])) {
-                    $value = $data[$key];
+                    $value = (string) $data[$key];
+                    // Вырезаем CR/LF и управляющие символы — защита от
+                    // инъекции строк/новых переменных в .env.
+                    $value = str_replace(["\r", "\n", "\0"], '', $value);
+                    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value);
                     // Экранируем если есть пробелы или специальные символы
-                    if (strpos($value, ' ') !== false || strpos($value, '#') !== false || strpos($value, '=') !== false) {
+                    if (false !== strpos($value, ' ') || false !== strpos($value, '#') || false !== strpos($value, '=')) {
                         $value = '"' . addslashes($value) . '"';
                     }
                     $content .= "$key = $value\n";
@@ -184,6 +191,7 @@ class EnvManager
         if (!file_exists($backupDir)) {
             if (!mkdir($backupDir, 0755, true)) {
                 my_log(sprintf(__('env_manager_cannot_create_backup_dir'), $backupDir));
+
                 return;
             }
         }
@@ -192,6 +200,7 @@ class EnvManager
 
         if (!copy($this->envFile, $backupFile)) {
             my_log(sprintf(__('env_manager_backup_failed'), $this->envFile, $backupFile));
+
             return;
         }
 
@@ -203,7 +212,7 @@ class EnvManager
     }
 
     /**
-     * Очистить старые бэкапы
+     * Очистить старые бэкапы.
      */
     private function cleanupBackups($backupDir, $keep = 10)
     {
@@ -221,7 +230,7 @@ class EnvManager
 
         foreach ($toDelete as $file) {
             if (unlink($file)) {
-                $deleted++;
+                ++$deleted;
             }
         }
 
@@ -231,7 +240,7 @@ class EnvManager
     }
 
     /**
-     * Восстановить из бэкапа
+     * Восстановить из бэкапа.
      */
     public function restore($backupFile)
     {
@@ -254,7 +263,7 @@ class EnvManager
     }
 
     /**
-     * Сбросить кэш
+     * Сбросить кэш.
      */
     public function reset()
     {
@@ -263,7 +272,7 @@ class EnvManager
     }
 
     /**
-     * Проверить, существует ли файл .env
+     * Проверить, существует ли файл .env.
      */
     public function exists()
     {
@@ -271,7 +280,7 @@ class EnvManager
     }
 
     /**
-     * Получить путь к файлу .env
+     * Получить путь к файлу .env.
      */
     public function getFilePath()
     {
@@ -279,7 +288,7 @@ class EnvManager
     }
 
     /**
-     * Проверить права доступа к файлу
+     * Проверить права доступа к файлу.
      */
     public function checkPermissions()
     {
@@ -287,7 +296,7 @@ class EnvManager
             'exists' => false,
             'readable' => false,
             'writable' => false,
-            'path' => $this->envFile
+            'path' => $this->envFile,
         ];
 
         if (file_exists($this->envFile)) {
@@ -305,7 +314,7 @@ class EnvManager
     }
 
     /**
-     * Создать файл .env с значениями по умолчанию
+     * Создать файл .env с значениями по умолчанию.
      */
     public function createDefault()
     {
@@ -315,11 +324,12 @@ class EnvManager
 
         $defaults = [
             'SITE_TITLE' => 'Моя домашняя библиотека',
-            'ITEMS_PER_PAGE' => '10',
+            'ITEMS_PER_PAGE' => '20',
             'FTS' => 'true',
+            'ALLOW_DOWNLOAD' => 'true',
             'OPDS_TITLE' => 'Моя библиотека',
             'OPDS_AUTHOR' => 'Book Lib',
-            'OPDS_ID' => 'urn:uuid:your-uuid-here',
+            'OPDS_ID' => Config::generateOpdsId(),
             'DB_TYPE' => 'sqlite',
             'DB_PATH' => __DIR__ . '/../data/library.db',
             'ENABLE_CACHE' => 'true',
@@ -332,7 +342,7 @@ class EnvManager
             'SCANNER_PATH' => __DIR__ . '/../scanner/book_scanner',
             'MEMORY_LIMIT' => '512M',
             'MAX_SEARCH_RESULTS' => '500',
-            'ADMIN_USER' => 'admin'
+            'ADMIN_USER' => 'admin',
         ];
 
         return $this->save($defaults);

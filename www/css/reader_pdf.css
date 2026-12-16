@@ -1,0 +1,207 @@
+/* ============================================================
+   reader_pdf.css — оболочка читалки PDF (api/read_pdf.php)
+   ============================================================ */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #525659;
+}
+
+.pdf-container {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.toolbar {
+    background: #323639;
+    color: white;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #1a1c1e;
+    z-index: 100;
+    flex-shrink: 0;
+}
+
+.toolbar button {
+    background: #525659;
+    border: none;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.2s;
+}
+
+.toolbar button:hover {
+    background: #6c7075;
+}
+
+.toolbar button:active {
+    background: #3a3d40;
+}
+
+.toolbar button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.toolbar .separator {
+    width: 1px;
+    height: 24px;
+    background: #525659;
+    margin: 0 4px;
+}
+
+.page-info {
+    font-size: 14px;
+    color: #e0e0e0;
+}
+
+.zoom-level {
+    font-size: 14px;
+    color: #e0e0e0;
+    min-width: 50px;
+    text-align: center;
+}
+
+.title {
+    flex: 1;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #e0e0e0;
+}
+
+.title a {
+    color: #e0e0e0;
+    text-decoration: none;
+}
+
+.title a:hover {
+    text-decoration: underline;
+}
+
+/* Область просмотра с прокруткой */
+.pdf-viewer {
+    flex: 1;
+    position: relative;
+    background: #525659;
+    overflow: auto;
+}
+
+/* Контейнер для canvas */
+.canvas-container {
+    display: flex;
+    justify-content: center;
+    min-width: 100%;
+    min-height: 100%;
+}
+
+canvas {
+    display: block;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    margin: 20px auto;
+}
+
+.loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 18px;
+    text-align: center;
+    z-index: 10;
+}
+
+.loading .spinner {
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 10px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.error-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #ff6b6b;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 20px;
+    border-radius: 8px;
+    z-index: 10;
+}
+
+.error-message a {
+    color: #fff;
+    background: #007bff;
+    padding: 8px 16px;
+    text-decoration: none;
+    border-radius: 4px;
+    display: inline-block;
+    margin-top: 16px;
+}
+
+/* Стили для полосы прокрутки */
+.pdf-viewer::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.pdf-viewer::-webkit-scrollbar-track {
+    background: #323639;
+}
+
+.pdf-viewer::-webkit-scrollbar-thumb {
+    background: #6c7075;
+    border-radius: 5px;
+}
+
+.pdf-viewer::-webkit-scrollbar-thumb:hover {
+    background: #8c9095;
+}
+
+@media (max-width: 768px) {
+    .toolbar {
+        padding: 6px 12px;
+        gap: 8px;
+    }
+
+    .toolbar button {
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+
+    .page-info, .zoom-level {
+        font-size: 12px;
+    }
+
+    .title {
+        font-size: 12px;
+        max-width: 150px;
+    }
+}

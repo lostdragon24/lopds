@@ -13,15 +13,18 @@ $inReader = true;
 // Проверяем ID книги
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     header('HTTP/1.0 400 Bad Request');
-    die(__('book_invalid_id'));
+    exit(__('book_invalid_id'));
 }
 
 $bookId = intval($_GET['id']);
 $book = $db->getBook($bookId);
 
+$scriptPath = $_SERVER['SCRIPT_NAME'];
+$basePath = rtrim(dirname(dirname($scriptPath)), '/');
+
 if (!$book) {
     header('HTTP/1.0 404 Not Found');
-    die(__('book_not_found'));
+    exit(__('book_not_found'));
 }
 
 // Получаем номер страницы из GET параметра
@@ -36,14 +39,15 @@ if (!isset($_GET['page'])) {
                 SELECT page_number FROM bookmarks
                 WHERE user_fingerprint = :fingerprint
                   AND book_id = :book_id
-                  AND note = 'Последнее прочитанное'
+                  AND note = :note
                   AND is_deleted = 0
                 ORDER BY last_read DESC
                 LIMIT 1
             ");
             $stmt->execute([
                 ':fingerprint' => $fingerprint,
-                ':book_id' => $bookId
+                ':book_id' => $bookId,
+                ':note' => 'Последнее прочитанное',
             ]);
             $lastPos = $stmt->fetch();
             if ($lastPos && $lastPos['page_number'] > 1) {
@@ -56,22 +60,67 @@ if (!isset($_GET['page'])) {
 }
 
 $fileType = strtolower($book['file_type']);
+
+// Статус «Прочитано» для текущего пользователя
+$readerFingerprint = $_COOKIE['device_fp'] ?? '';
+$isRead = $readerFingerprint ? $db->isBookRead($readerFingerprint, $bookId) : false;
+
+// Соседние книги цикла (Этап 1: сущность series). Не ломаем читалку,
+// если сущность ещё не построена.
+$seriesNeighbors = ['prev' => null, 'next' => null, 'series' => null];
+try {
+    require_once 'lib/SeriesManager.php';
+    $seriesNeighbors = (new SeriesManager())->getSeriesNeighbors($bookId);
+} catch (Throwable $e) {
+    // ignore
+}
+
 require 'templates/header.php';
 ?>
 
 <div class="reader-wrapper">
     <!-- Верхняя панель -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark reader-navbar">
+
+   <nav class="navbar navbar-expand-lg navbar-dark bg-dark reader-navbar">
         <div class="container-fluid">
             <a class="navbar-brand" href="book_detail.php?id=<?php echo $bookId; ?>">
                 <i class="fas fa-arrow-left me-2"></i>
                 <?php echo htmlspecialchars(mb_substr($book['title'] ?: __('book_untitled'), 0, 50)); ?>
             </a>
             <div class="navbar-nav ms-auto">
+                <?php if ($seriesNeighbors['prev'] || $seriesNeighbors['next']) { ?>
+                <div class="d-flex align-items-center me-3">
+                    <?php if ($seriesNeighbors['prev']) {
+                        $prevTitle = htmlspecialchars($seriesNeighbors['prev']['title'] ?: __('book_untitled'), ENT_QUOTES, 'UTF-8');
+                        ?>
+                    <a href="reader.php?id=<?php echo (int) $seriesNeighbors['prev']['id']; ?>"
+                       class="btn btn-sm btn-outline-light me-1"
+                       title="<?php echo htmlspecialchars(__('reader_series_prev'), ENT_QUOTES, 'UTF-8'); ?>: <?php echo $prevTitle; ?>">
+                        <i class="fas fa-step-backward"></i>
+                    </a>
+                    <?php } ?>
+                    <?php if ($seriesNeighbors['next']) {
+                        $nextTitle = htmlspecialchars($seriesNeighbors['next']['title'] ?: __('book_untitled'), ENT_QUOTES, 'UTF-8');
+                        ?>
+                    <a href="reader.php?id=<?php echo (int) $seriesNeighbors['next']['id']; ?>"
+                       class="btn btn-sm btn-outline-light reader-next-btn"
+                       title="<?php echo htmlspecialchars(__('reader_series_next'), ENT_QUOTES, 'UTF-8'); ?>: <?php echo $nextTitle; ?>">
+                        <span class="reader-next-btn-label d-none d-md-inline me-1"><?php echo __('reader_next_book'); ?></span><i class="fas fa-step-forward"></i>
+                    </a>
+                    <?php } ?>
+                </div>
+                <?php } ?>
                 <span class="navbar-text me-3" id="pageInfo"><?php echo __('reader_loading'); ?></span>
+                <span class="badge bg-success align-self-center me-2" id="readBadge"
+                      title="<?php echo __('read_finished'); ?>"
+                      style="<?php echo $isRead ? '' : 'display:none;'; ?>">
+                    <i class="fas fa-check me-1"></i><?php echo __('read_finished'); ?>
+                </span>
+                <?php if (Config::isDownloadEnabled()) { ?>
                 <a href="./api/download.php?id=<?php echo $bookId; ?>" class="btn btn-success me-2">
                     <i class="fas fa-download me-1"></i><?php echo __('download'); ?>
                 </a>
+                <?php } ?>
                 <button class="btn btn-outline-light" onclick="toggleFullscreen()" title="<?php echo __('reader_fullscreen'); ?>">
                     <i class="fas fa-expand"></i>
                 </button>
@@ -79,37 +128,41 @@ require 'templates/header.php';
         </div>
     </nav>
 
+
     <!-- Область чтения -->
     <div class="reader-container" id="readerContainer">
-        <?php if ($fileType === 'fb2'): ?>
+        <?php if ('fb2' === $fileType) { ?>
             <iframe src="./api/read_fb2.php?id=<?php echo $bookId; ?>&page=<?php echo $page; ?>"
                     class="fb2-iframe"
                     id="readerFrame"
                     frameborder="0"
                     title="<?php echo __('reader_fb2_title'); ?>"></iframe>
-        <?php elseif ($fileType === 'epub'): ?>
-            <iframe src="./api/read_epub.php?id=<?php echo $bookId; ?>"
+        <?php } elseif ('epub' === $fileType) { ?>
+            <iframe src="./api/read_epub.php?id=<?php echo $bookId; ?>&page=<?php echo $page; ?>"
                     class="epub-iframe"
                     id="readerFrame"
                     frameborder="0"
                     title="<?php echo __('reader_epub_title'); ?>"></iframe>
-        <?php elseif ($fileType === 'pdf'): ?>
+        <?php } elseif ('pdf' === $fileType) { ?>
             <iframe src="./api/read_pdf.php?id=<?php echo $bookId; ?>"
                     class="pdf-iframe"
                     id="readerFrame"
                     frameborder="0"
                     title="<?php echo __('reader_pdf_title'); ?>"></iframe>
-        <?php else: ?>
+        <?php } else { ?>
             <div class="alert alert-warning m-4">
                 <h5><i class="fas fa-exclamation-triangle me-2"></i><?php echo __('reader_format_not_supported'); ?></h5>
                 <p><?php echo sprintf(__('reader_format_desc'), strtoupper($fileType)); ?></p>
+                <?php if (Config::isDownloadEnabled()) { ?>
                 <a href="./api/download.php?id=<?php echo $bookId; ?>" class="btn btn-primary">
                     <i class="fas fa-download me-2"></i><?php echo __('reader_download'); ?>
                 </a>
+                <?php } ?>
             </div>
-        <?php endif; ?>
+        <?php } ?>
     </div>
 
+    <?php if ('pdf' !== $fileType) { ?>
 
     <!-- Нижняя панель управления -->
     <div class="reader-controls">
@@ -146,7 +199,7 @@ require 'templates/header.php';
                     <div class="btn-group">
 
 
-                        <!-- Кнопка открытия панели (добавьте в .reader-controls) -->
+                        <!-- Кнопка открытия панели -->
     <button class="btn btn-outline-info annotations-toggle-btn"
             onclick="toggleAnnotationsPanel()"
             title="Заметки и цитаты">
@@ -175,6 +228,7 @@ require 'templates/header.php';
 
 
 
+    <?php } ?>
 
 
 
@@ -206,6 +260,7 @@ require 'templates/header.php';
                 <option value="2.0"><?php echo __('reader_line_double'); ?></option>
             </select>
         </div>
+        <?php if ('fb2' === $fileType) { ?>
         <div class="mb-3">
             <label class="form-label"><?php echo __('reader_margin'); ?></label>
             <select class="form-select" id="margin" onchange="changeMargin(this.value)">
@@ -215,15 +270,14 @@ require 'templates/header.php';
                 <option value="60"><?php echo __('reader_margin_large'); ?></option>
             </select>
         </div>
+        <?php } ?>
     </div>
 </div>
 
-
-
-<!-- Боковая панель заметок (ПРАВИЛЬНОЕ РАСПОЛОЖЕНИЕ) -->
+<!-- Боковая панель заметок  -->
     <div class="annotations-panel" id="annotationsPanel" style="display: none;">
         <div class="panel-header">
-            <h6><i class="fas fa-bookmark me-2"></i>Заметки и цитаты</h6>
+            <h6><i class="fas fa-bookmark me-2"></i><?php echo __('reader_notes_quotes'); ?></h6>
             <button class="btn-close-panel" onclick="toggleAnnotationsPanel()">
                 <i class="fas fa-times"></i>
             </button>
@@ -231,43 +285,80 @@ require 'templates/header.php';
 
         <div class="panel-search">
             <input type="text" id="searchAnnotations"
-                   placeholder="Поиск по заметкам..."
+                   placeholder="<?php echo __('reader_search_notes'); ?>"
                    class="form-control form-control-sm">
         </div>
 
         <div class="panel-filters">
             <select id="filterType" class="form-select form-select-sm">
-                <option value="all">Все</option>
-                <option value="quote">💬 Цитаты</option>
-                <option value="note">📝 Заметки</option>
-                <option value="highlight">🖍 Подсветки</option>
-                <option value="bookmark">🔖 Закладки</option>
+                <option value="all"><?php echo __('reader_all'); ?></option>
+                <option value="quote">💬 <?php echo __('reader_quotes'); ?></option>
+                <option value="note">📝 <?php echo __('reader_notes'); ?></option>
+                <option value="highlight">🖍 <?php echo __('reader_highlights'); ?></option>
+                <option value="bookmark">🔖 <?php echo __('reader_bookmarks'); ?></option>
             </select>
         </div>
 
         <div class="annotations-list" id="annotationsList">
             <div class="text-center text-muted py-4">
-                <i class="fas fa-spinner fa-spin"></i> Загрузка...
+                <i class="fas fa-spinner fa-spin"></i> <?php echo __('reader_bookmarks_load'); ?>
             </div>
         </div>
 
         <div class="panel-footer">
             <div class="annotation-stats">
-                <span class="badge bg-warning" title="Цитаты">
+                <span class="badge bg-warning" title="<?php echo __('reader_quotes'); ?>">
                     <i class="fas fa-quote-left"></i> <span id="quotesCount">0</span>
                 </span>
-                <span class="badge bg-info" title="Заметки">
+                <span class="badge bg-info" title="<?php echo __('reader_notes'); ?>">
                     <i class="fas fa-sticky-note"></i> <span id="notesCount">0</span>
                 </span>
-                <span class="badge bg-success" title="Подсветки">
+                <span class="badge bg-success" title="<?php echo __('reader_highlights'); ?>">
                     <i class="fas fa-highlighter"></i> <span id="highlightsCount">0</span>
                 </span>
             </div>
             <button class="btn btn-sm btn-outline-primary w-100 mt-2" onclick="exportAnnotations()">
-                <i class="fas fa-download me-1"></i> Экспорт
+                <i class="fas fa-download me-1"></i> <?php echo __('reader_export'); ?>
             </button>
         </div>
+
+
     </div>
+
+<!-- Модальное окно «Читать дальше по серии» -->
+<?php if ($seriesNeighbors['next']) { ?>
+<div class="modal fade" id="nextBookModal" tabindex="-1" aria-labelledby="nextBookModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="nextBookModalLabel">
+                    <i class="fas fa-book-reader me-2"></i><?php echo __('reader_finished_title'); ?>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="<?php echo htmlspecialchars(__('close'), ENT_QUOTES, 'UTF-8'); ?>"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3"><?php echo __('reader_finished_next'); ?></p>
+                <div class="next-book-preview">
+                    <div class="next-book-title">
+                        <span id="nextBookTitle"></span>
+                        <span class="badge bg-secondary ms-1" id="nextBookFormat" style="display:none;"></span>
+                    </div>
+                    <div class="next-book-series text-muted small" id="nextBookSeries"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <?php echo __('reader_stay'); ?>
+                </button>
+                <a href="#" id="nextBookGo" class="btn btn-primary">
+                    <i class="fas fa-step-forward me-1"></i><?php echo __('reader_go_next'); ?>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<?php } ?>
 
 <script>
 // ============================================
@@ -282,6 +373,23 @@ let navigationTimeout;
 let settingsVisible = false;
 let pageLoadTime = Date.now();
 let saveIndicatorTimeout = null;
+let isReaderReady = false;
+
+// Следующая книга серии (кросс-форматный переход). Данные приходят с сервера,
+// чтобы ридер мог предложить продолжить серию после дочитывания книги.
+const seriesNext = <?php echo json_encode(
+    $seriesNeighbors['next'] ? [
+        'id' => (int) $seriesNeighbors['next']['id'],
+        'title' => (string) ($seriesNeighbors['next']['title'] ?: ''),
+        'file_type' => strtoupper((string) ($seriesNeighbors['next']['file_type'] ?? '')),
+    ] : null,
+    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+); ?>;
+const seriesPrimaryName = <?php echo json_encode(
+    (string) ($seriesNeighbors['series']['name'] ?? ''),
+    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+); ?>;
+let nextOfferShown = false;
 
 // Translations for JavaScript
 const readerTranslations = {
@@ -293,6 +401,10 @@ const readerTranslations = {
 console.log('Reader initialized with page:', currentPage);
 
 function addBookmark() {
+    if (!isReaderReady || totalPages <= 1) { // <-- ПРОВЕРКА
+        alert('Пожалуйста, подождите, книга еще загружается...');
+        return;
+    }
     const bookId = <?php echo $bookId; ?>;
     const pageNumber = getCurrentPageNumber();
     const percentage = getCurrentPercentage();
@@ -367,46 +479,24 @@ function updatePageInfo() {
 
 function nextPage() {
     if (!readerFrame || !readerFrame.contentWindow) return;
+    if (currentPage >= totalPages) return;
 
-    const nextPageNum = currentPage + 1;
-    if (nextPageNum <= totalPages) {
-        currentPage = nextPageNum;
-        updatePageInfo();
-
-        readerFrame.contentWindow.postMessage({
-            type: 'navigate',
-            direction: 'next'
-        }, '*');
-
-        navigationTimeout = setTimeout(() => {
-            console.log('Navigation timeout - requesting status');
-            readerFrame.contentWindow.postMessage({
-                type: 'getStatus'
-            }, '*');
-        }, 1000);
-    }
+    // НЕ меняем currentPage здесь — ждём сообщения от iframe
+    readerFrame.contentWindow.postMessage({
+        type: 'navigate',
+        direction: 'next'
+    }, '*');
 }
 
 function prevPage() {
     if (!readerFrame || !readerFrame.contentWindow) return;
+    if (currentPage <= 1) return;
 
-    const prevPageNum = Math.max(1, currentPage - 1);
-    if (prevPageNum < currentPage) {
-        currentPage = prevPageNum;
-        updatePageInfo();
-
-        readerFrame.contentWindow.postMessage({
-            type: 'navigate',
-            direction: 'prev'
-        }, '*');
-
-        navigationTimeout = setTimeout(() => {
-            console.log('Navigation timeout - requesting status');
-            readerFrame.contentWindow.postMessage({
-                type: 'getStatus'
-            }, '*');
-        }, 1000);
-    }
+    // НЕ меняем currentPage здесь
+    readerFrame.contentWindow.postMessage({
+        type: 'navigate',
+        direction: 'prev'
+    }, '*');
 }
 
 // ============================================
@@ -421,33 +511,50 @@ window.addEventListener('message', function(event) {
 
     console.log('Message from iframe:', event.data);
 
+if (event.data.type === 'ready') {
+        console.log('Reader ready, sending init...');
+        isReaderReady = true; // <-- УСТАНАВЛИВАЕМ ФЛАГ
+        if (readerFrame && readerFrame.contentWindow) {
+            readerFrame.contentWindow.postMessage({
+                type: 'init',
+                fontSize: fontSize,
+                theme: document.body.classList.contains('dark-theme'),
+                fontFamily: document.getElementById('fontFamily')?.value || 'default',
+                lineHeight: document.getElementById('lineHeight')?.value || '1.5',
+                margin: document.getElementById('margin')?.value || '20'
+            }, '*');
+        }
+    }
+
     // Пагинация
     if (event.data.type === 'pagination') {
         currentPage = event.data.currentPage || 1;
         totalPages = event.data.totalPages || 1;
+            if (event.data.percentage !== undefined) {
+        currentPercentage = event.data.percentage;  // <-- сохраняем
+    }
         updatePageInfo();
+        console.log(`Pagination update: page ${currentPage} of ${totalPages}`);
+
+        // Достигли последней страницы — фиксируем 100% и метку «Прочитано»
+        if (totalPages > 1 && currentPage >= totalPages && !readBadgeShown) {
+            saveProgressToServer(<?php echo $bookId; ?>, {
+                page: totalPages,
+                percentage: 100,
+                cfi: 'epubcfi(/end/' + totalPages + ')'
+            }, 0);
+        }
 
         if (navigationTimeout) {
             clearTimeout(navigationTimeout);
         }
     }
 
-    // Готовность
-    if (event.data.type === 'ready') {
-        console.log('Reader ready, sending init...');
-        setTimeout(() => {
-            if (readerFrame && readerFrame.contentWindow) {
-                readerFrame.contentWindow.postMessage({
-                    type: 'init',
-                    fontSize: fontSize,
-                    theme: document.body.classList.contains('dark-theme'),
-                    fontFamily: document.getElementById('fontFamily')?.value || 'default',
-                    lineHeight: document.getElementById('lineHeight')?.value || '1.5',
-                    margin: document.getElementById('margin')?.value || '20'
-                }, '*');
-            }
-        }, 100);
-    }
+    if (event.data.type === 'swipe') {
+    if (event.data.direction === 'next') nextPage();
+    else if (event.data.direction === 'prev') prevPage();
+    return;
+}
 
     // Сохранить прогресс
     if (event.data.type === 'saveProgress') {
@@ -578,7 +685,7 @@ function toggleTheme() {
 
 function toggleSettings() {
     const panel = document.getElementById('settingsPanel');
-    settingsVisible = !settingsVisible;
+    settingsVisible = panel.style.display !== 'block';
     panel.style.display = settingsVisible ? 'block' : 'none';
 }
 
@@ -661,8 +768,8 @@ function updateActivityStatus(active, page) {
 }
 
 function saveProgressToServer(bookId, position, duration) {
-    if (!bookId) {
-        console.error('Book ID is required');
+    if (!isReaderReady || totalPages <= 1) { // <-- ПРОВЕРКА
+        console.log('Progress not saved: reader not ready or totalPages unknown.');
         return;
     }
 
@@ -708,6 +815,9 @@ function saveProgressToServer(bookId, position, duration) {
         console.log('Save response:', data);
         if (data.success) {
             showSaveIndicator(true);
+            if (data.is_read) {
+                showReadBadge();
+            }
         } else {
             console.error('Save failed:', data.message);
             showSaveIndicator(false);
@@ -734,6 +844,55 @@ function showSaveIndicator(success) {
 }
 
 // ============================================
+// ОТМЕТКА «ПРОЧИТАНО»
+// ============================================
+let readBadgeShown = <?php echo $isRead ? 'true' : 'false'; ?>;
+
+function showReadBadge() {
+    const badge = document.getElementById('readBadge');
+    if (badge) {
+        badge.style.display = '';
+    }
+
+    if (!readBadgeShown) {
+        readBadgeShown = true;
+        if (seriesNext) {
+            // Есть следующая книга серии — предлагаем перейти к ней.
+            offerNextBook();
+        } else if (typeof showNotification === 'function') {
+            showNotification('<?php echo addslashes(__('read_finished')); ?>', 'success');
+        }
+    }
+}
+
+// Предложение перейти к следующей книге серии. Переход кросс-форматный:
+// reader.php сам откроет книгу в нужном формате (fb2/epub/pdf).
+function offerNextBook() {
+    if (nextOfferShown || !seriesNext) return;
+    nextOfferShown = true;
+
+    const titleEl = document.getElementById('nextBookTitle');
+    if (titleEl) titleEl.textContent = seriesNext.title || '<?php echo addslashes(__('book_untitled')); ?>';
+
+    const seriesEl = document.getElementById('nextBookSeries');
+    if (seriesEl && seriesPrimaryName) seriesEl.textContent = seriesPrimaryName;
+
+    const formatEl = document.getElementById('nextBookFormat');
+    if (formatEl && seriesNext.file_type) {
+        formatEl.textContent = seriesNext.file_type;
+        formatEl.style.display = '';
+    }
+
+    const goEl = document.getElementById('nextBookGo');
+    if (goEl) goEl.href = 'reader.php?id=' + encodeURIComponent(seriesNext.id);
+
+    const modalEl = document.getElementById('nextBookModal');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+// ============================================
 // ЗАГРУЗКА СОХРАНЕННЫХ НАСТРОЕК
 // ============================================
 
@@ -746,24 +905,30 @@ function showSaveIndicator(success) {
 
     if (cookies.reader_font_size) {
         fontSize = parseInt(cookies.reader_font_size);
-        document.getElementById('fontSizeDisplay').textContent = fontSize + '%';
+        const fontSizeDisplay = document.getElementById('fontSizeDisplay');
+        if (fontSizeDisplay) fontSizeDisplay.textContent = fontSize + '%';
     }
 
+    // Безопасная установка значений — только если элементы существуют
     if (cookies.reader_font_family) {
-        document.getElementById('fontFamily').value = cookies.reader_font_family;
+        const fontFamilyEl = document.getElementById('fontFamily');
+        if (fontFamilyEl) fontFamilyEl.value = cookies.reader_font_family;
     }
 
     if (cookies.reader_line_height) {
-        document.getElementById('lineHeight').value = cookies.reader_line_height;
+        const lineHeightEl = document.getElementById('lineHeight');
+        if (lineHeightEl) lineHeightEl.value = cookies.reader_line_height;
     }
 
     if (cookies.reader_margin) {
-        document.getElementById('margin').value = cookies.reader_margin;
+        const marginEl = document.getElementById('margin');
+        if (marginEl) marginEl.value = cookies.reader_margin;
     }
 
     if (cookies.reader_dark_theme === '1') {
         document.body.classList.add('dark-theme');
-        document.querySelector('[onclick="toggleTheme()"] i').className = 'fas fa-sun';
+        const themeBtn = document.querySelector('[onclick="toggleTheme()"] i');
+        if (themeBtn) themeBtn.className = 'fas fa-sun';
     }
 })();
 
@@ -816,13 +981,16 @@ window.addEventListener('load', function() {
     updatePageInfo();
     console.log('Reader fully loaded, page:', currentPage);
 
-    // Сохраняем прогресс через 5 секунд после загрузки
+    // Сохраняем прогресс через 5 секунд после загрузки,
+    // но только если ридер уже готов
     setTimeout(() => {
-        saveProgressToServer(<?php echo $bookId; ?>, {
-            page: currentPage,
-            percentage: Math.round((currentPage / totalPages) * 100) || 1,
-            cfi: 'epubcfi(/init/' + currentPage + ')'
-        }, 0);
+        if (isReaderReady && totalPages > 1) {
+            saveProgressToServer(<?php echo $bookId; ?>, {
+                page: currentPage,
+                percentage: Math.round((currentPage / totalPages) * 100) || 1,
+                cfi: 'epubcfi(/init/' + currentPage + ')'
+            }, 0);
+        }
     }, 5000);
 });
 
@@ -882,11 +1050,11 @@ async function loadAnnotations() {
             renderAnnotations(data.annotations);
             updateAnnotationCounts(data.annotations);
         } else {
-            list.innerHTML = '<div class="text-center text-muted py-4">Нет заметок</div>';
+            list.innerHTML = '<div class="text-center text-muted py-4"><?php echo addslashes(__('no_notes_book')); ?></div>';
         }
     } catch (error) {
         console.error('Error loading annotations:', error);
-        list.innerHTML = '<div class="text-center text-danger py-4">Ошибка загрузки</div>';
+        list.innerHTML = '<div class="text-center text-danger py-4"><?php echo addslashes(__('loading_error')); ?></div>';
     }
 }
 
@@ -898,8 +1066,8 @@ function renderAnnotations(annotations) {
         list.innerHTML = `
             <div class="text-center text-muted py-5">
                 <i class="fas fa-bookmark fa-3x mb-3"></i>
-                <p>Нет заметок для этой книги</p>
-                <small>Выделите текст и добавьте заметку</small>
+                <p>'<?php echo addslashes(__('no_notes_book')); ?>'</p>
+                <small>'<?php echo addslashes(__('highlight_note')); ?>'</small>
             </div>
         `;
         return;
@@ -927,7 +1095,7 @@ function renderAnnotations(annotations) {
             <div class="annotation-meta">
                 <span>
                     <i class="fas fa-file-alt me-1"></i>
-                    Стр. ${ann.page_number} (${Math.round(ann.percentage)}%)
+                   <?php echo __('reader_page'); ?> ${ann.page_number} (${Math.round(ann.percentage)}%)
                 </span>
                 <div class="annotation-actions">
                     <button class="btn btn-sm btn-outline-danger"
@@ -981,7 +1149,7 @@ function goToAnnotation(page) {
 
 // Удаление аннотации
 async function deleteAnnotation(id) {
-    if (!confirm('Удалить эту заметку?')) return;
+    if (!confirm('<?php echo addslashes(__('delete_note')); ?>')) return;
 
     try {
         const response = await fetch('./api/bookmarks.php', {
@@ -996,7 +1164,7 @@ async function deleteAnnotation(id) {
 
         const data = await response.json();
         if (data.success) {
-            showNotification('Заметка удалена', 'info');
+            showNotification('<?php echo addslashes(__('note_deleted')); ?>', 'info');
             loadAnnotations();
         }
     } catch (error) {
@@ -1035,397 +1203,8 @@ function debounce(func, wait) {
     };
 }
 
-
-
-
-
 </script>
 
-<style>
-.reader-wrapper {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #fff;
-    z-index: 1050;
-    display: flex;
-    flex-direction: column;
-}
-
-.reader-navbar {
-    flex-shrink: 0;
-    border-radius: 0;
-    padding: 0.5rem 1rem;
-}
-
-.reader-container {
-    flex: 1;
-    overflow: hidden;
-    background: #f8f9fa;
-}
-
-.fb2-iframe,
-.epub-iframe,
-.pdf-iframe {
-    width: 100%;
-    height: 100%;
-    border: none;
-    background: inherit;
-}
-
-.reader-controls {
-    flex-shrink: 0;
-    background: #fff;
-    border-top: 1px solid #dee2e6;
-    padding: 10px 0;
-}
-
-.settings-panel {
-    position: fixed;
-    top: 70px;
-    right: 20px;
-    width: 300px;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
-    z-index: 1060;
-    animation: slideIn 0.3s ease;
-}
-
-.settings-panel-header {
-    padding: 15px;
-    border-bottom: 1px solid #dee2e6;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.settings-panel-header h6 {
-    margin: 0;
-    font-weight: 600;
-}
-
-.settings-panel-body {
-    padding: 15px;
-}
-
-@keyframes slideIn {
-    from {
-        opacity: 0;
-        transform: translateX(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-/* Темная тема - основные элементы */
-body.dark-theme .reader-wrapper {
-    background: #1a1a1a;
-}
-
-body.dark-theme .reader-container {
-    background: #1a1a1a;
-}
-
-body.dark-theme .reader-controls {
-    background: #2d2d2d;
-    border-top-color: #404040;
-}
-
-body.dark-theme .btn-outline-secondary {
-    color: #e0e0e0;
-    border-color: #404040;
-}
-
-body.dark-theme .btn-outline-secondary:hover {
-    background: #404040;
-    color: white;
-}
-
-body.dark-theme .settings-panel {
-    background: #2d2d2d;
-    color: #e0e0e0;
-    border: 1px solid #404040;
-}
-
-body.dark-theme .settings-panel-header {
-    border-bottom-color: #404040;
-}
-
-body.dark-theme .form-select {
-    background-color: #3d3d3d;
-    color: #e0e0e0;
-    border-color: #404040;
-}
-
-body.dark-theme .form-select option {
-    background-color: #3d3d3d;
-}
-
-/* ===== ПАНЕЛЬ АННОТАЦИЙ - ИСПРАВЛЕННАЯ ===== */
-.annotations-panel {
-    position: fixed;
-    top: 0;
-    right: -420px; /* Ширина панели + отступ */
-    width: 400px;
-    height: 100vh;
-    background: #ffffff;
-    box-shadow: -4px 0 20px rgba(0,0,0,0.15);
-    z-index: 1070;
-    display: flex;
-    flex-direction: column;
-    transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border-left: 1px solid #dee2e6;
-    overflow: hidden;
-}
-
-.annotations-panel.open {
-    right: 0 !important; /* Важно: переопределяем !important */
-}
-
-/* Заголовок панели */
-.annotations-panel .panel-header {
-    padding: 16px 20px;
-    background: #2c3e50;
-    color: white;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-    border-bottom: 2px solid #34495e;
-}
-
-.annotations-panel .panel-header h6 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-}
-
-/* Кнопка закрытия */
-.btn-close-panel {
-    background: rgba(255,255,255,0.1);
-    border: none;
-    color: white;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.2s;
-}
-
-.btn-close-panel:hover {
-    background: rgba(255,255,255,0.2);
-}
-
-/* Поиск и фильтры */
-.panel-search {
-    padding: 12px 16px;
-    border-bottom: 1px solid #eee;
-    flex-shrink: 0;
-    background: #f8f9fa;
-}
-
-.panel-filters {
-    padding: 8px 16px 12px;
-    border-bottom: 1px solid #eee;
-    flex-shrink: 0;
-    background: #f8f9fa;
-}
-
-/* Список аннотаций */
-.annotations-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px 16px;
-    background: #ffffff;
-}
-
-.annotations-list::-webkit-scrollbar {
-    width: 6px;
-}
-
-.annotations-list::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-}
-
-.annotations-list::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 3px;
-}
-
-.annotations-list::-webkit-scrollbar-thumb:hover {
-    background: #a8a8a8;
-}
-
-/* Элемент аннотации */
-.annotation-item {
-    background: #f8f9fa;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-    border-left: 4px solid #6c757d;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    position: relative;
-}
-
-.annotation-item:hover {
-    background: #e9ecef;
-    transform: translateX(4px);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-}
-
-.annotation-item.type-quote { border-left-color: #ffc107; }
-.annotation-item.type-note { border-left-color: #17a2b8; }
-.annotation-item.type-highlight { border-left-color: #28a745; }
-.annotation-item.type-bookmark { border-left-color: #6c757d; }
-
-.annotation-item .annotation-text {
-    font-size: 0.9rem;
-    margin-bottom: 6px;
-    color: #333;
-    line-height: 1.5;
-    word-wrap: break-word;
-}
-
-.annotation-item .annotation-note {
-    font-size: 0.85rem;
-    color: #6c757d;
-    margin-top: 4px;
-    padding: 6px 10px;
-    background: rgba(0,0,0,0.03);
-    border-radius: 4px;
-    border-left: 2px solid #dee2e6;
-}
-
-.annotation-item .annotation-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 8px;
-    font-size: 0.75rem;
-    color: #6c757d;
-}
-
-.annotation-item .annotation-actions {
-    display: flex;
-    gap: 4px;
-}
-
-.annotation-item .annotation-actions button {
-    padding: 2px 8px;
-    font-size: 0.7rem;
-    border-radius: 4px;
-}
-
-/* Подвал панели */
-.panel-footer {
-    padding: 12px 16px;
-    border-top: 1px solid #eee;
-    background: #f8f9fa;
-    flex-shrink: 0;
-}
-
-.annotation-stats {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin-bottom: 8px;
-}
-
-.annotation-stats .badge {
-    font-size: 0.8rem;
-    padding: 6px 12px;
-}
-
-/* Кнопка открытия панели */
-.annotations-toggle-btn {
-    position: relative;
-    border-radius: 6px;
-    margin-right: 4px;
-    padding: 6px 12px;
-}
-
-.annotations-toggle-btn:hover {
-    transform: scale(1.05);
-}
-
-.annotation-badge {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    font-size: 0.6rem;
-    min-width: 18px;
-    height: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    padding: 0 5px;
-}
-
-/* ===== ТЕМНАЯ ТЕМА ===== */
-body.dark-theme .annotations-panel {
-    background: #1a1a1a;
-    color: #e0e0e0;
-    border-left-color: #404040;
-}
-
-body.dark-theme .panel-search,
-body.dark-theme .panel-filters,
-body.dark-theme .panel-footer {
-    border-color: #404040;
-    background: #2d2d2d;
-}
-
-body.dark-theme .annotations-list {
-    background: #1a1a1a;
-}
-
-body.dark-theme .annotation-item {
-    background: #2d2d2d;
-    color: #e0e0e0;
-}
-
-body.dark-theme .annotation-item:hover {
-    background: #3d3d3d;
-}
-
-body.dark-theme .annotation-item .annotation-text {
-    color: #e0e0e0;
-}
-
-body.dark-theme .annotation-item .annotation-note {
-    color: #b0b0b0;
-    background: rgba(255,255,255,0.05);
-}
-
-body.dark-theme .form-select,
-body.dark-theme .form-control {
-    background: #3d3d3d;
-    color: #e0e0e0;
-    border-color: #404040;
-}
-
-/* ===== АДАПТИВНОСТЬ ===== */
-@media (max-width: 768px) {
-    .annotations-panel {
-        width: 100%;
-        right: -100%;
-    }
-
-    .annotations-panel.open {
-        right: 0;
-    }
-}
-</style>
+<link rel="stylesheet" href="<?php echo $basePath; ?>/css/reader.css?v=<?php echo @filemtime(__DIR__ . '/css/reader.css'); ?>">
 
 <?php require 'templates/footer.php'; ?>

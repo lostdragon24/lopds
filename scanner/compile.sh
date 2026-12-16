@@ -5,6 +5,6 @@ find . -name "*.c" -o -name "*.h" | xargs clang-format -i
 rm scanner.log
 
 make clean && make lto EXTRA_CFLAGS="-march=native -mtune=native"
-#chown -R alex:users /home/alex/develop/lopds
+chown -R alex:users /home/alex/develop/lopds
 
 #./book_scanner

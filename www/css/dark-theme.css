@@ -1,5 +1,5 @@
 /* ============================================
-   ТЁМНАЯ ТЕМА - УНИВЕРСАЛЬНЫЙ ФАЙЛ
+   ТЁМНАЯ ТЕМА
    ============================================ */
 
 /* --- ОСНОВНЫЕ ЭЛЕМЕНТЫ --- */
@@ -84,8 +84,8 @@ body.dark-theme .table-light {
 }
 
 body.dark-theme .table {
-    --bs-table-bg: #2b2b2b !important;       /* Основной фон таблицы (замените на нужный темный) */
-    --bs-table-striped-bg: #333333 !important; /* Фон для зебры (table-striped), если используется */
+    --bs-table-bg: #2b2b2b !important;       /* Основной фон таблицы */
+    --bs-table-striped-bg: #333333 !important; /* Фон для зебры (table-striped) */
     --bs-table-border-color: #404040 !important; /* Цвет границ */
     color: #e0e0e0 !important;
 }
@@ -331,6 +331,19 @@ body.dark-theme .btn-secondary:hover {
 
 /* --- ТЕКСТ --- */
 body.dark-theme .text-muted {
+    color: #b0b0b0 !important;
+}
+
+body.dark-theme .table .fw-bold {
+    color: #b0b0b0 !important;
+}
+
+body.dark-theme .book-cover-placeholder .fw-bold {
+    color: #888 !important;
+}
+
+
+body.dark-theme .fw-bold {
     color: #b0b0b0 !important;
 }
 
@@ -761,6 +774,27 @@ body.dark-theme .genre-tag.active .genre-count {
     background: rgba(255,255,255,0.2);
 }
 
+/* Тёмная тема для фильтра авторов */
+body.dark-theme .author-tag {
+    background: #2d3d2d;
+    border-color: #3d4d3d;
+    color: #b0d0b0;
+}
+
+body.dark-theme .author-tag:hover {
+    background: #3d4d3d;
+    color: #66ff66;
+}
+
+body.dark-theme .author-tag.active {
+    background: #28a745;
+    color: #fff;
+}
+
+body.dark-theme .author-tag .author-count {
+    background: rgba(255,255,255,0.1);
+}
+
 /* Адаптивность */
 @media (max-width: 768px) {
     .genre-cloud {
@@ -776,4 +810,47 @@ body.dark-theme .genre-tag.active .genre-count {
         font-size: 0.5rem;
         min-width: 14px;
     }
+}
+
+#searchSuggestions .list-group-item {
+    border-left: 3px solid transparent;
+    transition: all 0.15s ease;
+}
+
+#searchSuggestions .list-group-item:hover {
+    border-left-color: #007bff;
+    background: #f8f9fa;
+}
+
+body.dark-theme #searchSuggestions {
+    background: #2d2d2d;
+    border: 1px solid #404040;
+}
+
+body.dark-theme #searchSuggestions .list-group-item {
+    background: #2d2d2d;
+    color: #e0e0e0;
+    border-color: #404040;
+}
+
+body.dark-theme #searchSuggestions .list-group-item:hover {
+    background: #3d3d3d;
+    color: #fff;
+    border-left-color: #66b0ff;
+}
+
+/* ============================================
+   НАВИГАЦИЯ (перенесено из inline-стилей header.php)
+   ============================================ */
+body.dark-theme .navbar {
+    background: #2d2d2d !important;
+    border-bottom: 1px solid #404040;
+}
+
+body.dark-theme .navbar .nav-link {
+    color: #b0b0b0;
+}
+
+body.dark-theme .navbar .nav-link:hover {
+    color: #fff;
 }

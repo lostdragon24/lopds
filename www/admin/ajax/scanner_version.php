@@ -11,11 +11,11 @@ header('Content-Type: application/json');
 session_name('ADMIN_SESSION');
 session_start();
 
-if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+if (!isset($_SESSION['admin_logged_in']) || true !== $_SESSION['admin_logged_in']) {
     http_response_code(403);
     echo json_encode([
         'success' => false,
-        'error' => __('admin_error_access_denied')
+        'error' => __('admin_error_access_denied'),
     ]);
     exit;
 }
@@ -26,11 +26,11 @@ $version = $scanner->getVersion();
 if ($version) {
     echo json_encode([
         'success' => true,
-        'version' => $version
+        'version' => $version,
     ]);
 } else {
     echo json_encode([
         'success' => false,
-        'error' => 'Unable to get scanner version'
+        'error' => 'Unable to get scanner version',
     ]);
 }

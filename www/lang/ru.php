@@ -2,9 +2,7 @@
 
 /**
  * Файл-шаблон для переводов библиотеки
- * Копируйте этот файл и переименуйте в нужный язык (например, en.php)
- *
- * @package LOPDS
+ * Копируйте этот файл и переименуйте в нужный язык (например, en.php).
  */
 
 return [
@@ -30,7 +28,6 @@ return [
     'save'              => 'Сохранить',             // Сохранить изменения
     'cancel'            => 'Отмена',                // Отменить действие
     'delete'            => 'Удалить',               // Удалить запись
-    'edit'              => 'Редактировать',         // Редактировать запись
     'view'              => 'Просмотр',              // Просмотр записи
     'refresh'           => 'Обновить',              // Обновить страницу
     'close'             => 'Закрыть',                // Закрыть окно/диалог
@@ -45,13 +42,10 @@ return [
     'book_genre'        => 'Жанр',                   // Жанр книги
     'book_series'       => 'Серия',                  // Серия книг
     'book_year'         => 'Год',                     // Год издания
-    'book_language'     => 'Язык',                    // Язык книги
-    'book_publisher'    => 'Издательство',            // Издательство
     'book_description'  => 'Описание книги',          // Аннотация/описание
     'book_format'       => 'Формат файла',            // Формат файла (FB2, EPUB, PDF...)
     'book_path'         => 'Путь к файлу',            // Физический путь к файлу
     'book_added'        => 'Добавлено',               // Дата добавления в библиотеку
-    'book_updated'      => 'Обновлено',               // Дата последнего обновления
     'book_in_archive'   => 'В архиве',                // Книга находится в ZIP-архиве
     'book_no_cover'     => 'No Cover',             // У книги нет обложки
     'book_untitled'     => 'Без названия',            // Книга без названия
@@ -60,34 +54,41 @@ return [
     'book_invalid_id'   => 'Неверный ID книги',       // Неверный идентификатор книги
     'book_read'         => 'Чтение',                    // Чтение
 
-// Статусы книги
+    // Статусы книги
     'book_status_archive'  => 'В архиве',             // Книга в архиве
-    'book_status_file'     => 'Файл',                  // Книга как отдельный файл
 
     // Описания полей (для подсказок)
-    'book_path_readonly'   => 'Путь нельзя изменить',  // Пояснение, что путь только для чтения
-    'book_archive_internal' => 'Внутренний путь:',      // Путь внутри архива
 
     // Поиск
-    'search_in'             => 'Искать в:',             // Заголовок для выбора поля
     'search_all'            => 'Везде',                  // Искать во всех полях
     'search_title'          => 'Названия',               // Искать в названиях
     'search_author'         => 'Автор',                  // Искать по автору (опечатка в оригинале "Атор"?)
     'search_genre'          => 'Жанр',                   // Искать по жанру
     'search_series'         => 'Серия',                  // Искать по серии
+    'series_page_title'     => 'Серии книг',
+    'series_books_count'    => '%d книг',
+    'series_not_found'      => 'Серия не найдена',
+    'series_in_library'     => 'В библиотеке %1$d из %2$d томов цикла',
+    'series_missing_volumes' => 'Отсутствуют тома: %s',
+    'series_volume_absent'  => 'Том отсутствует',
+    'series_volume'         => 'Том',
+    'series_search_placeholder' => 'Поиск по названию серии...',
+    'series_empty'          => 'Серии не найдены',
+    'author_series'         => 'Серии автора',
+    'series_authors'        => 'Авторы серии',
+    'series_author_books'   => '%d у автора',
+    'author_series_shown'   => 'Показаны %1$d из %2$d серий',
     'search_button'         => 'Найти',                  // Кнопка поиска
 
     // Результаты поиска
     'search_results_for'    => 'Результаты поиска: "%s"', // Результаты для запроса
-    'search_found'          => 'найдено: %s',             // Количество найденных
     'search_no_results'     => 'Книги по запросу "%s" не найдены.', // Ничего не найдено
     'catalog_empty'         => 'В каталоге пока нет книг.', // Пустой каталог
+    'catalog_group_by_series' => 'Группировать по сериям',
+    'catalog_group_no_series' => 'Без серии',
+    'catalog_group_hint'    => 'Показаны книги текущей страницы, сгруппированные по сериям. Выберите серию, чтобы открыть её страницу.',
 
     // Быстрый поиск (боковая панель)
-    'quick_search'          => 'Быстрый поиск',          // Заголовок блока
-    'by_authors'            => 'По авторам',             // Ссылка на поиск по авторам
-    'by_genres'             => 'По жанрам',              // Ссылка на поиск по жанрам
-    'by_series'             => 'По сериям',              // Ссылка на поиск по сериям
 
     // ============================================
     // ИЗБРАННОЕ
@@ -115,9 +116,7 @@ return [
     // ============================================
 
     'rating_title'          => 'Рейтинг книги',          // Заголовок блока рейтинга
-    'rating_average'        => 'Средний рейтинг',        // Средняя оценка
     'rating_your'           => 'Ваша оценка:',           // Оценка пользователя
-    'rating_votes'          => 'оценок',                  // Множественное число (будет проблема)
     'rating_vote_1'         => 'оценка',                  // 1 оценка
     'rating_vote_2'         => 'оценки',                  // 2-4 оценки
     'rating_vote_5'         => 'оценок',                  // 5+ оценок
@@ -140,14 +139,6 @@ return [
     'top_rated_total_votes' => 'Всего оценок',            // Всего оценок
     'top_rated_from_users'  => 'от пользователей',        // От пользователей
     'top_rated_books'       => 'Рейтинг книг',            // Заголовок таблицы
-    'top_rated_page'        => 'Страница',                 // Страница N из M
-    'top_rated_author'      => 'Автор',                    // Колонка автор
-    'top_rated_rating'      => 'Рейтинг',                  // Колонка рейтинг
-    'top_rated_votes'       => 'Оценок',                   // Колонка количество оценок
-    'top_rated_format'      => 'Формат',                   // Колонка формат
-    'top_rated_actions'     => 'Действия',                 // Колонка действия
-    'top_rated_find_more'   => 'Найти больше книг',        // Кнопка
-    'top_rated_full_stats'  => 'Полная статистика',        // Кнопка
 
     // ============================================
     // СТАТИСТИКА (stats.php)
@@ -325,9 +316,7 @@ return [
     'admin_library_books'   => 'Всего книг:',                 // Метрика
     'admin_library_archives' => 'Архивов:',                   // Метрика
     'admin_library_last_scan' => 'Последнее сканирование:',   // Дата
-    'admin_library_scans_total' => 'Всего сканирований:',     // Метрика
     'admin_library_books_dir' => 'Директория книг',           // Заголовок
-    'admin_library_files_found' => 'файлов найдено',          // Подпись
 
     // Управление
     'admin_scanner_control' => 'Управление',                  // Заголовок
@@ -594,21 +583,37 @@ return [
     // ============================================
 
     'reader_loading'        => 'Загрузка...',                  // Статус
+    'reader_series_prev'    => 'Предыдущая книга цикла',
+    'reader_series_next'    => 'Следующая книга цикла',
+    'reader_next_book'      => 'Следующая книга',
+    'reader_finished_title' => 'Книга прочитана',
+    'reader_finished_next'  => 'Вы дочитали книгу. Продолжить чтение серии?',
+    'reader_go_next'        => 'Перейти к следующей книге',
+    'reader_stay'           => 'Остаться здесь',
     'reader_format_not_supported' => 'Формат не поддерживается для онлайн-чтения', // Ошибка
     'reader_format_desc'    => 'Книга в формате %s не может быть отображена в браузере.', // Описание
     'reader_download'       => 'Скачать книгу',                // Кнопка
+
+    'reader_notes_quotes' => 'Заметки и цитаты',
+    'reader_search_notes' => 'Поиск по заметкам...',
+    'reader_all' => 'Все',
+    'reader_quotes' => 'Цитаты',
+    'reader_notes' => 'Заметки',
+    'reader_highlights' => 'Подсветки',
+    'reader_bookmarks' => 'Закладки',
+    'reader_bookmarks_load' => 'Загрузка...',
+    'reader_last_read' => 'Последнее прочитанное',
+    'reader_export' => 'Экспорт',
+    'reader_page' => ' Стр.',
+
+
+
 
     // ============================================
     // УСТАНОВЩИК (install/)
     // ============================================
 
     // Шаги установки
-    'install_step_1'        => 'Проверка директорий',          // Шаг 1
-    'install_step_2'        => 'Настройка путей',              // Шаг 2
-    'install_step_3'        => 'Настройка базы данных',        // Шаг 3
-    'install_step_4'        => 'Создание базы данных',         // Шаг 4
-    'install_step_5'        => 'Создание администратора',      // Шаг 5
-    'install_step_6'        => 'Завершение установки',         // Шаг 6
 
     // Общие
     'install_wizard'        => 'Мастер установки библиотеки',  // Заголовок
@@ -695,46 +700,21 @@ return [
     // Шаг 4 - Создание БД
     'install_step4_title'   => 'Создание структуры базы данных', // Заголовок
     'install_step4_desc'    => 'Сейчас будут созданы все необходимые таблицы', // Описание
-    'install_db_created'    => '✅ База данных успешно создана!', // Сообщение
 
     // Статус БД
-    'install_db_status'     => 'Статус базы данных',           // Заголовок
-    'install_db_will_be_created' => '⚠️ Будет создана',         // Статус
-    'install_tables_exist'  => 'Таблицы:',                     // Статус
-    'install_tables_will_be_created' => '⚠️ Будут созданы',     // Статус
 
     // Таблицы
-    'install_tables_list'   => 'Таблицы, которые будут созданы', // Заголовок
-    'install_table_books'   => 'основная таблица книг',        // Описание
-    'install_table_ratings' => 'рейтинги',                     // Описание
-    'install_table_favorites' => 'избранное',                  // Описание
-    'install_table_archives' => 'информация об архивах',       // Описание
 
     // Информация о сканере
-    'install_scanner_available_info' => '✅ Сканер доступен',   // Заголовок
-    'install_scanner_used'  => 'Будет использован сканер для создания таблиц. Версия: %s', // Описание
-    'install_scanner_not_available_info' => 'Сканер не найден. Таблицы будут созданы напрямую через PDO.', // Описание
 
     // Кнопки шага 4
-    'install_create_db_btn' => 'Создать базу данных',          // Кнопка
-    'install_continue_step5' => 'Продолжить (шаг 5 - настройка администратора)', // Кнопка
-    'install_db_ready'      => 'База данных успешно создана! Можно переходить к следующему шагу.', // Сообщение
 
     // Шаг 5 - Создание администратора
     'install_step5_title'   => 'Создание администратора',      // Заголовок
 
     // Форма администратора
-    'install_admin_data'    => 'Данные администратора',        // Заголовок
-    'install_admin_username' => 'Имя пользователя',            // Поле
-    'install_admin_username_hint' => 'Имя пользователя всегда "admin"', // Подсказка
-    'install_admin_password' => 'Пароль',                      // Поле
-    'install_admin_password_hint' => 'Минимум 6 символов',     // Подсказка
-    'install_admin_confirm' => 'Подтверждение пароля',         // Поле
-    'install_admin_remember' => 'Запомнить меня (сохранить в .env)', // Чекбокс
-    'install_admin_info'    => 'После установки вы сможете управлять сканером книг непосредственно из панели администратора.', // Информация
 
     // Кнопки шага 5
-    'install_create_admin_btn' => 'Создать администратора',    // Кнопка
 
     // Шаг 6 - Завершение
     'install_step6_title'   => 'Установка завершена!',         // Заголовок
@@ -765,28 +745,18 @@ return [
 
     'error_occurred'        => 'Произошла ошибка',             // Общая ошибка
     'error_invalid_id'      => 'Неверный ID',                  // Неверный ID
-    'error_not_found'       => 'Не найдено',                   // Не найдено
-    'error_access_denied'   => 'Доступ запрещен',              // Доступ запрещен
     'error_csrf'            => 'Ошибка безопасности: обновите страницу', // CSRF ошибка
 
     // Успех
     'success_operation'     => 'Операция выполнена успешно',   // Успех
-    'success_saved'         => 'Сохранено',                    // Сохранено
-    'success_deleted'       => 'Удалено',                      // Удалено
 
     // Подтверждения
-    'confirm_action'        => 'Вы уверены?',                  // Общее подтверждение
     'confirm_delete'        => 'Вы уверены, что хотите удалить?', // Подтверждение удаления
 
     // ============================================
     // ЕДИНИЦЫ ИЗМЕРЕНИЯ
     // ============================================
 
-    'unit_bytes'            => 'Б',                            // Байты
-    'unit_kb'               => 'КБ',                           // Килобайты
-    'unit_mb'               => 'МБ',                           // Мегабайты
-    'unit_gb'               => 'ГБ',                           // Гигабайты
-    'unit_tb'               => 'ТБ',                           // Терабайты
 
     'unit_seconds'          => 'сек',                          // Секунды
     'unit_minutes'          => 'мин',                          // Минуты
@@ -797,1138 +767,1310 @@ return [
     // ФОРМАТЫ ДАТ
     // ============================================
 
-    'date_format_short'     => 'd.m.Y',                        // 15.03.2026
-    'date_format_long'      => 'd.m.Y H:i',                    // 15.03.2026 21:30
-    'date_format_full'      => 'd.m.Y H:i:s',                  // 15.03.2026 21:30:45
 
 
-'recent_books'          => 'Последние добавленные книги',                    // "Последние добавленные книги"
-'book_cover'            => 'Обложка',                      // "Обложка"
-'stats_unavailable'     => 'Статистика недоступна',          // "Статистика недоступна"
-'page_of'               => 'Страница %s из %s',                   // "Страница X из Y"
-'stats_total_genres'	=> 'Жанров',				// "Жанров"
+    'recent_books'          => 'Последние добавленные книги',                    // "Последние добавленные книги"
+    'stats_total_genres'	=> 'Жанров',				// "Жанров"
 
-'all_books'             => 'Все книги',                          // "Все книги"
-'book_cover_for'        => 'Обложка книги %s',                        // "Обложка книги %s"
-'download_book'         => 'Скачать книгу',                      // "Скачать книгу"
-'info'                  => 'Информация',                        // "Информация"
-'rating_votes_1'        => 'рейтинг',                             // для 1 оценки
-'rating_votes_2'        => 'рейтинги',                            // для 2-4 оценок
-'rating_votes_5'        => 'рейтинги',                            // для 5+ оценок
-'book_number'           => 'Книга #%s',                           // "Книга %s"
-'book_description_missing' => 'Описание книги отсутствует',        // "Описание книги отсутствует"
-'back_to_list'          => 'Назад к списку',                       // "Назад к списку"
-'all_books_by_author'   => 'Все книги автора',                // "Все книги автора"
-'my_favorites'          => 'Мои избранные',                       // "Мои избранные"
+    'all_books'             => 'Все книги',                          // "Все книги"
+    'download_book'         => 'Скачать книгу',                      // "Скачать книгу"
+    'info'                  => 'Информация',                        // "Информация"
+    'book_number'           => 'Книга #%s',                           // "Книга %s"
+    'book_description_missing' => 'Описание книги отсутствует',        // "Описание книги отсутствует"
+    'back_to_list'          => 'Назад к списку',                       // "Назад к списку"
+    'all_books_by_author'   => 'Все книги автора',                // "Все книги автора"
+    'my_favorites'          => 'Мои избранные',                       // "Мои избранные"
 
 
-'top_rated'             => 'Рейтинг',
-'reader_mode'           => 'Режим чтения',
-'error'                 => 'Ошибка',
-'success'               => 'Успех',
-'warning'               => 'Предупреждение',
+    'top_rated'             => 'Рейтинг',
+    'reader_mode'           => 'Режим чтения',
+    'error'                 => 'Ошибка',
+    'success'               => 'Успех',
+    'warning'               => 'Предупреждение',
 
-'footer_tagline'        => 'Ваша персональная электронная библиотека',
-'footer_books'          => 'Книг',
-'footer_memory'         => 'Памяти',
-'footer_load_time'      => 'Загрузка',
-'caching'               => 'Кэширование',
-'back_to_top'           => 'Наверх',
+    'footer_tagline'        => 'Ваша персональная электронная библиотека',
+    'footer_books'          => 'Книг',
+    'footer_memory'         => 'Памяти',
+    'footer_load_time'      => 'Загрузка',
+    'caching'               => 'Кэширование',
+    'back_to_top'           => 'Наверх',
 
-'page'                  => 'Страница',
-'of'                    => 'из',
-'previous'              => 'Предыдущая',
-'next'                  => 'Следующая',
-'pagination'            => 'Пагинация',
-'actions'               => 'Действия',
+    'page'                  => 'Страница',
+    'of'                    => 'из',
+    'previous'              => 'Предыдущая',
+    'next'                  => 'Следующая',
+    'pagination'            => 'Пагинация',
+    'actions'               => 'Действия',
 
-'stats_full'            => 'Полная статистика',
-'stats_queries'         => 'Запросов',
-'votes'                 => 'Оценок',
+    'stats_full'            => 'Полная статистика',
+    'stats_queries'         => 'Запросов',
+    'votes'                 => 'Оценок',
 
-'reader_fullscreen'        => 'Полноэкранный режим',
-'reader_fb2_title'         => 'Читалка FB2',
-'reader_epub_title'        => 'Читалка EPUB',
-'reader_pdf_title'         => 'Читалка PDF',
-'reader_font_decrease'     => 'Уменьшить шрифт',
-'reader_font_increase'     => 'Увеличить шрифт',
-'reader_prev_page'         => 'Предыдущая страница (←)',
-'reader_next_page'         => 'Следующая страница (→)',
-'reader_toggle_theme'      => 'Переключить тему',
-'reader_settings'          => 'Настройки',
-'reader_settings_title'    => 'Настройки читалки',
-'reader_font_family'       => 'Шрифт',
-'reader_font_default'      => 'По умолчанию',
-'reader_font_serif'        => 'С засечками',
-'reader_font_sans'         => 'Без засечек',
-'reader_font_mono'         => 'Моноширинный',
-'reader_line_height'       => 'Межстрочный интервал',
-'reader_line_compact'      => 'Компактный',
-'reader_line_normal'       => 'Обычный',
-'reader_line_relaxed'      => 'Увеличенный',
-'reader_line_double'       => 'Двойной',
-'reader_margin'            => 'Отступ',
-'reader_margin_none'       => 'Нет',
-'reader_margin_small'      => 'Маленький',
-'reader_margin_medium'     => 'Средний',
-'reader_margin_large'      => 'Большой',
-'reader_page'              => 'Стр.',
-'reader_fit_to_width'     => 'По ширине',
-'reader_reset_scale'      => 'Сбросить масштаб (0)',
-
-
-'security_warning_short'    => 'ВАЖНО!',
-'security_warning_install'  => 'После установки удалите директорию %s или защитите её паролем.',
-
-'install_tip'                   => 'Совет:',
-'install_scanner_found'         => '✅ Сканер найден (версия: %s)',
-'install_current_paths'         => 'Текущие пути (из Config)',
-'install_base_path'             => 'Базовый путь:',
-'install_scanner_default'       => 'Путь к сканеру по умолчанию:',
-'install_paths_note'            => 'Это текущие пути по умолчанию. Вы можете изменить их выше.',
-'install_books_dir_required'     => 'Путь к директории с книгами обязателен',
-'install_path_relative_warning'  => 'Путь выглядит как относительный. Вы уверены, что хотите использовать относительный путь?',
-'debug_info'                    => 'Отладочная информация',
-'session_id'                    => 'ID сессии',
-'current_step'                  => 'Текущий шаг',
-'db_config_in_session'          => 'db_config в сессии',
-'type'                          => 'Тип',
-'install_mysql_warning'         => 'Убедитесь, что сервер базы данных запущен и учетные данные верны.',
-'install_db_info'               => 'Информация о базах данных',
-'install_sqlite_pros_1'         => 'Не требует отдельного сервера',
-'install_sqlite_pros_2'         => 'Легко бэкапить (просто скопировать файл)',
-'install_sqlite_pros_3'         => 'Хорошо для небольших и средних библиотек',
-'install_sqlite_cons_1'         => 'Возможны проблемы с правами доступа',
-'install_sqlite_cons_2'         => 'Не идеально для одновременной записи',
-'install_mysql_pros_1'          => 'Лучшая производительность для больших библиотек',
-'install_mysql_pros_2'          => 'Хорошо работает с одновременным доступом',
-'install_mysql_pros_3'          => 'Более масштабируема',
-'install_mysql_cons_1'          => 'Требует отдельного сервера БД',
-'install_mysql_cons_2'          => 'Сложнее в настройке',
-'install_db_recommendation'     => 'Рекомендация: SQLite для большинства пользователей, MySQL для библиотек с 10,000+ книг',
-'install_db_change_confirm'     => 'Изменение типа базы данных сбросит форму. Вы уверены?',
-
-'install_step4_no_config'           => 'Ошибка: данные подключения к БД не найдены. Пожалуйста, начните с шага 3.',
-'install_back_to_step3'             => 'Вернуться к шагу 3',
-'install_step4_dir_not_writable'    => 'Директория %s не доступна для записи',
-'install_step4_file_not_writable'   => 'Файл базы данных не доступен для записи',
-'install_step4_permission_problem'  => 'Проблема с правами доступа:',
-'install_step4_success'             => 'База данных успешно создана!',
-'install_step4_db_status'           => 'Статус базы данных',
-'install_step4_db_type'             => 'Тип БД:',
-'install_step4_db_file'             => 'Файл/имя БД:',
-'install_step4_not_specified'       => 'не указано',
-'install_step4_db_exists'            => 'База данных существует:',
-'install_step4_tables_exist'         => 'Таблицы существуют:',
-'install_step4_will_be_created'      => 'Будут созданы',
-'install_step4_tables_list'          => 'Таблицы, которые будут созданы',
-'install_step4_table_books'          => 'основная таблица книг',
-'install_step4_table_ratings'        => 'рейтинги',
-'install_step4_table_favorites'      => 'избранное',
-'install_step4_table_archives'       => 'информация об архивах',
-'install_step4_scanner_available'    => 'Сканер доступен',
-'install_step4_scanner_used'         => 'Сканер будет использован для создания таблиц. Версия: %s',
-'install_step4_scanner_not_available' => 'Сканер не найден. Таблицы будут созданы напрямую через PDO.',
-'install_step4_sqlite_permissions_title' => 'Права доступа для SQLite',
-'install_step4_sqlite_permissions_desc' => 'Для корректной работы SQLite файл базы данных и директория должны быть доступны для записи веб-серверу:',
-'install_step4_mysql_privileges_title' => 'Права MySQL',
-'install_step4_mysql_privileges_desc' => 'Убедитесь, что пользователь MySQL имеет права CREATE, ALTER, INSERT, UPDATE, DELETE, SELECT на базу данных.',
-'install_step4_create_btn'           => 'Создать базу данных',
-'install_step4_create_confirm'       => 'Будут созданы все таблицы. Существующие данные сохранятся. Продолжить?',
-'install_step4_creating'             => 'Создание базы данных...',
-'install_step4_continue'              => 'Продолжить (шаг 5 - настройка администратора)',
-'install_step4_ready'                 => 'База данных успешно создана! Можно переходить к следующему шагу.',
-
-'install_step5_desc'                => 'Настройка учетной записи для управления библиотекой',
-'install_step5_admin_data'          => 'Данные администратора',
-'install_step5_username'            => 'Имя пользователя',
-'install_step5_username_hint'       => 'Имя пользователя всегда "admin"',
-'install_step5_password'            => 'Пароль',
-'install_step5_password_hint'       => 'Минимум 6 символов',
-'install_step5_confirm'             => 'Подтверждение пароля',
-'install_step5_remember'            => 'Запомнить меня (сохранить хеш пароля в .env)',
-'install_step5_info_title'          => 'Важная информация',
-'install_step5_info_desc'           => 'После установки вы сможете изменить пароль в панели администратора. Храните пароль в надежном месте.',
-'install_step5_password_important'  => 'Безопасность пароля',
-'install_step5_password_important_desc' => 'Используйте надежный пароль, который вы не используете на других сайтах. Пароль хранится в виде защищенного хеша.',
-'install_step5_create_btn'          => 'Создать администратора',
-'install_step5_security_tips'       => 'Советы по безопасности пароля',
-'install_step5_tip_length'          => 'Длина имеет значение',
-'install_step5_tip_length_desc'     => 'Используйте минимум 8 символов, чем больше - тем лучше',
-'install_step5_tip_mix'             => 'Смешивайте',
-'install_step5_tip_mix_desc'        => 'Используйте заглавные, строчные буквы, цифры и символы',
-'install_step5_tip_unique'          => 'Будьте уникальны',
-'install_step5_tip_unique_desc'     => 'Не используйте пароли с других сайтов',
-'install_step5_password_strength'   => 'Сложность пароля:',
-'install_step5_password_weak'       => 'Слабый',
-'install_step5_password_medium'     => 'Средний',
-'install_step5_password_good'       => 'Хороший',
-'install_step5_password_strong'     => 'Сильный',
-'install_step5_passwords_match'     => 'Пароли совпадают',
-'install_step5_password_length_error' => 'Пароль должен быть не менее 6 символов',
-'install_step5_passwords_dont_match' => 'Пароли не совпадают',
-'install_step5_creating'            => 'Создание администратора...',
-'install_step5_success'             => 'Администратор успешно создан!',
-'install_step5_success_desc'        => 'Теперь вы можете войти в панель администратора с именем пользователя "admin" и указанным паролем.',
-'install_step5_continue'             => 'Перейти к завершению',
-
-'install_step6_desc'                => 'Ваша библиотека успешно установлена и готова к работе',
-'install_step6_tip_start_title'     => 'Начать просмотр',
-'install_step6_tip_start_desc'      => 'Перейдите в библиотеку и начните изучать свою коллекцию книг',
-'install_step6_tip_configure_title' => 'Настроить сканер',
-'install_step6_tip_configure_desc'  => 'Настройте сканер книг в панели администратора для добавления новых книг',
-'install_step6_tip_secure_title'    => 'Защитите сайт',
-'install_step6_tip_secure_desc'     => 'Не забудьте удалить директорию install для безопасности',
-'install_step6_resources'            => 'Дополнительные ресурсы',
-'install_step6_resource_opds'        => 'OPDS-каталог для приложений-читалок',
-'install_step6_resource_help'        => 'Помощь и документация',
-'install_step6_resource_help_alert'  => 'Документация доступна в вики проекта',
-'install_step6_resource_support'     => 'Поддержка',
-'install_step6_resource_support_alert' => 'Для получения поддержки посетите форум проекта',
-'install_step6_resource_github'      => 'Проект на GitHub',
-'install_step6_language'             => 'Язык установки',
-'install_step6_remove_reminder'      => 'Напоминание: Удалите директорию install для безопасности. Перейти в админ-панель сейчас?',
-
-'install_error_creating_db' => 'Ошибка создания базы данных',
+    'reader_fullscreen'        => 'Полноэкранный режим',
+    'reader_fb2_title'         => 'Читалка FB2',
+    'reader_epub_title'        => 'Читалка EPUB',
+    'reader_pdf_title'         => 'Читалка PDF',
+    'reader_font_decrease'     => 'Уменьшить шрифт',
+    'reader_font_increase'     => 'Увеличить шрифт',
+    'reader_prev_page'         => 'Предыдущая страница (←)',
+    'reader_next_page'         => 'Следующая страница (→)',
+    'reader_toggle_theme'      => 'Переключить тему',
+    'reader_settings'          => 'Настройки',
+    'reader_settings_title'    => 'Настройки читалки',
+    'reader_font_family'       => 'Шрифт',
+    'reader_font_default'      => 'По умолчанию',
+    'reader_font_serif'        => 'С засечками',
+    'reader_font_sans'         => 'Без засечек',
+    'reader_font_mono'         => 'Моноширинный',
+    'reader_line_height'       => 'Межстрочный интервал',
+    'reader_line_compact'      => 'Компактный',
+    'reader_line_normal'       => 'Обычный',
+    'reader_line_relaxed'      => 'Увеличенный',
+    'reader_line_double'       => 'Двойной',
+    'reader_margin'            => 'Отступ',
+    'reader_margin_none'       => 'Нет',
+    'reader_margin_small'      => 'Маленький',
+    'reader_margin_medium'     => 'Средний',
+    'reader_margin_large'      => 'Большой',
+    'reader_fit_to_width'     => 'По ширине',
+    'reader_reset_scale'      => 'Сбросить масштаб (0)',
 
 
-'install_error_connection' => 'Ошибка подключения',
-'install_error_dir_not_writable' => 'Директория %s не доступна для записи (права: %s)',
-'install_error_create_file' => 'Не удалось создать файл: %s',
-'install_error_file_not_writable' => 'Файл %s не доступен для записи (права: %s)',
-'install_error_no_config' => 'Конфигурация базы данных не найдена в сессии',
-'install_error_no_type' => 'Тип базы данных не указан',
-'install_mysql_success' => 'Подключение к MySQL успешно!',
-'install_db_exists' => 'База данных существует.',
-'install_sqlite_success' => 'SQLite база данных доступна для записи',
+    'security_warning_short'    => 'ВАЖНО!',
+    'security_warning_install'  => 'После установки удалите директорию %s или защитите её паролем.',
 
-'install_step4_permissions_info' => 'Права доступа к базе данных',
-'install_step4_permissions_desc' => 'Для корректной работы сканера файл базы данных должен быть доступен для записи. Установлены следующие права:',
-'install_step4_permissions_note' => 'Если сканер не может писать в базу, выполните эти команды в терминале',
+    'install_tip'                   => 'Совет:',
+    'install_scanner_found'         => '✅ Сканер найден (версия: %s)',
+    'install_current_paths'         => 'Текущие пути (из Config)',
+    'install_base_path'             => 'Базовый путь:',
+    'install_scanner_default'       => 'Путь к сканеру по умолчанию:',
+    'install_paths_note'            => 'Это текущие пути по умолчанию. Вы можете изменить их выше.',
+    'install_books_dir_required'     => 'Путь к директории с книгами обязателен',
+    'install_path_relative_warning'  => 'Путь выглядит как относительный. Вы уверены, что хотите использовать относительный путь?',
+    'debug_info'                    => 'Отладочная информация',
+    'install_mysql_warning'         => 'Убедитесь, что сервер базы данных запущен и учетные данные верны.',
+    'install_db_info'               => 'Информация о базах данных',
+    'install_sqlite_pros_1'         => 'Не требует отдельного сервера',
+    'install_sqlite_pros_2'         => 'Легко бэкапить (просто скопировать файл)',
+    'install_sqlite_pros_3'         => 'Хорошо для небольших и средних библиотек',
+    'install_sqlite_cons_1'         => 'Возможны проблемы с правами доступа',
+    'install_sqlite_cons_2'         => 'Не идеально для одновременной записи',
+    'install_mysql_pros_1'          => 'Лучшая производительность для больших библиотек',
+    'install_mysql_pros_2'          => 'Хорошо работает с одновременным доступом',
+    'install_mysql_pros_3'          => 'Более масштабируема',
+    'install_mysql_cons_1'          => 'Требует отдельного сервера БД',
+    'install_mysql_cons_2'          => 'Сложнее в настройке',
+    'install_db_recommendation'     => 'Рекомендация: SQLite для большинства пользователей, MySQL для библиотек с 10,000+ книг',
+    'install_db_change_confirm'     => 'Изменение типа базы данных сбросит форму. Вы уверены?',
 
-'install_dir_data'          => 'Директория базы данных',
-'install_dir_cache'         => 'Директория кэша',
-'install_dir_books'         => 'Директория книг',
-'install_dir_scanner'       => 'Директория сканера',
-'install_success_connection' => '✅ Подключение успешно! База данных настроена.',
-'install_success_db_created' => '✅ База данных успешно создана!',
-'install_success_admin_created' => '✅ Администратор успешно создан!',
-'install_success_complete'   => '✅ Установка завершена!',
-'install_step_not_found'     => 'Шаг не найден',
+    'install_step4_no_config'           => 'Ошибка: данные подключения к БД не найдены. Пожалуйста, начните с шага 3.',
+    'install_back_to_step3'             => 'Вернуться к шагу 3',
+    'install_step4_dir_not_writable'    => 'Директория %s не доступна для записи',
+    'install_step4_file_not_writable'   => 'Файл базы данных не доступен для записи',
+    'install_step4_permission_problem'  => 'Проблема с правами доступа:',
+    'install_step4_success'             => 'База данных успешно создана!',
+    'install_step4_db_status'           => 'Статус базы данных',
+    'install_step4_db_type'             => 'Тип БД:',
+    'install_step4_db_file'             => 'Файл/имя БД:',
+    'install_step4_not_specified'       => 'не указано',
+    'install_step4_db_exists'            => 'База данных существует:',
+    'install_step4_tables_exist'         => 'Таблицы существуют:',
+    'install_step4_will_be_created'      => 'Будут созданы',
+    'install_step4_tables_list'          => 'Таблицы, которые будут созданы',
+    'install_step4_table_books'          => 'основная таблица книг',
+    'install_step4_table_ratings'        => 'рейтинги',
+    'install_step4_table_favorites'      => 'избранное',
+    'install_step4_table_archives'       => 'информация об архивах',
+    'install_step4_scanner_available'    => 'Сканер доступен',
+    'install_step4_scanner_used'         => 'Сканер будет использован для создания таблиц. Версия: %s',
+    'install_step4_scanner_not_available' => 'Сканер не найден. Таблицы будут созданы напрямую через PDO.',
+    'install_step4_create_btn'           => 'Создать базу данных',
+    'install_step4_create_confirm'       => 'Будут созданы все таблицы. Существующие данные сохранятся. Продолжить?',
+    'install_step4_creating'             => 'Создание базы данных...',
+    'install_step4_continue'              => 'Продолжить (шаг 5 - настройка администратора)',
+    'install_step4_ready'                 => 'База данных успешно создана! Можно переходить к следующему шагу.',
+
+    'install_step5_desc'                => 'Настройка учетной записи для управления библиотекой',
+    'install_step5_admin_data'          => 'Данные администратора',
+    'install_step5_username'            => 'Имя пользователя',
+    'install_step5_username_hint'       => 'Имя пользователя всегда "admin"',
+    'install_step5_password'            => 'Пароль',
+    'install_step5_password_hint'       => 'Минимум 6 символов',
+    'install_step5_confirm'             => 'Подтверждение пароля',
+    'install_step5_remember'            => 'Запомнить меня (сохранить хеш пароля в .env)',
+    'install_step5_info_title'          => 'Важная информация',
+    'install_step5_info_desc'           => 'После установки вы сможете изменить пароль в панели администратора. Храните пароль в надежном месте.',
+    'install_step5_password_important'  => 'Безопасность пароля',
+    'install_step5_password_important_desc' => 'Используйте надежный пароль, который вы не используете на других сайтах. Пароль хранится в виде защищенного хеша.',
+    'install_step5_create_btn'          => 'Создать администратора',
+    'install_step5_security_tips'       => 'Советы по безопасности пароля',
+    'install_step5_tip_length'          => 'Длина имеет значение',
+    'install_step5_tip_length_desc'     => 'Используйте минимум 8 символов, чем больше - тем лучше',
+    'install_step5_tip_mix'             => 'Смешивайте',
+    'install_step5_tip_mix_desc'        => 'Используйте заглавные, строчные буквы, цифры и символы',
+    'install_step5_tip_unique'          => 'Будьте уникальны',
+    'install_step5_tip_unique_desc'     => 'Не используйте пароли с других сайтов',
+    'install_step5_password_strength'   => 'Сложность пароля:',
+    'install_step5_password_weak'       => 'Слабый',
+    'install_step5_password_medium'     => 'Средний',
+    'install_step5_password_good'       => 'Хороший',
+    'install_step5_password_strong'     => 'Сильный',
+    'install_step5_passwords_match'     => 'Пароли совпадают',
+    'install_step5_password_length_error' => 'Пароль должен быть не менее 6 символов',
+    'install_step5_passwords_dont_match' => 'Пароли не совпадают',
+    'install_step5_creating'            => 'Создание администратора...',
+    'install_step5_success'             => 'Администратор успешно создан!',
+    'install_step5_success_desc'        => 'Теперь вы можете войти в панель администратора с именем пользователя "admin" и указанным паролем.',
+    'install_step5_continue'             => 'Перейти к завершению',
+
+    'install_step6_desc'                => 'Ваша библиотека успешно установлена и готова к работе',
+    'install_step6_tip_start_title'     => 'Начать просмотр',
+    'install_step6_tip_start_desc'      => 'Перейдите в библиотеку и начните изучать свою коллекцию книг',
+    'install_step6_tip_configure_title' => 'Настроить сканер',
+    'install_step6_tip_configure_desc'  => 'Настройте сканер книг в панели администратора для добавления новых книг',
+    'install_step6_tip_secure_title'    => 'Защитите сайт',
+    'install_step6_tip_secure_desc'     => 'Не забудьте удалить директорию install для безопасности',
+    'install_step6_resources'            => 'Дополнительные ресурсы',
+    'install_step6_resource_opds'        => 'OPDS-каталог для приложений-читалок',
+    'install_step6_resource_help'        => 'Помощь и документация',
+    'install_step6_resource_help_alert'  => 'Документация доступна в вики проекта',
+    'install_step6_resource_support'     => 'Поддержка',
+    'install_step6_resource_github'      => 'Проект на GitHub',
+    'install_step6_language'             => 'Язык установки',
+    'install_step6_remove_reminder'      => 'Напоминание: Удалите директорию install для безопасности. Перейти в админ-панель сейчас?',
 
 
-'diagnose_title'            => '🔍 Диагностика SQLite',
-'diagnose_checking_path'    => 'Проверяемый путь',
-'diagnose_parameter'        => 'Параметр',
-'diagnose_value'            => 'Значение',
-'diagnose_status'           => 'Статус',
-'diagnose_current_user'     => 'Текущий пользователь PHP',
-'diagnose_effective_user'   => 'Эффективный пользователь',
-'diagnose_sapi'             => 'SAPI',
-'diagnose_webserver'        => 'Веб-сервер',
-'diagnose_command_line'     => 'Командная строка',
-'diagnose_web'              => 'Веб',
-'diagnose_root_warning'     => 'root (небезопасно)',
-'diagnose_path_check'       => 'Проверка путей',
-'diagnose_solutions'        => 'Возможные решения',
-'diagnose_solution_1'       => '1. Исправление прав через командную строку:',
-'diagnose_solution_2'       => '2. Если используете SELinux:',
-'diagnose_solution_3'       => '3. Альтернативный путь в домашней директории:',
-'diagnose_back_to_install'  => 'Вернуться к установке',
-'diagnose_permissions'      => 'права',
-'diagnose_owner'            => 'владелец',
-'diagnose_group'            => 'группа',
-'diagnose_readable'         => 'читается',
-'diagnose_not_readable'     => 'не читается',
-'diagnose_writable'         => 'записывается',
-'diagnose_not_writable'     => 'не записывается',
-'diagnose_accessible'       => 'доступна',
-'diagnose_not_accessible'   => 'не доступна',
 
-'install_step_1_title'      => 'Проверка директорий',
-'install_step_2_title'      => 'Настройка путей',
-'install_step_3_title'      => 'Настройка базы данных',
-'install_step_4_title'      => 'Создание базы данных',
-'install_step_5_title'      => 'Создание администратора',
-'install_step_6_title'      => 'Завершение установки',
 
-'install_config_file_header'        => 'Файл конфигурации библиотеки',
-'install_config_file_created'       => 'Создан %s',
-'install_config_saved'              => '✅ Конфигурация сохранена',
-'install_error'                     => '❌ Ошибка',
-'install_error_create_dir'          => 'Не удалось создать директорию',
-'install_directories_created'       => '✅ Директории созданы:',
-'install_errors'                    => '❌ Ошибки:',
-'install_error_fix_perms'           => 'Не удалось изменить права доступа',
-'install_permissions_fixed'         => '✅ Права доступа исправлены:',
-'install_error_password_empty'      => 'Пароль не может быть пустым',
-'install_error_passwords_dont_match' => 'Пароли не совпадают',
-'install_error_password_length'     => 'Пароль должен содержать не менее 6 символов',
-'install_admin_hash_comment'        => 'Хеш пароля администратора',
-'install_admin_saved'               => '✅ Пароль администратора сохранен',
-'install_paths_saved'               => '✅ Пути сохранены',
-'install_scanner_config_header'     => 'Файл конфигурации сканера',
-'install_scanner_config_created'    => 'Создан %s',
 
-'install_dir_data_desc'         => 'Директория базы данных',
-'install_dir_cache_desc'        => 'Директория кэша',
-'install_dir_books_desc'        => 'Директория книг',
-'install_dir_scanner_desc'      => 'Директория сканера',
-'install_dir_not_exists'        => 'Директория не существует',
-'install_dir_not_readable'      => 'Нет прав на чтение',
-'install_dir_not_writable'      => 'Нет прав на запись',
-'install_dir_not_executable'    => 'Нет прав на выполнение',
-'install_rec_create_dir'        => 'Создать директорию: %s',
-'install_rec_add_read'          => 'Добавить права на чтение: %s',
-'install_rec_add_write'         => 'Добавить права на запись: %s',
-'install_rec_add_execute'       => 'Добавить права на выполнение: %s',
-'install_rec_current_perms'     => 'Текущие права: %s (рекомендуется: 755 для директорий, 644 для файлов)',
+    'install_dir_data'          => 'Директория базы данных',
+    'install_dir_cache'         => 'Директория кэша',
+    'install_dir_books'         => 'Директория книг',
+    'install_dir_scanner'       => 'Директория сканера',
+    'install_success_connection' => '✅ Подключение успешно! База данных настроена.',
+    'install_success_db_created' => '✅ База данных успешно создана!',
+    'install_success_admin_created' => '✅ Администратор успешно создан!',
+    'install_success_complete'   => '✅ Установка завершена!',
+    'install_step_not_found'     => 'Шаг не найден',
 
+
+    'diagnose_title'            => '🔍 Диагностика SQLite',
+    'diagnose_checking_path'    => 'Проверяемый путь',
+    'diagnose_parameter'        => 'Параметр',
+    'diagnose_value'            => 'Значение',
+    'diagnose_status'           => 'Статус',
+    'diagnose_current_user'     => 'Текущий пользователь PHP',
+    'diagnose_effective_user'   => 'Эффективный пользователь',
+    'diagnose_sapi'             => 'SAPI',
+    'diagnose_webserver'        => 'Веб-сервер',
+    'diagnose_command_line'     => 'Командная строка',
+    'diagnose_web'              => 'Веб',
+    'diagnose_root_warning'     => 'root (небезопасно)',
+    'diagnose_path_check'       => 'Проверка путей',
+    'diagnose_solutions'        => 'Возможные решения',
+    'diagnose_solution_1'       => '1. Исправление прав через командную строку:',
+    'diagnose_solution_2'       => '2. Если используете SELinux:',
+    'diagnose_solution_3'       => '3. Альтернативный путь в домашней директории:',
+    'diagnose_back_to_install'  => 'Вернуться к установке',
+    'diagnose_permissions'      => 'права',
+    'diagnose_owner'            => 'владелец',
+    'diagnose_group'            => 'группа',
+    'diagnose_readable'         => 'читается',
+    'diagnose_not_readable'     => 'не читается',
+    'diagnose_writable'         => 'записывается',
+    'diagnose_not_writable'     => 'не записывается',
+    'diagnose_accessible'       => 'доступна',
+    'diagnose_not_accessible'   => 'не доступна',
+
+    'install_step_1_title'      => 'Проверка директорий',
+    'install_step_2_title'      => 'Настройка путей',
+    'install_step_3_title'      => 'Настройка базы данных',
+    'install_step_4_title'      => 'Создание базы данных',
+    'install_step_5_title'      => 'Создание администратора',
+    'install_step_6_title'      => 'Завершение установки',
+
+    'install_config_file_header'        => 'Файл конфигурации библиотеки',
+    'install_config_file_created'       => 'Создан %s',
+    'install_config_saved'              => '✅ Конфигурация сохранена',
+    'install_error'                     => '❌ Ошибка',
+    'install_error_create_dir'          => 'Не удалось создать директорию',
+    'install_directories_created'       => '✅ Директории созданы:',
+    'install_errors'                    => '❌ Ошибки:',
+    'install_error_fix_perms'           => 'Не удалось изменить права доступа',
+    'install_permissions_fixed'         => '✅ Права доступа исправлены:',
+    'install_error_password_empty'      => 'Пароль не может быть пустым',
+    'install_error_passwords_dont_match' => 'Пароли не совпадают',
+    'install_error_password_length'     => 'Пароль должен содержать не менее 6 символов',
+    'install_admin_hash_comment'        => 'Хеш пароля администратора',
+    'install_admin_saved'               => '✅ Пароль администратора сохранен',
+    'install_paths_saved'               => '✅ Пути сохранены',
+    'install_scanner_config_header'     => 'Файл конфигурации сканера',
+    'install_scanner_config_created'    => 'Создан %s',
+
+    'install_dir_data_desc'         => 'Директория базы данных',
+    'install_dir_cache_desc'        => 'Директория кэша',
+    'install_dir_books_desc'        => 'Директория книг',
+    'install_dir_scanner_desc'      => 'Директория сканера',
+    'install_dir_not_exists'        => 'Директория не существует',
+    'install_dir_not_readable'      => 'Нет прав на чтение',
+    'install_dir_not_writable'      => 'Нет прав на запись',
+    'install_dir_not_executable'    => 'Нет прав на выполнение',
+    'install_rec_create_dir'        => 'Создать директорию: %s',
+    'install_rec_add_read'          => 'Добавить права на чтение: %s',
+    'install_rec_add_write'         => 'Добавить права на запись: %s',
+    'install_rec_add_execute'       => 'Добавить права на выполнение: %s',
+    'install_rec_current_perms'     => 'Текущие права: %s (рекомендуется: 755 для директорий, 644 для файлов)',
+
+
+    // ============================================
+    // АДМИНИСТРАТИВНАЯ ПАНЕЛЬ
+    // ============================================
+
+    // --- Дашборд ---
+    'dashboard' => 'Дашборд',
+    'dashboard_recent_books' => 'Последние добавленные книги',
+    'dashboard_scanner_status' => 'Статус сканера',
+    'dashboard_system_info' => 'Информация о системе',
+    'dashboard_cache_stats' => 'Статистика кэша',
+    'dashboard_no_books' => 'Нет книг в библиотеке',
+    'dashboard_total_books' => 'Всего книг',
+    'dashboard_total_authors' => 'Всего авторов',
+    'dashboard_total_genres' => 'Всего жанров',
+    'dashboard_total_series' => 'Всего серий',
+
+    // --- Управление книгами ---
+    'admin_books_edit_success' => 'Книга успешно сохранена',
+    'admin_books_edit_error' => 'Ошибка при сохранении книги',
+    'admin_books_delete_success' => 'Книга удалена',
+    'admin_books_delete_error' => 'Ошибка при удалении книги',
+
+    // --- Сканер книг ---
+    'admin_scanner_log_cleared' => 'Лог очищен',
+    'admin_scanner_inpx_import_completed' => 'Импорт из INPX завершён',
+    'admin_scanner_inpx_not_found' => 'INPX файл не найден',
+
+    // --- База данных ---
+    'admin_db_backup_created' => 'Бэкап создан: %s (%s)',
+    'admin_db_backup_error' => 'Ошибка создания бэкапа: %s',
+    'admin_db_optimized' => 'База данных оптимизирована',
+    'admin_db_optimized_freed' => 'Освобождено: %s',
+    'admin_db_optimize_error' => 'Ошибка оптимизации: %s',
+    'admin_db_restore_error' => 'Ошибка восстановления: %s',
+    'admin_db_backup_deleted' => 'Бэкап удалён',
+    'admin_db_table_empty' => 'В таблице нет записей',
+    'admin_db_table_view' => 'Просмотр таблицы',
+    'admin_db_backup_confirm' => 'Создать бэкап базы данных?',
+    'admin_db_optimize_confirm' => 'Оптимизировать базу данных? Это может занять некоторое время.',
+
+    // --- Настройки ---
+    'admin_settings_saved' => 'Настройки успешно сохранены',
+
+    // --- Логи ---
+    'admin_logs_title' => 'Системные логи',
+    'admin_logs_empty' => 'Лог пуст',
+    'admin_logs_clear' => 'Очистить',
+    'admin_logs_clear_confirm' => 'Очистить лог?',
+    'admin_logs_download' => 'Скачать',
+
+    // --- Сообщения об ошибках ---
+    'admin_error_missing_params' => 'Отсутствуют обязательные параметры',
+    'admin_error_database' => 'Ошибка базы данных',
+
+
+    'admin_error_csrf_missing' => 'Ошибка безопасности: CSRF токен отсутствует',
+    'admin_error_csrf_invalid' => 'Ошибка безопасности: неверный CSRF токен',
+    'admin_error_access_denied' => 'Доступ запрещен',
+    'admin_template_not_found' => 'Шаблон не найден',
+    'admin_books_bulk_success' => 'Массовая операция выполнена',
+    'admin_books_bulk_error' => 'Ошибка при выполнении массовой операции',
+    'admin_db_backup_delete_error' => 'Не удалось удалить бэкап',
+    'admin_welcome_install' => 'Добро пожаловать! Для начала работы рекомендуем запустить сканер книг.',
+
+
+
+    // --- Кнопки и действия ---
+
+    // --- Статусы ---
+    'admin_status_error' => 'Ошибка',
+    'admin_status_active' => 'Активен',
+
+    // --- Подтверждения ---
+
+    'changing_language' => 'Смена языка...',
+
+    'admin_book_title_required' => 'Название книги обязательно для заполнения',
+    'admin_book_title_required_alert' => 'Пожалуйста, укажите название книги',
+    'admin_book_series_placeholder' => 'Например: Властелин колец',
+    'admin_book_series_num_placeholder' => 'Номер в серии',
+    'admin_book_year_placeholder' => 'Год издания',
+    'admin_book_lang_placeholder' => 'ru, en, fr...',
+    'admin_book_publisher_placeholder' => 'Издательство',
+    'admin_book_format_select' => 'Выберите формат',
+    'admin_book_description_placeholder' => 'Введите описание книги...',
+    'admin_book_year_invalid' => 'Год не может быть больше текущего',
+    'admin_book_year_negative' => 'Год не может быть отрицательным',
+
+    'admin_filter_year_placeholder' => 'Year',
+    'admin_bulk_genre_select' => 'Select genre',
+    'admin_bulk_year_placeholder' => 'Year',
+
+    'admin_bulk_select_error' => 'Please select an action',
+    'admin_bulk_no_selection' => 'Please select books',
+    'admin_bulk_delete_confirm' => 'Are you sure you want to delete %d books?',
+    'admin_bulk_genre_select_error' => 'Please select a genre',
+    'admin_bulk_genre_confirm' => 'Change genre to "%s" for selected books?',
+    'admin_bulk_year_invalid' => 'Please enter a valid year',
+    'admin_bulk_year_confirm' => 'Change year to %s for selected books?',
+
+    'admin_db_total_records' => 'Всего записей',
+    'admin_db_showing' => 'показаны',
+    'admin_db_no_data' => 'Нет данных',
+    'admin_db_load_error' => 'Ошибка загрузки данных',
+    'admin_db_empty' => '(пусто)',
+    'admin_db_show_full' => 'Показать полностью',
+    'admin_db_full_value' => 'Полное значение',
+    'admin_db_copy' => 'Копировать',
+    'admin_db_copied' => 'Скопировано!',
+    'admin_db_copy_error' => 'Не удалось скопировать',
+    'admin_db_first_page' => 'Первая страница',
+    'admin_db_prev_page' => 'Предыдущая страница',
+    'admin_db_next_page' => 'Следующая страница',
+    'admin_db_last_page' => 'Последняя страница',
+    'admin_db_page_info' => 'Страница %s из %s',
+    'admin_db_records_per_page' => 'по %s записей',
+    'admin_db_debug_info' => 'Отладочная информация',
+    'admin_db_debug_table' => 'Информация о таблице',
+    'admin_db_debug_rows' => 'Данные строк',
+    'admin_db_export_csv' => 'Экспорт в CSV',
+
+    'admin_status_yes' => 'Да',
+    'admin_status_no' => 'Нет',
+    // --- Таблицы ---
+    'admin_table_indexes_count' => 'Количество индексов',
+    'admin_index_name' => 'Имя индекса',
+    'admin_columns' => 'Колонки',
+    'admin_cache_raw_data' => 'Сырые данные кэша',
+
+    // --- Бэкапы ---
+    'admin_backup_actions' => 'Действия',
+
+    'settings_enabled' => 'Включено',
+    'settings_disabled' => 'Выключено',
+    'settings_testing' => 'Проверка...',
+    'settings_test_error' => 'Ошибка соединения',
+    'settings_saving' => 'Сохранение...',
+
+    // --- Поля настроек - Сайт ---
+    'settings_field_site_title' => 'Название сайта',
+    'settings_field_site_title_desc' => 'Отображается в заголовке страниц',
+    'settings_field_items_per_page' => 'Книг на странице',
+    'settings_field_items_per_page_desc' => 'Количество книг, отображаемых на одной странице',
+
+    // --- Поля настроек - OPDS ---
+    'settings_field_opds_title' => 'Название OPDS-каталога',
+    'settings_field_opds_title_desc' => 'Отображается в OPDS-ридерах',
+    'settings_field_opds_author' => 'Автор OPDS-каталога',
+    'settings_field_opds_author_desc' => 'Имя автора каталога',
+    'settings_field_opds_id' => 'OPDS ID',
+    'settings_field_opds_id_desc' => 'Постоянный идентификатор ленты; генерируется автоматически, менять не нужно',
+
+    // --- Поля настроек - Кэш ---
+    'settings_field_enable_cache' => 'Включить кэширование',
+    'settings_field_enable_cache_desc' => 'Общее включение/выключение кэширования',
+    'settings_field_use_apcu' => 'Использовать APCu',
+    'settings_field_use_apcu_desc' => 'Кэширование в оперативной памяти (быстрее)',
+    'settings_field_cache_ttl' => 'Время жизни кэша (сек)',
+    'settings_field_cache_ttl_desc' => 'Стандартное время хранения кэша',
+    'settings_field_page_cache' => 'Кэширование страниц',
+    'settings_field_page_cache_desc' => 'Кэшировать целиком готовые страницы',
+
+    // --- Поля настроек - База данных ---
+    'settings_field_db_type' => 'Тип базы данных',
+    'settings_field_db_type_desc' => 'Тип используемой базы данных',
+    'settings_field_db_host' => 'Хост MySQL',
+    'settings_field_db_host_desc' => 'Адрес сервера MySQL',
+    'settings_field_db_name' => 'Имя базы данных',
+    'settings_field_db_name_desc' => 'Название базы данных',
+    'settings_field_db_user' => 'Пользователь MySQL',
+    'settings_field_db_user_desc' => 'Имя пользователя',
+    'settings_field_db_pass' => 'Пароль MySQL',
+    'settings_field_db_pass_desc' => 'Пароль пользователя MySQL',
+    'settings_field_db_path' => 'Путь к SQLite базе',
+    'settings_field_db_path_desc' => 'Полный путь к файлу .db',
+
+    // --- Поля настроек - Пути ---
+    'settings_field_books_dir' => 'Директория с книгами',
+    'settings_field_books_dir_desc' => 'Путь к папке, где хранятся книги',
+    'settings_field_cache_dir' => 'Директория кэша',
+    'settings_field_cache_dir_desc' => 'Путь для хранения кэша',
+    'settings_field_cover_cache_dir' => 'Директория кэша обложек',
+    'settings_field_cover_cache_dir_desc' => 'Путь для хранения обложек',
+    'settings_field_scanner_path' => 'Путь к сканеру',
+    'settings_field_scanner_path_desc' => 'Полный путь к исполняемому файлу сканера',
+
+    // --- Поля настроек - Производительность ---
+    'settings_field_memory_limit' => 'Лимит памяти',
+    'settings_field_memory_limit_desc' => 'Максимальный объем памяти для скриптов',
+    'settings_field_max_search_results' => 'Макс. результатов поиска',
+    'settings_field_max_search_results_desc' => 'Ограничение количества результатов поиска',
+
+    // --- Поля настроек - Безопасность ---
+    'settings_field_admin_user' => 'Логин администратора',
+    'settings_field_admin_user_desc' => 'Имя пользователя для входа в админку',
+    'settings_field_admin_password' => 'Пароль администратора',
+    'settings_field_admin_password_desc' => 'Для смены пароля введите новый в поле ниже',
+    'settings_field_admin_allowed_ips' => 'Разрешённые IP',
+    'settings_field_admin_allowed_ips_desc' => 'IP-адреса или подсети (CIDR), с которых разрешён вход, через запятую. Пример: 127.0.0.1, 192.168.1.0/24',
+
+    'admin_settings_save_error' => 'Ошибка сохранения настроек',
+
+    'dashboard_php_version' => 'Версия PHP',
+    'dashboard_db_type' => 'Тип БД',
+    'dashboard_caching' => 'Кэширование',
+    'dashboard_enabled' => 'Включено',
+    'dashboard_disabled' => 'Выключено',
+    'dashboard_apcu' => 'APCu',
+    'dashboard_available' => 'Доступен',
+    'dashboard_unavailable' => 'Недоступен',
+    'dashboard_memory_limit' => 'Лимит памяти',
+    'dashboard_books_dir' => 'Директория книг',
+    'dashboard_scanner_running' => 'Сканер запущен',
+    'dashboard_scanner_ready' => 'Сканер готов к работе',
+    'dashboard_scanner_unavailable' => 'Сканер недоступен',
+
+    'admin_db_true' => 'Истина',
+    'admin_db_false' => 'Ложь',
+    'admin_db_copy_table' => 'Копировать таблицу',
+    'admin_db_copied_table' => 'Таблица скопирована',
+    'admin_db_search_table' => 'Поиск по таблице...',
+    'admin_db_table_empty_desc' => 'В этой таблице пока нет данных',
+
+    // --- Database Manager ---
+    'admin_db_writable_yes' => 'Да, доступна',
+    'admin_db_writable_no' => 'Нет, недоступна',
+    'admin_db_readable_yes' => 'Да, доступна',
+    'admin_db_readable_no' => 'Нет, недоступна',
+    'admin_db_backup_sqlite_created' => 'SQLite бэкап создан',
+    'admin_db_backup_mysql_created' => 'MySQL дамп создан',
+    'admin_db_backup_compressed' => 'Бэкап сжат',
+    'admin_db_backup_failed' => 'Ошибка создания бэкапа',
+    'admin_db_backup_source_not_found' => 'Исходный файл базы данных не найден',
+    'admin_db_backup_copy_failed' => 'Не удалось скопировать файл',
+    'admin_db_backup_create_failed' => 'Не удалось создать файл бэкапа',
+    'admin_db_restore_file_not_found' => 'Файл бэкапа не найден',
+    'admin_db_restore_failed' => 'Ошибка восстановления',
+    'admin_db_restore_copy_failed' => 'Не удалось скопировать файл',
+    'admin_db_restore_success' => 'База данных восстановлена из бэкапа',
+    'admin_db_optimize_success' => 'База данных оптимизирована',
+    'admin_db_optimize_failed' => 'Ошибка оптимизации',
+    'admin_db_integrity_ok' => 'Проверка целостности: OK',
+    'admin_db_integrity_error' => 'Проверка целостности: обнаружены проблемы',
+    'admin_db_integrity_warning' => 'Проверка целостности: есть предупреждения',
+    'admin_db_integrity_failed' => 'Ошибка проверки целостности',
+
+    // --- Book Manager ---
+    'admin_book_not_found' => 'Книга не найдена',
+    'admin_book_delete_error' => 'Ошибка при удалении книги',
+    'admin_bulk_success' => 'Операция выполнена для %d книг',
+    'admin_bulk_error' => 'Ошибка при выполнении массовой операции',
+
+    'log_system_initialized' => 'Системный лог инициализирован',
+    'log_cleared' => 'Лог-файл очищен',
+    'log_rotated' => 'Лог-файл ротирован (создан бэкап)',
+    'log_invalid_type' => 'Неверный тип лога',
+    'log_not_writable' => 'Лог-файл не доступен для записи',
+    'log_not_readable' => 'Лог-файл не доступен для чтения',
+    'log_clear_failed' => 'Не удалось очистить лог-файл',
+    'log_file_not_found' => 'Лог-файл не найден',
+    'log_type_php' => 'PHP лог',
+    'log_type_scanner' => 'Лог сканера',
+    'log_type_system' => 'Системный лог',
+
+    // --- Логи (админка) ---
+    'admin_logs_unknown' => 'неизвестно',
+    'admin_logs_file_not_found' => 'Файл лога не найден',
+    'admin_logs_total_entries' => 'Всего записей',
+    'admin_logs_errors' => 'Ошибки',
+    'admin_logs_warnings' => 'Предупреждения',
+    'admin_logs_success' => 'Успешно',
+    'admin_logs_last_lines' => 'Последние %d строк',
+    'admin_logs_clear_confirm_system' => 'Очистить системный лог? Это действие необратимо.',
+    'admin_logs_clear_confirm_scanner' => 'Очистить лог сканера? Это действие необратимо.',
+    'admin_logs_clear_confirm_php' => 'Очистить PHP лог? Это действие необратимо.',
+
+    // --- Время (форматирование) ---
+
+    'admin_error_invalid_table' => 'Недопустимое имя таблицы',
+    'admin_table_info_loaded' => 'Информация о таблице %s загружена',
+
+    // --- API Rating ---
+    'error_no_input' => 'Отсутствуют входные данные',
+    'error_invalid_json' => 'Неверный JSON',
+    'error_action_not_specified' => 'Действие не указано',
+    'error_csrf_missing' => 'CSRF токен отсутствует',
+    'error_csrf_invalid' => 'Неверный CSRF токен',
+    'error_missing_params' => 'Отсутствуют обязательные параметры',
+    'error_invalid_rating' => 'Оценка должна быть от 1 до 5',
+    'error_unknown_action' => 'Неизвестное действие',
+
+    'error_access_denied_direct' => 'Доступ запрещён. Прямые скачивания не разрешены.',
+    'error_access_denied_referer' => 'Доступ запрещён. Неверный источник запроса.',
+    'error_download_disabled' => 'Скачивание отключено администратором.',
+    'error_rate_limit' => 'Слишком много скачиваний. Пожалуйста, повторите позже.',
+    'error_too_many_login_attempts' => 'Слишком много неудачных попыток входа. Пожалуйста, попробуйте позже.',
+    'error_file_not_found' => 'Файл не найден',
+    'error_access_denied_path' => 'Доступ запрещён. Некорректный путь к файлу.',
+    'error_access_denied_archive' => 'Доступ запрещён. Некорректный путь к архиву.',
+    'error_invalid_path' => 'Доступ запрещён. Некорректный путь внутри архива.',
+    'error_archive_not_found' => 'Архив не найден',
+    'error_extract_failed' => 'Не удалось извлечь файл из архива',
+
+    'description_extracted' => 'Описание успешно извлечено',
+    'description_extract_failed' => 'Не удалось извлечь описание из файла',
+
+    'opds_series_not_available' => 'Навигация по сериям недоступна',
+    'opds_error' => 'Ошибка OPDS',
+
+
+    'error_unsupported_db_type' => 'Неподдерживаемый тип базы данных',
+    'error_db_connection' => 'Ошибка подключения к базе данных',
+    'error_db_query' => 'Ошибка выполнения запроса к базе данных',
+    'error_db_not_available' => 'База данных недоступна',
+
+    // --- Scanner Manager ---
+    'scanner_error_not_available' => 'Сканер недоступен по пути: %s',
+    'scanner_error_already_running' => 'Сканер уже запущен (PID: %s)',
+    'scanner_error_config_failed' => 'Не удалось создать конфигурационный файл сканера',
+    'scanner_error_not_executable' => 'Файл сканера не является исполняемым',
+    'scanner_error_not_running' => 'Сканер не запущен',
+    'scanner_error_clear_log' => 'Не удалось удалить лог-файл',
+    'scanner_log_started' => 'Сканирование запущено в режиме %s, PID: %s',
+    'scanner_log_completed' => 'Сканирование завершено (режим: %s, код возврата: %d)',
+    'scanner_log_stopped' => 'Сканер остановлен, PID: %s',
+    'scanner_log_created' => 'Лог-файл создан',
+    'scanner_started' => 'Сканер запущен в режиме %s',
+    'scanner_stopped' => 'Сканер остановлен',
+
+    // --- Cache ---
+    'cache_warning_apcu_not_available' => 'Предупреждение: APCu не доступен. Кэширование отключено.',
+    'cache_miss' => 'Cache miss: %s',
+    'cache_store' => 'Cache store: %s (TTL: %d сек)',
+    'cache_invalidated' => 'Cache: инвалидировано %d записей типа "%s"',
+    'cache_clear_error' => 'Cache: невозможно очистить кэш (APCu не доступен)',
+    'cache_enabled_status' => 'Кэширование включено (APCu)',
+    'cache_disabled_status' => 'Кэширование отключено или APCu недоступен',
+
+    // --- Page Cache ---
+    'page_cache_disabled' => 'PageCache: кэширование страниц отключено',
+    'page_cache_saved' => 'PageCache: сохранена страница с ключом %s',
+    'page_cache_invalidated_user' => 'PageCache: инвалидирован кэш для пользователя %s',
+    'page_cache_cleared' => 'PageCache: очищено %d страниц из кэша',
+    'page_cache_lang_cleared' => 'PageCache: очищено %d страниц для языка %s',
+
+    // --- Settings Validator ---
+    'validator_field_required' => 'Поле "%s" обязательно для заполнения',
+    'validator_field_must_be_number' => 'Поле "%s" должно быть числом',
+    'validator_field_min_value' => 'Поле "%s" должно быть не менее %d',
+    'validator_field_max_value' => 'Поле "%s" должно быть не более %d',
+    'validator_field_invalid_email' => 'Поле "%s" должно быть корректным email адресом',
+    'validator_field_invalid_url' => 'Поле "%s" должно быть корректным URL',
+    'validator_field_min_length' => 'Поле "%s" должно содержать не менее %d символов',
+    'validator_field_max_length' => 'Поле "%s" должно содержать не более %d символов',
+    'validator_field_invalid_format' => 'Поле "%s" имеет неверный формат',
+    'validator_field_invalid_ip_list' => 'Поле "%s" должно содержать IP-адреса или подсети (CIDR), разделённые запятой',
+    'validator_cannot_create_dir' => 'Не удалось создать директорию: %s',
+    'validator_dir_not_writable' => 'Директория не доступна для записи: %s',
+    'validator_dir_not_readable' => 'Директория не доступна для чтения: %s',
+    'validator_books_dir_required' => 'Путь к директории с книгами обязателен',
+    'validator_scanner_not_found' => 'Файл сканера не найден: %s',
+    'validator_scanner_not_executable' => 'Файл сканера не является исполняемым: %s',
+    'validator_cannot_write' => 'Нет прав на запись в директорию: %s',
+    'validator_unsupported_db_type' => 'Неподдерживаемый тип базы данных: %s',
+    'validator_db_connection_success' => 'Подключение к базе данных успешно!',
+    'validator_db_exists' => 'База данных существует.',
+    'validator_db_will_be_created' => 'База данных будет создана.',
+    'validator_sqlite_success' => 'SQLite база данных доступна для записи',
+    'validator_db_connection_error' => 'Ошибка подключения к базе данных',
+
+    'backup_error_create_dir' => 'Не удалось создать директорию для бэкапов: %s',
+    'backup_error_not_found' => 'Бэкап не найден: %s',
+    'backup_error_not_readable' => 'Файл бэкапа недоступен для чтения: %s',
+    'backup_error_restore_failed' => 'Не удалось восстановить из бэкапа: %s',
+    'backup_error_source_not_found' => 'Исходный файл не найден: %s',
+    'backup_error_source_not_readable' => 'Исходный файл недоступен для чтения: %s',
+    'backup_error_copy_failed' => 'Не удалось скопировать %s в %s',
+    'backup_error_delete' => 'Не удалось удалить бэкап: %s',
+    'backup_error_cant_check_space' => 'Не удалось проверить свободное место на диске',
+    'backup_created' => 'Создан бэкап: %s',
+    'backup_restored' => 'Восстановлен бэкап: %s -> %s',
+    'backup_deleted' => 'Удалён бэкап: %s',
+    'backup_cleanup_completed' => 'Очистка бэкапов завершена. Удалено: %d, оставлено: %d',
+
+    'book_helper_error_open_archive' => 'Не удалось открыть архив: %s',
+    'book_helper_error_file_not_found' => 'Файл не найден: %s',
+
+    // --- Database Checker ---
+    'db_checker_unsupported_type' => 'Неподдерживаемый тип базы данных: %s',
+    'db_checker_sqlite_file_not_found' => 'Файл SQLite базы данных не найден',
+    'db_checker_sqlite_file_not_found_path' => 'Файл SQLite базы данных не найден: %s',
+    'db_checker_sqlite_file_not_readable' => 'Файл SQLite базы данных недоступен для чтения',
+    'db_checker_sqlite_file_not_readable_path' => 'Файл SQLite базы данных недоступен для чтения: %s',
+    'db_checker_sqlite_error' => 'Ошибка SQLite',
+    'db_checker_mysql_db_not_exists' => 'База данных MySQL не существует',
+    'db_checker_mysql_db_not_exists_path' => 'База данных MySQL не существует: %s',
+    'db_checker_mysql_error' => 'Ошибка MySQL',
+    'db_checker_status_unavailable' => 'База данных недоступна',
+    'db_checker_status_tables_missing' => 'Таблицы не созданы',
+    'db_checker_status_ready' => 'Система готова к работе',
+    'db_checker_message_unavailable' => 'База данных недоступна. Проверьте настройки подключения.',
+    'db_checker_message_tables_missing' => 'База данных доступна, но таблицы не созданы. Запустите установщик.',
+    'db_checker_message_ready' => 'База данных настроена и готова к работе.',
+
+    // --- Env Manager ---
+    'env_manager_file_not_found' => 'Файл .env не найден',
+    'env_manager_not_writable' => 'Файл .env не доступен для записи',
+    'env_manager_cannot_create_dir' => 'Не удалось создать директорию: %s',
+    'env_manager_save_failed' => 'Не удалось сохранить файл .env',
+    'env_manager_saved' => 'Файл .env успешно сохранён',
+    'env_manager_header' => 'Файл конфигурации библиотеки',
+    'env_manager_generated' => 'Сгенерирован %s',
+    'env_manager_section_site' => 'НАСТРОЙКИ САЙТА',
+    'env_manager_section_opds' => 'НАСТРОЙКИ OPDS',
+    'env_manager_section_database' => 'НАСТРОЙКИ БАЗЫ ДАННЫХ',
+    'env_manager_section_cache' => 'НАСТРОЙКИ КЭША',
+    'env_manager_section_paths' => 'ПУТИ',
+    'env_manager_section_performance' => 'ПРОИЗВОДИТЕЛЬНОСТЬ',
+    'env_manager_section_security' => 'БЕЗОПАСНОСТЬ',
+    'env_manager_cannot_create_backup_dir' => 'Не удалось создать директорию для бэкапов: %s',
+    'env_manager_backup_failed' => 'Не удалось создать бэкап %s в %s',
+    'env_manager_backup_created' => 'Создан бэкап: %s',
+    'env_manager_backups_cleaned' => 'Очистка бэкапов: удалено %d, оставлено %d',
+    'env_manager_backup_not_found' => 'Бэкап не найден: %s',
+    'env_manager_restore_failed' => 'Не удалось восстановить из бэкапа: %s',
+    'env_manager_restored' => 'Восстановлен бэкап: %s',
+    'env_manager_already_exists' => 'Файл .env уже существует',
+
+    // --- OPDS ---
+    'opds_page' => 'Страница',
+    'opds_search_results' => 'Результаты поиска: %s',
+    'opds_no_results' => 'Книги по запросу "%s" не найдены',
+    'opds_try_different' => 'Попробуйте другие поисковые запросы',
+    'opds_search_error' => 'Ошибка поиска',
+    'opds_search_error_desc' => 'Ошибка при поиске "%s". Пожалуйста, попробуйте снова.',
+    'opds_browse_authors' => 'Обзор по авторам',
+    'opds_browse_all_authors' => 'Просмотр всех авторов',
+    'opds_books_by_author' => '%d книг автора %s',
+    'opds_books_by_author_title' => 'Книги автора %s',
+    'opds_browse_genres' => 'Обзор по жанрам',
+    'opds_browse_all_genres' => 'Просмотр всех жанров',
+    'opds_genres_in_category' => '%d жанров в категории %s',
+    'opds_all_genres' => 'Все жанры',
+    'opds_genres_category' => 'Жанры: %s',
+    'opds_books_in_genre' => '%d книг в жанре %s',
+    'opds_books_in_genre_title' => 'Книги в жанре %s',
+    'opds_books_in_series' => 'Книги в серии %s',
+    'opds_by_series' => 'По сериям',
+    'opds_series_books_count' => '%d книг',
+    'opds_series_missing' => 'В цикле не хватает томов: %s',
+    'opds_author_series' => 'Серии автора',
+    'opds_author_series_title' => 'Серии автора: %s',
+    'opds_author_series_desc' => 'Серии, в которых есть книги автора %s',
+    'opds_series_author_count' => '%d книг (у автора %d)',
+    'admin_series_title' => 'Серии книг',
+    'admin_series_stat_count' => 'Серий в базе',
+    'admin_series_stat_links' => 'Связей книга-серия',
+    'admin_series_tools' => 'Обслуживание индекса серий',
+    'admin_series_rebuild' => 'Перестроить индекс',
+    'admin_series_rebuild_confirm' => 'Перестроить индекс серий из полей книг? Существующие производные связи будут обновлены.',
+    'admin_series_rebuild_hint' => 'Индекс строится из полей series/series_number книг (производные связи, source=rebuild). Ручные и импортированные сканером связи не затрагиваются.',
+    'admin_series_rebuild_done' => 'Индекс перестроен: обработано книг %1$d, связей %2$d, всего серий %3$d.',
+    'admin_series_prune' => 'Удалить пустые серии',
+    'admin_series_prune_confirm' => 'Удалить серии без книг?',
+    'admin_series_prune_done' => 'Удалено пустых серий: %d.',
+    'admin_series_merge' => 'Объединить серии',
+    'admin_series_merge_confirm' => 'Объединить выбранные серии? Книги будут перенесены в целевую серию, исходные серии удалены.',
+    'admin_series_merge_target' => 'Целевая серия (ID)',
+    'admin_series_merge_sources' => 'Объединяемые серии (ID через запятую)',
+    'admin_series_merge_hint' => 'Кнопка «мишень» в таблице задаёт целевую серию, «плюс» — добавляет серию к списку объединяемых.',
+    'admin_series_merge_done' => 'Объединение завершено: перенесено связей %1$d, удалено серий %2$d.',
+    'admin_series_error' => 'Ошибка операции с сериями',
+    'admin_series_search_placeholder' => 'Поиск по названию серии...',
+    'admin_series_col_name' => 'Название',
+    'admin_series_col_books' => 'Книг',
+    'admin_series_set_target' => 'Сделать целевой',
+    'admin_series_add_source' => 'Добавить к объединяемым',
+    'admin_series_suggest_title' => 'Похожие серии (автоподбор)',
+    'admin_series_suggest_btn' => 'Найти похожие',
+    'admin_series_settings' => 'Настройки',
+    'admin_series_suggest_threshold' => 'Порог схожести:',
+    'admin_series_suggest_scanning' => 'Поиск похожих серий…',
+    'admin_series_suggest_error' => 'Ошибка поиска',
+    'admin_series_suggest_done' => 'Все найденные группы обработаны.',
+    'admin_series_suggest_intro' => 'Находит группы возможно дублирующихся серий (нормализация названий, вхождение слов, опечатки). Объединение выполняйте после проверки.',
+    'admin_series_suggest_truncated' => 'Время поиска истекло: показаны не все возможные дубликаты. Повысьте порог или повторите позже.',
+    'admin_series_suggest_prompt' => 'Нажмите «Найти похожие», чтобы построить список возможных дубликатов.',
+    'admin_series_suggest_empty' => 'Похожих серий не найдено — дубликатов, вероятно, нет.',
+    'admin_series_suggest_main' => 'Оставить (основная)',
+    'admin_series_suggest_others' => 'Присоединить',
+    'admin_series_suggest_sim' => 'мин. схожесть',
+    'admin_series_suggest_merge' => 'Объединить',
+    'admin_series_suggest_merge_confirm' => 'Объединить эти серии? Книги перейдут в основную серию, остальные будут удалены.',
+    'admin_series_group_hint' => 'Радиокнопкой выберите серию, в которую объединять, флажками — присоединяемые.',
+    'admin_series_merge_selected' => 'Объединить выбранные',
+    'admin_series_choose_main' => 'Выберите основную серию (радиокнопка).',
+    'admin_series_choose_at_least_one' => 'Отметьте хотя бы одну присоединяемую серию.',
+    'admin_series_merge_selected_confirm' => 'Объединить выбранные серии в основную? Книги перейдут в неё, присоединённые серии будут удалены.',
+    'admin_series_cover_title' => 'Обложка серии',
+    'admin_series_cover_series_id' => 'ID серии',
+    'admin_series_cover_book_id' => 'ID книги-обложки',
+    'admin_series_cover_btn' => 'Сохранить',
+    'admin_series_cover_clear' => 'сбросить (первая книга)',
+    'admin_series_cover_hint' => 'Книга должна входить в серию. Значение 0 сбрасывает обложку — тогда используется первая книга серии.',
+    'admin_series_cover_done' => 'Обложка серии обновлена.',
+
+    'admin_book_add_new' => 'Добавить книгу',
+    'admin_book_field_file' => 'Файл книги',
+    'admin_book_file_hint' => 'Поддерживаемые форматы: FB2, EPUB, PDF, TXT и ZIP (архив с одной книгой). Максимальный размер: 50 МБ.',
+    'admin_book_file_required' => 'Пожалуйста, выберите файл книги',
+    'admin_book_file_invalid' => 'Неподдерживаемый формат файла. Разрешены: FB2, EPUB, PDF, TXT, ZIP',
+    'admin_book_file_invalid_type' => 'Неподдерживаемый формат файла. Разрешены: %s',
+    'admin_book_file_too_large' => 'Файл слишком большой. Максимальный размер: %d МБ',
+    'admin_book_archive_invalid' => 'Не удалось открыть архив. Убедитесь, что это корректный ZIP-файл.',
+    'admin_book_archive_no_books' => 'В архиве не найдено файлов книг (FB2, EPUB, PDF, TXT).',
+    'admin_book_archive_multiple_books' => 'В архиве найдено несколько книг. Для импорта многокнижных архивов воспользуйтесь сканером.',
+    'admin_book_archive_read_error' => 'Не удалось прочитать файл книги из архива.',
+    'admin_book_upload_failed' => 'Ошибка при загрузке файла. Пожалуйста, попробуйте снова.',
+    'admin_book_cannot_create_dir' => 'Не удалось создать директорию: %s',
+    'admin_book_dir_not_writable' => 'Директория для книг недоступна для записи: %s',
+
+    'admin_book_file_invalid_mime' => 'Файл имеет неверный MIME-тип: %s. Убедитесь, что это действительно книга в правильном формате.',
+    'admin_book_upload_incomplete' => 'Файл загружен не полностью или повреждён. Пожалуйста, попробуйте снова.',
+
+    // Меню
+    'admin_library_backup' => 'Бэкап библиотеки',
+
+    // Бэкап библиотеки
+    'backup_library_info' => 'Информация о библиотеке',
+    'backup_library_size' => 'Размер библиотеки',
+    'backup_library_limit' => 'Лимит для бэкапа',
+    'backup_library_limit_desc' => 'максимум 1 ГБ',
+    'backup_library_status' => 'Статус',
+    'backup_library_can_backup' => 'Можно создать бэкап',
+    'backup_library_too_large_desc' => 'Размер библиотеки превышает 1 ГБ. Создание бэкапа недоступно.',
+    'backup_library_stats' => 'Статистика бэкапов',
+    'backup_library_backups_count' => 'Всего бэкапов',
+    'backup_library_backups_size' => 'Общий размер бэкапов',
+    'backup_library_free_space' => 'Свободно на диске',
+    'backup_library_create_btn' => 'Создать бэкап',
+    'backup_library_create_confirm' => 'Создать бэкап всей библиотеки? Это может занять некоторое время.',
+    'backup_library_backups_list' => 'Список бэкапов',
+    'backup_library_no_backups' => 'Нет сохранённых бэкапов',
+    'backup_library_no_backups_desc' => 'Нажмите "Создать бэкап", чтобы создать первую резервную копию.',
+    'backup_library_date' => 'Дата создания',
+    'backup_library_filename' => 'Имя файла',
+    'backup_library_books' => 'Книг',
+    'backup_library_actions' => 'Действия',
+    'backup_library_download' => 'Скачать',
+    'backup_library_restore' => 'Восстановить',
+    'backup_library_delete' => 'Удалить',
+    'backup_library_retention' => 'Хранится последних 5 бэкапов. Старые удаляются автоматически.',
+    'backup_library_restore_confirm' => 'Восстановление заменит ВСЕ файлы в директории книг. Текущие файлы будут удалены. Продолжить?',
+    'backup_library_delete_confirm' => 'Удалить бэкап %s?',
+
+    // Сообщения об ошибках
+    'backup_library_too_large' => 'Размер библиотеки превышает лимит. Создание бэкапа невозможно.',
+    'backup_library_cannot_create' => 'Не удалось создать архив для бэкапа.',
+    'backup_library_create_failed' => 'Не удалось создать бэкап.',
+    'backup_library_created' => 'Бэкап библиотеки успешно создан',
+    'backup_library_not_found' => 'Файл бэкапа не найден.',
+    'backup_library_cannot_open' => 'Не удалось открыть архив бэкапа.',
+    'backup_library_invalid' => 'Неверный формат бэкапа.',
+    'backup_library_restored' => 'Библиотека успешно восстановлена из бэкапа.',
+    'backup_library_deleted' => 'Бэкап удалён.',
+    'backup_library_delete_failed' => 'Не удалось удалить бэкап.',
+
+    'admin_scanner_version_unknown' => 'Неизвестна',
+    'admin_scanner_version_updated' => 'Версия сканера обновлена',
+    'admin_scanner_version_error' => 'Не удалось получить версию сканера',
+    'admin_scanner_refresh_version' => 'Обновить информацию о версии',
+    'admin_scanner_size' => 'Размер файла',
+    'admin_scanner_modified' => 'Изменён',
+    'admin_scanner_permissions' => 'Права доступа',
+    'admin_scanner_executable' => 'Исполняемый',
+    'admin_scanner_not_executable' => 'Не исполняемый',
+    'admin_scanner_started_at' => 'Сканер запущен',
+
+    'settings_field_opds_default_lang' => 'Язык OPDS по умолчанию',
+    'settings_field_opds_default_lang_desc' => 'Язык, который будет использоваться в OPDS-каталоге, если не указан параметр lang в URL. "Авто" — определяется из настроек сайта.',
+
+
+
+    'fb2_2_epub'	=>	'Конвертер FB2 → EPUB',
+    'fb2_2_epub_msg'	=>	'Конвертируйте эту книгу в формат EPUB для лучшей совместимости с устройствами',
+    'fb2_2_epub_btn'	=>	'Конвертировать в EPUB',
+    'fb2_2_epub_btn_download'	=>	'Скачать EPUB',
+    'fb2_2_epub_msg_script_1'	=>	'Эта книга не в формате FB2',
+    'fb2_2_epub_msg_script_2'	=>	'Не удалось загрузить книгу',
+    'fb2_2_epub_msg_script_3'	=>	'Книга загружена, начинаю конвертацию...',
+    'fb2_2_epub_msg_script_4'	=>	'Конвертация завершена!',
+    'fb2_2_epub_msg_script_5'	=>	'Конвертировать в EPUB',
+
+    'search_to_notes' => 'Поиск по заметкам...',
+    'search_notes' => 'Поиск',
+
+    'bookmarks' => 'Закладки',
+    'notes_and_quotes' => 'Заметки и цитаты',
+    'filter_by_type' => 'Тип',
+    'sort_by' => 'Сортировка',
+    'sort_newest' => 'Сначала новые',
+    'sort_oldest' => 'Сначала старые',
+    'sort_by_page' => 'По страницам',
+    'sort_by_book' => 'По книгам',
+    'books_with_notes' => 'Книги с заметками',
+    'filter_apply' => 'Применить',
+    'no_notes' => 'Нет заметок и цитат',
+
+    'no_notes_desc' => 'Добавляйте заметки, цитаты и подсветки во время чтения книг.',
+
+    'book_marks'		=> 'Закладки',
+    'last_read'	=>	'Последнее прочитанное',
+    'no_name_book'	=>	'Без названия',
+    'incognito'	=>	'Неизвестен',
+    'restore_read'	=>	'Продолжить чтение',
+    'no_bookmarks1'	=>	'У вас пока нет закладок.',
+    'no_bookmarks2'	=>	'Добавляйте их во время чтения книг.',
+    'delete_bookmark'	=>	'Удалить?',
+    'bookmark_read'	=>	'Читать',
+
+    'read_book'	=>	'● Читаем',
+    'save_bookmark'	=>	'✓ Сохранено',
+    'bookmark_add'	=>	'Закладка добавлена',
+    'bookmark_name'	=>	'Введите название закладки:',
+    'bookmark_error'	=>	'Ошибка: ',
+    'bookmark_msg'	=>	'Произошла ошибка при добавлении закладки',
+    'read_book_pause'	=>	'○ Пауза',
+    'bookmark_error_'	=>	'✗ Ошибка',
+
+    'read_finished'	=>	'Прочитано',
+    'mark_as_read'	=>	'Отметить как прочитанное',
+    'mark_as_unread'	=>	'Снять отметку «Прочитано»',
+
+    'read_books'	=>	'Прочитанное',
+    'read_finished_on'	=>	'Завершено',
+    'no_read_books'	=>	'У вас пока нет прочитанных книг.',
+    'no_read_books_desc'	=>	'Дочитайте книгу до конца — она появится здесь.',
+
+
+    'notes_all' => 'Все',
+    'notes_c' => '💬 Цитаты',
+    'notes_z' => '📝 Заметки',
+    'notes_color' => '🖍 Подсветки',
+
+    'quote_q' => 'Цитата',
+    'note_q' => 'Заметка',
+    'highlight_q' => 'Подсветка',
+
+    // ============================================
+    // СТРАНИЦА "О ПРОГРАММЕ"
+    // ============================================
+
+    'about_title' => 'О программе',
+    'about_overview' => 'Обзор',
+    'about_changelog' => 'История версий',
+    'about_system' => 'Система',
+    'about_credits' => 'Благодарности',
+    'about_version' => 'Версия',
+    'about_author' => 'Автор',
+    'about_license' => 'Лицензия',
+    'about_website' => 'Сайт',
+    'about_description' => 'Little OPDS - это легковесная домашняя библиотека с поддержкой OPDS, встроенной читалкой, системой заметок и цитат. Позволяет организовать коллекцию книг в форматах FB2, EPUB, PDF с удобным поиском и каталогизацией. Комплексное решение состящее из сканера (написанного на чистом C) и фронтенда (PHP+JavaScript+CSS)',
+    'about_statistics' => 'Статистика библиотеки',
+    'about_quick_actions' => 'Быстрые действия',
+    'about_environment' => 'Окружение',
+    'about_php_version' => 'Версия PHP',
+    'about_db_type' => 'Тип БД',
+    'about_cache' => 'Кэширование',
+    'about_apcu' => 'APCu',
+    'about_server' => 'Веб-сервер',
+    'about_requirements' => 'Системные требования',
+    'about_php_requirements' => 'Требования к PHP',
+    'about_extensions' => 'Расширения PHP',
+    'about_permissions' => 'Права доступа',
+    'about_books_dir' => 'Директория книг',
+    'about_cache_dir' => 'Директория кэша',
+    'about_cover_dir' => 'Директория обложек',
+    'about_php_settings' => 'Настройки PHP',
+    'about_memory_limit' => 'Лимит памяти',
+    'about_upload_max' => 'Макс. размер загрузки',
+    'about_post_max' => 'Макс. размер POST',
+    'about_max_execution' => 'Макс. время выполнения',
+    'about_required' => 'требуется',
+    'about_development_team' => 'Команда разработчиков',
+    'about_libraries' => 'Используемые библиотеки',
+    'about_thanks' => 'Благодарности',
+    'about_support' => 'Поддержка',
+    'about_support_text' => 'Если у вас есть вопросы или предложения, вы можете связаться с разработчиками или открыть issue на GitHub.',
+    'about_github' => 'GitHub проекта',
+    'about_gitflic'      => 'Проект на GitFlic',
+    'about_contact' => 'Связаться по email',
+    'about_no_changelog' => 'История версий пока не доступна.',
+    'writable' => 'Доступна для записи',
+    'not_writable' => 'Недоступна для записи',
+
+
+    // ============================================
+    // ДЕДУПЛИКАЦИЯ АВТОРОВ
+    // ============================================
+
+    'author_deduplicate_title' => 'Дедупликация авторов',
+    'author_deduplicate_author' => 'Автор',
+    'author_deduplicate_total_authors' => 'Всего уникальных авторов',
+    'author_deduplicate_merged' => 'Объединено книг',
+    'author_deduplicate_settings' => 'Настройки поиска',
+    'author_deduplicate_threshold' => 'Порог схожести',
+    'author_deduplicate_scan' => 'Найти дубликаты',
+    'author_deduplicate_main' => 'Основной',
+    'author_deduplicate_merge' => 'Объединить',
+    'author_deduplicate_history' => 'История объединений',
+    'author_deduplicate_from' => 'Было',
+    'author_deduplicate_to' => 'Стало',
+    'author_deduplicate_auto_success' => 'Автоматически объединено %d книг в %d группах',
+    'author_deduplicate_auto_error' => 'Ошибка при автоматическом объединении',
+    'author_deduplicate_processed' => 'Обработано авторов',
+    'author_deduplicate_batch' => 'Размер партии',
+    'author_deduplicate_search' => 'Поиск автора',
+    'author_deduplicate_search_placeholder' => 'Введите имя автора...',
+    'author_deduplicate_start_scan' => 'Начать сканирование',
+    'author_deduplicate_authors_list' => 'Список авторов',
+    'author_deduplicate_ready' => 'Готово',
+    'author_deduplicate_processing' => 'Обработка...',
+    'author_deduplicate_start_hint' => 'Нажмите "Начать сканирование" для поиска дубликатов или используйте поиск',
+    'author_deduplicate_similar' => 'Похожие авторы',
+    'author_deduplicate_merge_confirm_title' => 'Подтверждение объединения',
+    'author_deduplicate_merge_confirm_text' => 'Вы уверены, что хотите объединить следующих авторов?',
+    'author_deduplicate_merge_warning' => 'Это действие необратимо! Все книги будут перенесены к основному автору.',
+    'author_deduplicate_find' => ' Найти похожих',
+    'author_deduplicate_author_find' => ' Авторы не найдены',
+    'author_deduplicate_not_result_find' => ' Нет результатов поиска',
+    'author_deduplicate_no_matches_found' => ' Совпадений не найдено',
+    'author_deduplicate_found' => 'Найдено',
+    'author_deduplicate_merge2' => 'дубликатов. Выполните объединение вручную',
+    'author_deduplicate_merge3' => 'Объединение',
+    'author_deduplicate_scan_Done' => 'Готово!',
+    'author_deduplicate_not_found' => 'Дубликатов не найдено!',
+    'author_deduplicate_merge_bath' => 'Выберите вариант для объединения',
+
+    'stats_by_date' => 'Добавление по датам',
+    'date' => 'Дата',
+    'count' => 'Количество',
+    'stats_no_data_daily' => 'Нет данных по датам',
+    'last_update' => 'Последнее обновление:',
+
+    'opds_sort_new'       => 'По дате добавления',
+    'opds_sort_title'     => 'По названию',
+    'opds_sort_author'    => 'По автору',
+    'opds_facet_sort'     => 'Сортировка',
+    'opds_facet_language' => 'Язык',
+    'opds_facet_format'   => 'Формат',
+    'opds_facet_genre'    => 'Жанры',
+
+    'continue_reading' => 'Продолжить чтение',
+    'sort_by_title' => 'По названию',
+    'sort_by_author' => 'По автору',
+    'grid_view' => 'Плитка',
+    'list_view' => 'Список',
+    'search_placeholder' => 'Поиск книг...',
+    'show_more' => 'Показать ещё',
+    'all_books_loaded' => 'Все книги загружены',
+    'error_loading'   => 'Ошибка загрузки',
+    'switch_theme' => 'Переключить тему',
+
+
+    'filter_reset' => 'Сбросить фильтр',
+    'books' => 'книг',
+    'yes' => 'Да',
+    'no' => 'Нет',
+
+    'settings_field_fts_enabled' => 'Полнотекстовый поиск (FTS)',
+    'settings_field_fts_enabled_desc' => 'Использовать полнотекстовый поиск для SQLite. Ускоряет поиск, но требует больше дискового пространства.',
+    'settings_field_allow_download' => 'Разрешить скачивание',
+    'settings_field_allow_download_desc' => 'Показывать кнопки скачивания книг и разрешать скачивание избранного архивом. При отключении книги можно только читать онлайн.',
+    'search_fts_enabled' => 'Полнотекстовый поиск включён',
+    'search_fts_disabled' => 'Полнотекстовый поиск выключен',
+
+    'show_all_results' => 'Показать все результаты',
+
+    'identifier_not_found' => 'Не найден идентификатор устройства. Пожалуйста, обновите страницу.',
+
+    'select_encoding' => 'Выберите кодировку:',
+    'auto_detection' => 'Автоопределение',
+
+    'highlight_yellow' => 'Жёлтый',
+    'highlight_green' => 'Зелёный',
+    'highlight_blue' => 'Синий',
+    'highlight_pink' => 'Розовый',
+    'highlight_orange' => 'Оранжевый',
+    'highlight_search_book' => 'Искать в книге',
+    'highlight_copy' => 'Копировать',
+    'highlighting_applied' => '🖍 Подсветка применена!',
+    'failed_highlighting' => 'Не удалось применить подсветку',
+    'text_copied' => 'Текст скопирован!',
+    'enter_note' => 'Введите заметку:',
+    'note_added' => '📝  Заметка добавлена!',
+    'quote_saved' => '💬 Цитата сохранена!',
+    'delete_note' => 'Удалить эту заметку?',
+    'note_deleted' => 'Заметка удалена',
+    'no_notes_book' => 'Нет заметок для этой книги',
+    'highlight_note' => 'Выделите текст и добавьте заметку',
+    'loading_error' => 'Ошибка загрузки',
 
 // ============================================
-// АДМИНИСТРАТИВНАЯ ПАНЕЛЬ
+// ДЕДУПЛИКАЦИЯ КНИГ
 // ============================================
 
-// --- Дашборд ---
-'dashboard' => 'Дашборд',
-'dashboard_welcome' => 'Добро пожаловать в панель управления',
-'dashboard_stats' => 'Статистика системы',
-'dashboard_recent_books' => 'Последние добавленные книги',
-'dashboard_scanner_status' => 'Статус сканера',
-'dashboard_system_info' => 'Информация о системе',
-'dashboard_cache_stats' => 'Статистика кэша',
-'dashboard_quick_actions' => 'Быстрые действия',
-'dashboard_no_books' => 'Нет книг в библиотеке',
-'dashboard_total_books' => 'Всего книг',
-'dashboard_total_authors' => 'Всего авторов',
-'dashboard_total_genres' => 'Всего жанров',
-'dashboard_total_series' => 'Всего серий',
-
-// --- Управление книгами ---
-'admin_books_edit' => 'Редактирование книги',
-'admin_books_add' => 'Добавление книги',
-'admin_books_delete_confirm' => 'Вы уверены, что хотите удалить книгу "%s"?',
-'admin_books_bulk_delete_confirm' => 'Вы уверены, что хотите удалить %d книг?',
-'admin_books_no_results' => 'Книги не найдены',
-'admin_books_select_action' => 'Выберите действие',
-'admin_books_apply_bulk' => 'Применить к выбранным',
-'admin_books_loading' => 'Загрузка...',
-'admin_books_edit_success' => 'Книга успешно сохранена',
-'admin_books_edit_error' => 'Ошибка при сохранении книги',
-'admin_books_delete_success' => 'Книга удалена',
-'admin_books_delete_error' => 'Ошибка при удалении книги',
-
-// --- Сканер книг ---
-'admin_scanner_started' => 'Сканирование запущено',
-'admin_scanner_stopped' => 'Сканирование остановлено',
-'admin_scanner_already_running' => 'Сканер уже запущен (PID: %s)',
-'admin_scanner_not_available' => 'Сканер не доступен по пути: %s',
-'admin_scanner_log_cleared' => 'Лог очищен',
-'admin_scanner_inpx_import_started' => 'Импорт из INPX запущен',
-'admin_scanner_inpx_import_completed' => 'Импорт из INPX завершён',
-'admin_scanner_inpx_not_found' => 'INPX файл не найден',
-'admin_scanner_stats' => 'Статистика сканера',
-'admin_scanner_last_scan' => 'Последнее сканирование',
-'admin_scanner_total_scans' => 'Всего сканирований',
-'admin_scanner_files_found' => 'файлов найдено',
-'admin_scanner_log_auto_update' => 'Лог обновляется автоматически',
-'admin_scanner_refresh' => 'Обновить статус',
-
-// --- База данных ---
-'admin_db_connection_error' => 'Ошибка подключения к базе данных',
-'admin_db_backup_created' => 'Бэкап создан: %s (%s)',
-'admin_db_backup_error' => 'Ошибка создания бэкапа: %s',
-'admin_db_optimized' => 'База данных оптимизирована',
-'admin_db_optimized_freed' => 'Освобождено: %s',
-'admin_db_optimize_error' => 'Ошибка оптимизации: %s',
-'admin_db_restore_error' => 'Ошибка восстановления: %s',
-'admin_db_backup_deleted' => 'Бэкап удалён',
-'admin_db_table_empty' => 'В таблице нет записей',
-'admin_db_table_view' => 'Просмотр таблицы',
-'admin_db_backup_confirm' => 'Создать бэкап базы данных?',
-'admin_db_optimize_confirm' => 'Оптимизировать базу данных? Это может занять некоторое время.',
-'admin_db_restore_confirm' => 'Восстановить базу данных из бэкапа %s? Текущая база будет заменена.',
-
-// --- Настройки ---
-'admin_settings_saved' => 'Настройки успешно сохранены',
-'admin_settings_db_test_success' => 'Подключение к базе данных успешно',
-'admin_settings_db_test_error' => 'Ошибка подключения: %s',
-'admin_settings_config_restored' => 'Конфигурация восстановлена из бэкапа',
-'admin_settings_config_restore_error' => 'Ошибка восстановления: %s',
-'admin_settings_paths_info' => 'Текущие активные пути',
-'admin_settings_path_books' => 'Директория книг',
-'admin_settings_path_cache' => 'Директория кэша',
-'admin_settings_path_covers' => 'Директория обложек',
-'admin_settings_path_scanner' => 'Путь к сканеру',
-'admin_settings_db_type_current' => 'Тип БД',
-'admin_settings_caching_status' => 'Кэширование',
-'admin_settings_not_defined' => 'не определено',
-'admin_settings_enabled' => 'Включено',
-'admin_settings_disabled' => 'Выключено',
-'admin_settings_change_db_warning' => 'Изменение типа базы данных может сделать сайт недоступным, если новая БД не настроена. Продолжить?',
-
-// --- Логи ---
-'admin_logs_title' => 'Системные логи',
-'admin_logs_php' => 'Лог PHP',
-'admin_logs_scanner' => 'Лог сканера',
-'admin_logs_system' => 'Системный лог',
-'admin_logs_empty' => 'Лог пуст',
-'admin_logs_file_size' => 'Размер файла',
-'admin_logs_clear' => 'Очистить',
-'admin_logs_clear_confirm' => 'Очистить лог?',
-'admin_logs_download' => 'Скачать',
-'admin_logs_refresh' => 'Обновить',
-
-// --- Сообщения об ошибках ---
-'admin_error_unknown' => 'Неизвестная ошибка',
-'admin_error_permission' => 'Недостаточно прав',
-'admin_error_invalid_request' => 'Неверный запрос',
-'admin_error_missing_params' => 'Отсутствуют обязательные параметры',
-'admin_error_database' => 'Ошибка базы данных',
-'admin_error_scanner' => 'Ошибка сканера',
-'admin_error_config' => 'Ошибка конфигурации',
-
-
-'admin_error_csrf_missing' => 'Ошибка безопасности: CSRF токен отсутствует',
-'admin_error_csrf_invalid' => 'Ошибка безопасности: неверный CSRF токен',
-'admin_error_access_denied' => 'Доступ запрещен',
-'admin_template_not_found' => 'Шаблон не найден',
-'admin_books_bulk_success' => 'Массовая операция выполнена',
-'admin_books_bulk_error' => 'Ошибка при выполнении массовой операции',
-'admin_db_backup_delete_error' => 'Не удалось удалить бэкап',
-'admin_welcome_install' => 'Добро пожаловать! Для начала работы рекомендуем запустить сканер книг.',
-
-
-
-// --- Кнопки и действия ---
-'admin_btn_save' => 'Сохранить',
-'admin_btn_cancel' => 'Отмена',
-'admin_btn_delete' => 'Удалить',
-'admin_btn_edit' => 'Редактировать',
-'admin_btn_view' => 'Просмотр',
-'admin_btn_backup' => 'Создать бэкап',
-'admin_btn_restore' => 'Восстановить',
-'admin_btn_optimize' => 'Оптимизировать',
-'admin_btn_check' => 'Проверить',
-'admin_btn_clear' => 'Очистить',
-'admin_btn_start' => 'Запустить',
-'admin_btn_stop' => 'Остановить',
-'admin_btn_refresh' => 'Обновить',
-'admin_btn_apply' => 'Применить',
-'admin_btn_reset' => 'Сбросить',
-'admin_btn_import' => 'Импорт',
-'admin_btn_export' => 'Экспорт',
-
-// --- Статусы ---
-'admin_status_ok' => 'OK',
-'admin_status_error' => 'Ошибка',
-'admin_status_warning' => 'Предупреждение',
-'admin_status_running' => 'Запущен',
-'admin_status_stopped' => 'Остановлен',
-'admin_status_available' => 'Доступен',
-'admin_status_unavailable' => 'Недоступен',
-'admin_status_enabled' => 'Включён',
-'admin_status_disabled' => 'Отключён',
-'admin_status_active' => 'Активен',
-'admin_status_inactive' => 'Неактивен',
-
-// --- Подтверждения ---
-'admin_confirm_delete' => 'Вы уверены, что хотите удалить?',
-'admin_confirm_stop_scanner' => 'Остановить сканирование?',
-'admin_confirm_clear_log' => 'Очистить лог-файл?',
-'admin_confirm_restore_config' => 'Восстановить конфигурацию из бэкапа %s?',
-'admin_confirm_delete_backup' => 'Удалить бэкап %s?',
-
-'changing_language' => 'Смена языка...',
-
-'admin_book_title_required' => 'Название книги обязательно для заполнения',
-'admin_book_title_required_alert' => 'Пожалуйста, укажите название книги',
-'admin_book_series_placeholder' => 'Например: Властелин колец',
-'admin_book_series_num_placeholder' => 'Номер в серии',
-'admin_book_year_placeholder' => 'Год издания',
-'admin_book_lang_placeholder' => 'ru, en, fr...',
-'admin_book_lang_hint' => 'Код языка (ISO 639-1)',
-'admin_book_publisher_placeholder' => 'Издательство',
-'admin_book_format_select' => 'Выберите формат',
-'admin_book_description_placeholder' => 'Введите описание книги...',
-'admin_book_description_hint' => 'Поддерживается обычный текст. HTML теги не поддерживаются.',
-'admin_book_year_invalid' => 'Год не может быть больше текущего',
-'admin_book_year_negative' => 'Год не может быть отрицательным',
-'admin_saving' => 'Сохранение...',
-'admin_book_field_title_required' => 'Название *',
-
-'admin_filter_year_placeholder' => 'Year',
-'admin_bulk_genre_select' => 'Select genre',
-'admin_bulk_year_placeholder' => 'Year',
-
-'admin_bulk_select_error' => 'Please select an action',
-'admin_bulk_no_selection' => 'Please select books',
-'admin_bulk_delete_confirm' => 'Are you sure you want to delete %d books?',
-'admin_bulk_genre_select_error' => 'Please select a genre',
-'admin_bulk_genre_confirm' => 'Change genre to "%s" for selected books?',
-'admin_bulk_year_invalid' => 'Please enter a valid year',
-'admin_bulk_year_confirm' => 'Change year to %s for selected books?',
-
-'admin_db_total_records' => 'Всего записей',
-'admin_db_showing' => 'показаны',
-'admin_db_no_data' => 'Нет данных',
-'admin_db_load_error' => 'Ошибка загрузки данных',
-'admin_db_empty' => '(пусто)',
-'admin_db_show_full' => 'Показать полностью',
-'admin_db_full_value' => 'Полное значение',
-'admin_db_copy' => 'Копировать',
-'admin_db_copied' => 'Скопировано!',
-'admin_db_copy_error' => 'Не удалось скопировать',
-'admin_db_first_page' => 'Первая страница',
-'admin_db_prev_page' => 'Предыдущая страница',
-'admin_db_next_page' => 'Следующая страница',
-'admin_db_last_page' => 'Последняя страница',
-'admin_db_page_info' => 'Страница %s из %s',
-'admin_db_records_per_page' => 'по %s записей',
-'admin_db_debug_info' => 'Отладочная информация',
-'admin_db_debug_table' => 'Информация о таблице',
-'admin_db_debug_rows' => 'Данные строк',
-'admin_db_export_csv' => 'Экспорт в CSV',
-
-'admin_status_yes' => 'Да',
-'admin_status_no' => 'Нет',
-// --- Таблицы ---
-'admin_table_indexes_count' => 'Количество индексов',
-'admin_index_name' => 'Имя индекса',
-'admin_columns' => 'Колонки',
-'admin_cache_raw_data' => 'Сырые данные кэша',
-
-// --- Бэкапы ---
-'admin_backup_actions' => 'Действия',
-
-'settings_enabled' => 'Включено',
-'settings_disabled' => 'Выключено',
-'settings_testing' => 'Проверка...',
-'settings_test_error' => 'Ошибка соединения',
-'settings_saving' => 'Сохранение...',
-
-// --- Поля настроек - Сайт ---
-'settings_field_site_title' => 'Название сайта',
-'settings_field_site_title_desc' => 'Отображается в заголовке страниц',
-'settings_field_items_per_page' => 'Книг на странице',
-'settings_field_items_per_page_desc' => 'Количество книг, отображаемых на одной странице',
-
-// --- Поля настроек - OPDS ---
-'settings_field_opds_title' => 'Название OPDS-каталога',
-'settings_field_opds_title_desc' => 'Отображается в OPDS-ридерах',
-'settings_field_opds_author' => 'Автор OPDS-каталога',
-'settings_field_opds_author_desc' => 'Имя автора каталога',
-'settings_field_opds_id' => 'OPDS ID',
-'settings_field_opds_id_desc' => 'Уникальный идентификатор (можно оставить как есть)',
-
-// --- Поля настроек - Кэш ---
-'settings_field_enable_cache' => 'Включить кэширование',
-'settings_field_enable_cache_desc' => 'Общее включение/выключение кэширования',
-'settings_field_use_apcu' => 'Использовать APCu',
-'settings_field_use_apcu_desc' => 'Кэширование в оперативной памяти (быстрее)',
-'settings_field_cache_ttl' => 'Время жизни кэша (сек)',
-'settings_field_cache_ttl_desc' => 'Стандартное время хранения кэша',
-'settings_field_page_cache' => 'Кэширование страниц',
-'settings_field_page_cache_desc' => 'Кэшировать целиком готовые страницы',
-
-// --- Поля настроек - База данных ---
-'settings_field_db_type' => 'Тип базы данных',
-'settings_field_db_type_desc' => 'Тип используемой базы данных',
-'settings_field_db_host' => 'Хост MySQL',
-'settings_field_db_host_desc' => 'Адрес сервера MySQL',
-'settings_field_db_name' => 'Имя базы данных',
-'settings_field_db_name_desc' => 'Название базы данных',
-'settings_field_db_user' => 'Пользователь MySQL',
-'settings_field_db_user_desc' => 'Имя пользователя',
-'settings_field_db_pass' => 'Пароль MySQL',
-'settings_field_db_pass_desc' => 'Пароль пользователя MySQL',
-'settings_field_db_path' => 'Путь к SQLite базе',
-'settings_field_db_path_desc' => 'Полный путь к файлу .db',
-
-// --- Поля настроек - Пути ---
-'settings_field_books_dir' => 'Директория с книгами',
-'settings_field_books_dir_desc' => 'Путь к папке, где хранятся книги',
-'settings_field_cache_dir' => 'Директория кэша',
-'settings_field_cache_dir_desc' => 'Путь для хранения кэша',
-'settings_field_cover_cache_dir' => 'Директория кэша обложек',
-'settings_field_cover_cache_dir_desc' => 'Путь для хранения обложек',
-'settings_field_scanner_path' => 'Путь к сканеру',
-'settings_field_scanner_path_desc' => 'Полный путь к исполняемому файлу сканера',
-
-// --- Поля настроек - Производительность ---
-'settings_field_memory_limit' => 'Лимит памяти',
-'settings_field_memory_limit_desc' => 'Максимальный объем памяти для скриптов',
-'settings_field_max_search_results' => 'Макс. результатов поиска',
-'settings_field_max_search_results_desc' => 'Ограничение количества результатов поиска',
-
-// --- Поля настроек - Безопасность ---
-'settings_field_admin_user' => 'Логин администратора',
-'settings_field_admin_user_desc' => 'Имя пользователя для входа в админку',
-'settings_field_admin_password' => 'Пароль администратора',
-'settings_field_admin_password_desc' => 'Для смены пароля введите новый в поле ниже',
-'settings_field_admin_allowed_ips' => 'Разрешённые IP',
-'settings_field_admin_allowed_ips_desc' => 'IP-адреса, с которых разрешён вход (через запятую)',
-
-'admin_settings_save_error' => 'Ошибка сохранения настроек',
-
-'dashboard_php_version' => 'Версия PHP',
-'dashboard_db_type' => 'Тип БД',
-'dashboard_caching' => 'Кэширование',
-'dashboard_enabled' => 'Включено',
-'dashboard_disabled' => 'Выключено',
-'dashboard_apcu' => 'APCu',
-'dashboard_available' => 'Доступен',
-'dashboard_unavailable' => 'Недоступен',
-'dashboard_memory_limit' => 'Лимит памяти',
-'dashboard_books_dir' => 'Директория книг',
-'dashboard_scanner_running' => 'Сканер запущен',
-'dashboard_scanner_ready' => 'Сканер готов к работе',
-'dashboard_scanner_unavailable' => 'Сканер недоступен',
-'dashboard_monday' => 'Пн',
-'dashboard_tuesday' => 'Вт',
-'dashboard_wednesday' => 'Ср',
-'dashboard_thursday' => 'Чт',
-'dashboard_friday' => 'Пт',
-'dashboard_saturday' => 'Сб',
-'dashboard_sunday' => 'Вс',
-
-'admin_db_true' => 'Истина',
-'admin_db_false' => 'Ложь',
-'admin_db_copy_table' => 'Копировать таблицу',
-'admin_db_copied_table' => 'Таблица скопирована',
-'admin_db_search_table' => 'Поиск по таблице...',
-'admin_db_table_empty_desc' => 'В этой таблице пока нет данных',
-
-// --- Database Manager ---
-'admin_db_writable_yes' => 'Да, доступна',
-'admin_db_writable_no' => 'Нет, недоступна',
-'admin_db_readable_yes' => 'Да, доступна',
-'admin_db_readable_no' => 'Нет, недоступна',
-'admin_db_backup_sqlite_created' => 'SQLite бэкап создан',
-'admin_db_backup_mysql_created' => 'MySQL дамп создан',
-'admin_db_backup_compressed' => 'Бэкап сжат',
-'admin_db_backup_failed' => 'Ошибка создания бэкапа',
-'admin_db_backup_source_not_found' => 'Исходный файл базы данных не найден',
-'admin_db_backup_copy_failed' => 'Не удалось скопировать файл',
-'admin_db_backup_create_failed' => 'Не удалось создать файл бэкапа',
-'admin_db_restore_file_not_found' => 'Файл бэкапа не найден',
-'admin_db_restore_failed' => 'Ошибка восстановления',
-'admin_db_restore_copy_failed' => 'Не удалось скопировать файл',
-'admin_db_restore_success' => 'База данных восстановлена из бэкапа',
-'admin_db_optimize_success' => 'База данных оптимизирована',
-'admin_db_optimize_failed' => 'Ошибка оптимизации',
-'admin_db_integrity_ok' => 'Проверка целостности: OK',
-'admin_db_integrity_error' => 'Проверка целостности: обнаружены проблемы',
-'admin_db_integrity_warning' => 'Проверка целостности: есть предупреждения',
-'admin_db_integrity_failed' => 'Ошибка проверки целостности',
-
-// --- Book Manager ---
-'admin_book_add_not_implemented' => 'Добавление новых книг временно недоступно',
-'admin_book_not_found' => 'Книга не найдена',
-'admin_book_delete_error' => 'Ошибка при удалении книги',
-'admin_bulk_success' => 'Операция выполнена для %d книг',
-'admin_bulk_error' => 'Ошибка при выполнении массовой операции',
-
-'log_system_initialized' => 'Системный лог инициализирован',
-'log_cleared' => 'Лог-файл очищен',
-'log_rotated' => 'Лог-файл ротирован (создан бэкап)',
-'log_invalid_type' => 'Неверный тип лога',
-'log_not_writable' => 'Лог-файл не доступен для записи',
-'log_not_readable' => 'Лог-файл не доступен для чтения',
-'log_clear_failed' => 'Не удалось очистить лог-файл',
-'log_file_not_found' => 'Лог-файл не найден',
-'log_type_php' => 'PHP лог',
-'log_type_scanner' => 'Лог сканера',
-'log_type_system' => 'Системный лог',
-
-// --- Логи (админка) ---
-'admin_logs_unknown' => 'неизвестно',
-'admin_logs_file_not_found' => 'Файл лога не найден',
-'admin_logs_total_entries' => 'Всего записей',
-'admin_logs_errors' => 'Ошибки',
-'admin_logs_warnings' => 'Предупреждения',
-'admin_logs_success' => 'Успешно',
-'admin_logs_last_lines' => 'Последние %d строк',
-'admin_logs_clear_confirm_system' => 'Очистить системный лог? Это действие необратимо.',
-'admin_logs_clear_confirm_scanner' => 'Очистить лог сканера? Это действие необратимо.',
-'admin_logs_clear_confirm_php' => 'Очистить PHP лог? Это действие необратимо.',
-
-// --- Время (форматирование) ---
-'time_seconds' => '%d сек',
-'time_minutes_seconds' => '%d мин %d сек',
-'time_hours_minutes' => '%d ч %d мин',
-'time_days_hours' => '%d д %d ч',
-
-'admin_error_invalid_table' => 'Недопустимое имя таблицы',
-'admin_table_info_loaded' => 'Информация о таблице %s загружена',
-'admin_table_stats_row_count' => 'Количество записей',
-'admin_table_stats_size' => 'Размер таблицы',
-'admin_table_stats_data_size' => 'Размер данных',
-'admin_table_stats_index_size' => 'Размер индексов',
-'admin_table_stats_engine' => 'Движок',
-'admin_table_stats_collation' => 'Сравнение',
-'admin_table_stats_create_time' => 'Создана',
-'admin_table_stats_update_time' => 'Обновлена',
-'admin_table_stats_last_added' => 'Последняя запись',
-'admin_table_column_nullable' => 'NULL разрешён',
-'admin_table_column_primary' => 'Первичный ключ',
-'admin_table_column_auto_increment' => 'Автоинкремент',
-'admin_table_index_unique' => 'Уникальный',
-'admin_table_fk_on_delete' => 'При удалении',
-'admin_table_fk_on_update' => 'При обновлении',
-
-// --- API Rating ---
-'error_no_input' => 'Отсутствуют входные данные',
-'error_invalid_json' => 'Неверный JSON',
-'error_action_not_specified' => 'Действие не указано',
-'error_csrf_missing' => 'CSRF токен отсутствует',
-'error_csrf_invalid' => 'Неверный CSRF токен',
-'error_missing_params' => 'Отсутствуют обязательные параметры',
-'error_invalid_rating' => 'Оценка должна быть от 1 до 5',
-'error_unknown_action' => 'Неизвестное действие',
-
-'error_access_denied_direct' => 'Доступ запрещён. Прямые скачивания не разрешены.',
-'error_access_denied_referer' => 'Доступ запрещён. Неверный источник запроса.',
-'error_rate_limit' => 'Слишком много скачиваний. Пожалуйста, повторите позже.',
-'error_file_not_found' => 'Файл не найден',
-'error_access_denied_path' => 'Доступ запрещён. Некорректный путь к файлу.',
-'error_access_denied_archive' => 'Доступ запрещён. Некорректный путь к архиву.',
-'error_invalid_path' => 'Доступ запрещён. Некорректный путь внутри архива.',
-'error_archive_not_found' => 'Архив не найден',
-'error_extract_failed' => 'Не удалось извлечь файл из архива',
-
-'description_extracted' => 'Описание успешно извлечено',
-'description_extract_failed' => 'Не удалось извлечь описание из файла',
-
-'opds_series_not_available' => 'Навигация по сериям недоступна',
-'opds_error' => 'Ошибка OPDS',
-
-'reader_pdf_in_archive' => 'PDF в архиве',
-'reader_pdf_archive_desc' => 'Для чтения PDF из архива, пожалуйста, скачайте книгу.',
-
-'error_unsupported_db_type' => 'Неподдерживаемый тип базы данных',
-'error_db_connection' => 'Ошибка подключения к базе данных',
-'error_db_query' => 'Ошибка выполнения запроса к базе данных',
-'error_db_not_available' => 'База данных недоступна',
-
-// --- Scanner Manager ---
-'scanner_error_create_db' => 'Ошибка создания базы данных',
-'scanner_error_not_available' => 'Сканер недоступен по пути: %s',
-'scanner_error_already_running' => 'Сканер уже запущен (PID: %s)',
-'scanner_error_config_failed' => 'Не удалось создать конфигурационный файл сканера',
-'scanner_error_not_executable' => 'Файл сканера не является исполняемым',
-'scanner_error_not_running' => 'Сканер не запущен',
-'scanner_error_clear_log' => 'Не удалось удалить лог-файл',
-'scanner_error_create_dir' => 'Не удалось создать директорию: %s',
-'scanner_log_started' => 'Сканирование запущено в режиме %s, PID: %s',
-'scanner_log_completed' => 'Сканирование завершено (режим: %s, код возврата: %d)',
-'scanner_log_stopped' => 'Сканер остановлен, PID: %s',
-'scanner_log_created' => 'Лог-файл создан',
-'scanner_started' => 'Сканер запущен в режиме %s',
-'scanner_stopped' => 'Сканер остановлен',
-'scanner_db_created' => 'База данных успешно создана',
-
-// --- Cache ---
-'cache_warning_apcu_not_available' => 'Предупреждение: APCu не доступен. Кэширование отключено.',
-'cache_miss' => 'Cache miss: %s',
-'cache_store' => 'Cache store: %s (TTL: %d сек)',
-'cache_invalidated' => 'Cache: инвалидировано %d записей типа "%s"',
-'cache_deleted' => 'Cache: удалена запись %s',
-'cache_clear_error' => 'Cache: невозможно очистить кэш (APCu не доступен)',
-'cache_enabled_status' => 'Кэширование включено (APCu)',
-'cache_disabled_status' => 'Кэширование отключено или APCu недоступен',
-
-// --- Page Cache ---
-'page_cache_disabled' => 'PageCache: кэширование страниц отключено',
-'page_cache_saved' => 'PageCache: сохранена страница с ключом %s',
-'page_cache_invalidated_user' => 'PageCache: инвалидирован кэш для пользователя %s',
-'page_cache_cleared' => 'PageCache: очищено %d страниц из кэша',
-'page_cache_lang_cleared' => 'PageCache: очищено %d страниц для языка %s',
-
-// --- Settings Validator ---
-'validator_field_required' => 'Поле "%s" обязательно для заполнения',
-'validator_field_must_be_number' => 'Поле "%s" должно быть числом',
-'validator_field_min_value' => 'Поле "%s" должно быть не менее %d',
-'validator_field_max_value' => 'Поле "%s" должно быть не более %d',
-'validator_field_invalid_email' => 'Поле "%s" должно быть корректным email адресом',
-'validator_field_invalid_url' => 'Поле "%s" должно быть корректным URL',
-'validator_field_min_length' => 'Поле "%s" должно содержать не менее %d символов',
-'validator_field_max_length' => 'Поле "%s" должно содержать не более %d символов',
-'validator_field_invalid_format' => 'Поле "%s" имеет неверный формат',
-'validator_cannot_create_dir' => 'Не удалось создать директорию: %s',
-'validator_dir_not_writable' => 'Директория не доступна для записи: %s',
-'validator_dir_not_readable' => 'Директория не доступна для чтения: %s',
-'validator_books_dir_required' => 'Путь к директории с книгами обязателен',
-'validator_scanner_not_found' => 'Файл сканера не найден: %s',
-'validator_scanner_not_executable' => 'Файл сканера не является исполняемым: %s',
-'validator_cannot_write' => 'Нет прав на запись в директорию: %s',
-'validator_unsupported_db_type' => 'Неподдерживаемый тип базы данных: %s',
-'validator_db_connection_success' => 'Подключение к базе данных успешно!',
-'validator_db_exists' => 'База данных существует.',
-'validator_db_will_be_created' => 'База данных будет создана.',
-'validator_sqlite_success' => 'SQLite база данных доступна для записи',
-'validator_db_connection_error' => 'Ошибка подключения к базе данных',
-
-'backup_error_create_dir' => 'Не удалось создать директорию для бэкапов: %s',
-'backup_error_not_found' => 'Бэкап не найден: %s',
-'backup_error_not_readable' => 'Файл бэкапа недоступен для чтения: %s',
-'backup_error_restore_failed' => 'Не удалось восстановить из бэкапа: %s',
-'backup_error_source_not_found' => 'Исходный файл не найден: %s',
-'backup_error_source_not_readable' => 'Исходный файл недоступен для чтения: %s',
-'backup_error_copy_failed' => 'Не удалось скопировать %s в %s',
-'backup_error_delete' => 'Не удалось удалить бэкап: %s',
-'backup_error_cant_check_space' => 'Не удалось проверить свободное место на диске',
-'backup_created' => 'Создан бэкап: %s',
-'backup_restored' => 'Восстановлен бэкап: %s -> %s',
-'backup_deleted' => 'Удалён бэкап: %s',
-'backup_cleanup_completed' => 'Очистка бэкапов завершена. Удалено: %d, оставлено: %d',
-
-'book_helper_error_open_archive' => 'Не удалось открыть архив: %s',
-'book_helper_error_file_not_found' => 'Файл не найден: %s',
-
-// --- Database Checker ---
-'db_checker_unsupported_type' => 'Неподдерживаемый тип базы данных: %s',
-'db_checker_sqlite_file_not_found' => 'Файл SQLite базы данных не найден',
-'db_checker_sqlite_file_not_found_path' => 'Файл SQLite базы данных не найден: %s',
-'db_checker_sqlite_file_not_readable' => 'Файл SQLite базы данных недоступен для чтения',
-'db_checker_sqlite_file_not_readable_path' => 'Файл SQLite базы данных недоступен для чтения: %s',
-'db_checker_sqlite_error' => 'Ошибка SQLite',
-'db_checker_mysql_db_not_exists' => 'База данных MySQL не существует',
-'db_checker_mysql_db_not_exists_path' => 'База данных MySQL не существует: %s',
-'db_checker_mysql_error' => 'Ошибка MySQL',
-'db_checker_status_unavailable' => 'База данных недоступна',
-'db_checker_status_tables_missing' => 'Таблицы не созданы',
-'db_checker_status_ready' => 'Система готова к работе',
-'db_checker_message_unavailable' => 'База данных недоступна. Проверьте настройки подключения.',
-'db_checker_message_tables_missing' => 'База данных доступна, но таблицы не созданы. Запустите установщик.',
-'db_checker_message_ready' => 'База данных настроена и готова к работе.',
-
-// --- Env Manager ---
-'env_manager_file_not_found' => 'Файл .env не найден',
-'env_manager_not_writable' => 'Файл .env не доступен для записи',
-'env_manager_cannot_create_dir' => 'Не удалось создать директорию: %s',
-'env_manager_save_failed' => 'Не удалось сохранить файл .env',
-'env_manager_saved' => 'Файл .env успешно сохранён',
-'env_manager_header' => 'Файл конфигурации библиотеки',
-'env_manager_generated' => 'Сгенерирован %s',
-'env_manager_section_site' => 'НАСТРОЙКИ САЙТА',
-'env_manager_section_opds' => 'НАСТРОЙКИ OPDS',
-'env_manager_section_database' => 'НАСТРОЙКИ БАЗЫ ДАННЫХ',
-'env_manager_section_cache' => 'НАСТРОЙКИ КЭША',
-'env_manager_section_paths' => 'ПУТИ',
-'env_manager_section_performance' => 'ПРОИЗВОДИТЕЛЬНОСТЬ',
-'env_manager_section_security' => 'БЕЗОПАСНОСТЬ',
-'env_manager_cannot_create_backup_dir' => 'Не удалось создать директорию для бэкапов: %s',
-'env_manager_backup_failed' => 'Не удалось создать бэкап %s в %s',
-'env_manager_backup_created' => 'Создан бэкап: %s',
-'env_manager_backups_cleaned' => 'Очистка бэкапов: удалено %d, оставлено %d',
-'env_manager_backup_not_found' => 'Бэкап не найден: %s',
-'env_manager_restore_failed' => 'Не удалось восстановить из бэкапа: %s',
-'env_manager_restored' => 'Восстановлен бэкап: %s',
-'env_manager_already_exists' => 'Файл .env уже существует',
-
-// --- OPDS ---
-'opds_page' => 'Страница',
-'opds_search_results' => 'Результаты поиска: %s',
-'opds_no_results' => 'Книги по запросу "%s" не найдены',
-'opds_try_different' => 'Попробуйте другие поисковые запросы',
-'opds_search_error' => 'Ошибка поиска',
-'opds_search_error_desc' => 'Ошибка при поиске "%s". Пожалуйста, попробуйте снова.',
-'opds_browse_authors' => 'Обзор по авторам',
-'opds_browse_all_authors' => 'Просмотр всех авторов',
-'opds_books_by_author' => '%d книг автора %s',
-'opds_books_by_author_title' => 'Книги автора %s',
-'opds_browse_genres' => 'Обзор по жанрам',
-'opds_browse_all_genres' => 'Просмотр всех жанров',
-'opds_genres_in_category' => '%d жанров в категории %s',
-'opds_all_genres' => 'Все жанры',
-'opds_genres_category' => 'Жанры: %s',
-'opds_books_in_genre' => '%d книг в жанре %s',
-'opds_books_in_genre_title' => 'Книги в жанре %s',
-'opds_books_in_series' => 'Книги в серии %s',
-
-'admin_book_add_new' => 'Добавить книгу',
-'admin_book_field_file' => 'Файл книги',
-'admin_book_file_hint' => 'Поддерживаемые форматы: FB2, EPUB, PDF, TXT. Максимальный размер: 50 МБ.',
-'admin_book_file_required' => 'Пожалуйста, выберите файл книги',
-'admin_book_file_invalid' => 'Неподдерживаемый формат файла. Разрешены: FB2, EPUB, PDF, TXT',
-'admin_book_file_invalid_type' => 'Неподдерживаемый формат файла. Разрешены: %s',
-'admin_book_file_too_large' => 'Файл слишком большой. Максимальный размер: %d МБ',
-'admin_book_upload_failed' => 'Ошибка при загрузке файла. Пожалуйста, попробуйте снова.',
-'admin_book_cannot_create_dir' => 'Не удалось создать директорию: %s',
-'admin_book_dir_not_writable' => 'Директория для книг недоступна для записи: %s',
-'admin_book_add_note' => 'При добавлении книги файл будет загружен в директорию с книгами. Метаданные будут автоматически извлечены из файла, если поля не заполнены вручную.',
-
-'admin_book_file_invalid_mime' => 'Файл имеет неверный MIME-тип: %s. Убедитесь, что это действительно книга в правильном формате.',
-'admin_book_upload_incomplete' => 'Файл загружен не полностью или повреждён. Пожалуйста, попробуйте снова.',
-'admin_book_add_note_meta' => 'Метаданные (название, автор, жанр) можно заполнить вручную или оставить пустыми - они будут извлечены позже.',
-'admin_book_add_note_path' => 'Файл будет сохранён в оригинальном виде без изменений в директорию:',
-
-// Меню
-'admin_library_backup' => 'Бэкап библиотеки',
-
-// Бэкап библиотеки
-'backup_library_info' => 'Информация о библиотеке',
-'backup_library_size' => 'Размер библиотеки',
-'backup_library_limit' => 'Лимит для бэкапа',
-'backup_library_limit_desc' => 'максимум 1 ГБ',
-'backup_library_status' => 'Статус',
-'backup_library_can_backup' => 'Можно создать бэкап',
-'backup_library_too_large_desc' => 'Размер библиотеки превышает 1 ГБ. Создание бэкапа недоступно.',
-'backup_library_stats' => 'Статистика бэкапов',
-'backup_library_backups_count' => 'Всего бэкапов',
-'backup_library_backups_size' => 'Общий размер бэкапов',
-'backup_library_free_space' => 'Свободно на диске',
-'backup_library_create_btn' => 'Создать бэкап',
-'backup_library_create_confirm' => 'Создать бэкап всей библиотеки? Это может занять некоторое время.',
-'backup_library_backups_list' => 'Список бэкапов',
-'backup_library_no_backups' => 'Нет сохранённых бэкапов',
-'backup_library_no_backups_desc' => 'Нажмите "Создать бэкап", чтобы создать первую резервную копию.',
-'backup_library_date' => 'Дата создания',
-'backup_library_filename' => 'Имя файла',
-'backup_library_books' => 'Книг',
-'backup_library_actions' => 'Действия',
-'backup_library_download' => 'Скачать',
-'backup_library_restore' => 'Восстановить',
-'backup_library_delete' => 'Удалить',
-'backup_library_retention' => 'Хранится последних 5 бэкапов. Старые удаляются автоматически.',
-'backup_library_restore_confirm' => 'Восстановление заменит ВСЕ файлы в директории книг. Текущие файлы будут удалены. Продолжить?',
-'backup_library_delete_confirm' => 'Удалить бэкап %s?',
-
-// Сообщения об ошибках
-'backup_library_too_large' => 'Размер библиотеки превышает лимит. Создание бэкапа невозможно.',
-'backup_library_cannot_create' => 'Не удалось создать архив для бэкапа.',
-'backup_library_create_failed' => 'Не удалось создать бэкап.',
-'backup_library_created' => 'Бэкап библиотеки успешно создан',
-'backup_library_not_found' => 'Файл бэкапа не найден.',
-'backup_library_cannot_open' => 'Не удалось открыть архив бэкапа.',
-'backup_library_invalid' => 'Неверный формат бэкапа.',
-'backup_library_restored' => 'Библиотека успешно восстановлена из бэкапа.',
-'backup_library_deleted' => 'Бэкап удалён.',
-'backup_library_delete_failed' => 'Не удалось удалить бэкап.',
-
-'admin_scanner_version_unknown' => 'Неизвестна',
-'admin_scanner_version_updated' => 'Версия сканера обновлена',
-'admin_scanner_version_error' => 'Не удалось получить версию сканера',
-'admin_scanner_refresh_version' => 'Обновить информацию о версии',
-'admin_scanner_size' => 'Размер файла',
-'admin_scanner_modified' => 'Изменён',
-'admin_scanner_permissions' => 'Права доступа',
-'admin_scanner_executable' => 'Исполняемый',
-'admin_scanner_not_executable' => 'Не исполняемый',
-'admin_scanner_started_at' => 'Сканер запущен',
-
-'settings_field_opds_default_lang' => 'Язык OPDS по умолчанию',
-'settings_field_opds_default_lang_desc' => 'Язык, который будет использоваться в OPDS-каталоге, если не указан параметр lang в URL. "Авто" — определяется из настроек сайта.',
-
-'no_cover'	=>	'No Cover',
-
-
-'fb2_2_epub'	=>	'Конвертер FB2 → EPUB',
-'fb2_2_epub_msg'	=>	'Конвертируйте эту книгу в формат EPUB для лучшей совместимости с устройствами',
-'fb2_2_epub_btn'	=>	'Конвертировать в EPUB',
-'fb2_2_epub_btn_download'	=>	'Скачать EPUB',
-'fb2_2_epub_msg_script_1'	=>	'Эта книга не в формате FB2',
-'fb2_2_epub_msg_script_2'	=>	'Не удалось загрузить книгу',
-'fb2_2_epub_msg_script_3'	=>	'Книга загружена, начинаю конвертацию...',
-'fb2_2_epub_msg_script_4'	=>	'Конвертация завершена!',
-'fb2_2_epub_msg_script_5'	=>	'Конвертировать в EPUB',
-
-'my_notes' => 'Мои заметки',
-'notes_count' => 'Всего заметок',
-'quotes_count' => 'Цитат',
-'notes_count_label' => 'Заметок',
-'highlights_count' => 'Подсветок',
-'bookmarks_count' => 'Закладок',
-'go_to_reading' => 'Перейти к месту в книге',
-'search_to_notes' => 'Поиск по заметкам...',
-'search_notes' => 'Поиск',
-
-'bookmarks' => 'Закладки',
-'notes_and_quotes' => 'Заметки и цитаты',
-'no_bookmarks_desc' => 'Добавляйте закладки во время чтения книг, нажав на кнопку с закладкой.',
-'filter_by_type' => 'Тип',
-'sort_by' => 'Сортировка',
-'sort_newest' => 'Сначала новые',
-'sort_oldest' => 'Сначала старые',
-'sort_by_page' => 'По страницам',
-'sort_by_book' => 'По книгам',
-'books_with_notes' => 'Книги с заметками',
-'filter_apply' => 'Применить',
-'delete_note' => 'Удалить заметку',
-'export_notes' => 'Экспортировать все заметки (Markdown)',
-'no_notes' => 'Нет заметок и цитат',
-
-'no_notes_desc' => 'Добавляйте заметки, цитаты и подсветки во время чтения книг.',
-
-'book_marks'		=> 'Закладки',
-'my_bookmark'	=>	'Мои закладки',
-'last_read'	=>	'Последнее прочитанное',
-'no_name_book'	=>	'Без названия',
-'incognito'	=>	'Неизвестен',
-'restore_read'	=>	'Продолжить чтение',
-'no_bookmarks1'	=>	'У вас пока нет закладок.',
-'no_bookmarks2'	=>	'Добавляйте их во время чтения книг.',
-'delete_bookmark'	=>	'Удалить?',
-'bookmark_read'	=>	'Читать',
-
-'read_book'	=>	'● Читаем',
-'save_bookmark'	=>	'✓ Сохранено',
-'bookmark_add'	=>	'Закладка добавлена',
-'bookmark_name'	=>	'Введите название закладки:',
-'bookmark_error'	=>	'Ошибка: ',
-'bookmark_msg'	=>	'Произошла ошибка при добавлении закладки',
-'read_book_pause'	=>	'○ Пауза',
-'bookmark_error_'	=>	'✗ Ошибка',
-
-
-'notes_all' => 'Все',
-'notes_c' => '💬 Цитаты',
-'notes_z' => '📝 Заметки',
-'notes_color' => '🖍 Подсветки',
-
-'quote_q' => 'Цитата',
-'note_q' => 'Заметка',
-'highlight_q' => 'Подсветка',
-
-// ============================================
-// СТРАНИЦА "О ПРОГРАММЕ"
-// ============================================
-
-'about_title' => 'О программе',
-'about_overview' => 'Обзор',
-'about_changelog' => 'История версий',
-'about_system' => 'Система',
-'about_credits' => 'Благодарности',
-'about_version' => 'Версия',
-'about_author' => 'Автор',
-'about_license' => 'Лицензия',
-'about_website' => 'Сайт',
-'about_description' => 'Little OPDS - это легковесная домашняя библиотека с поддержкой OPDS, встроенной читалкой, системой заметок и цитат. Позволяет организовать коллекцию книг в форматах FB2, EPUB, PDF с удобным поиском и каталогизацией. Комплексное решение состящее из сканера (написанного на чистом C) и фронтенда (PHP+JavaScript+CSS)',
-'about_statistics' => 'Статистика библиотеки',
-'about_quick_actions' => 'Быстрые действия',
-'about_environment' => 'Окружение',
-'about_php_version' => 'Версия PHP',
-'about_db_type' => 'Тип БД',
-'about_cache' => 'Кэширование',
-'about_apcu' => 'APCu',
-'about_server' => 'Веб-сервер',
-'about_requirements' => 'Системные требования',
-'about_php_requirements' => 'Требования к PHP',
-'about_extensions' => 'Расширения PHP',
-'about_permissions' => 'Права доступа',
-'about_books_dir' => 'Директория книг',
-'about_cache_dir' => 'Директория кэша',
-'about_cover_dir' => 'Директория обложек',
-'about_php_settings' => 'Настройки PHP',
-'about_memory_limit' => 'Лимит памяти',
-'about_upload_max' => 'Макс. размер загрузки',
-'about_post_max' => 'Макс. размер POST',
-'about_max_execution' => 'Макс. время выполнения',
-'about_required' => 'требуется',
-'about_development_team' => 'Команда разработчиков',
-'about_libraries' => 'Используемые библиотеки',
-'about_thanks' => 'Благодарности',
-'about_support' => 'Поддержка',
-'about_support_text' => 'Если у вас есть вопросы или предложения, вы можете связаться с разработчиками или открыть issue на GitHub.',
-'about_github' => 'GitHub проекта',
-'about_contact' => 'Связаться по email',
-'about_no_changelog' => 'История версий пока не доступна.',
-'writable' => 'Доступна для записи',
-'not_writable' => 'Недоступна для записи',
-
-
-// ============================================
-// ДЕДУПЛИКАЦИЯ АВТОРОВ
-// ============================================
-
-'author_deduplicate_title' => 'Дедупликация авторов',
-'author_deduplicate_author' => 'Автор',
-'author_deduplicate_total_authors' => 'Всего уникальных авторов',
-'author_deduplicate_groups_found' => 'Групп дубликатов найдено',
-'author_deduplicate_merged' => 'Объединено книг',
-'author_deduplicate_settings' => 'Настройки поиска',
-'author_deduplicate_threshold' => 'Порог схожести',
-'author_deduplicate_threshold_desc' => 'Чем выше порог, тем точнее совпадения (рекомендуется 70-80%)',
-'author_deduplicate_scan' => 'Найти дубликаты',
-'author_deduplicate_auto_merge' => 'Авто-объединение',
-'author_deduplicate_auto_confirm' => 'Вы уверены, что хотите автоматически объединить все найденные группы? Это действие необратимо!',
-'author_deduplicate_groups' => 'Найденные группы дубликатов',
-'author_deduplicate_total_books' => 'Всего книг',
-'author_deduplicate_variants' => 'вариантов',
-'author_deduplicate_variant' => 'Вариант написания',
-'author_deduplicate_similarity' => 'Схожесть',
-'author_deduplicate_main' => 'Основной',
-'author_deduplicate_merge' => 'Объединить',
-'author_deduplicate_merge_confirm' => 'Объединить все книги автора "{duplicate}" с "{main}"?',
-'author_deduplicate_history' => 'История объединений',
-'author_deduplicate_from' => 'Было',
-'author_deduplicate_to' => 'Стало',
-'author_deduplicate_no_groups' => 'Дубликаты не найдены',
-'author_deduplicate_no_groups_desc' => 'Все авторы уже приведены к единому формату или порог схожести слишком высок.',
-'author_deduplicate_auto_success' => 'Автоматически объединено %d книг в %d группах',
-'author_deduplicate_auto_error' => 'Ошибка при автоматическом объединении',
-'author_deduplicate_merged_count' => 'Объединено %d книг',
-'author_deduplicate_processed' => 'Обработано авторов',
-'author_deduplicate_batch' => 'Размер партии',
-'author_deduplicate_search' => 'Поиск автора',
-'author_deduplicate_search_placeholder' => 'Введите имя автора...',
-'author_deduplicate_start_scan' => 'Начать сканирование',
-'author_deduplicate_authors_list' => 'Список авторов',
-'author_deduplicate_ready' => 'Готово',
-'author_deduplicate_processing' => 'Обработка...',
-'author_deduplicate_start_hint' => 'Нажмите "Начать сканирование" для поиска дубликатов или используйте поиск',
-'author_deduplicate_similar' => 'Похожие авторы',
-'author_deduplicate_merge_confirm_title' => 'Подтверждение объединения',
-'author_deduplicate_merge_confirm_text' => 'Вы уверены, что хотите объединить следующих авторов?',
-'author_deduplicate_merge_warning' => 'Это действие необратимо! Все книги будут перенесены к основному автору.',
-'author_deduplicate_find' => ' Найти похожих',
-'author_deduplicate_author_find' => ' Авторы не найдены',
-'author_deduplicate_not_result_find' => ' Нет результатов поиска',
-'author_deduplicate_no_matches_found' => ' Совпадений не найдено',
-'author_deduplicate_found' => 'Найдено',
-'author_deduplicate_merge2' => 'дубликатов. Выполните объединение вручную',
-'author_deduplicate_merge3' => 'Объединение',
-'author_deduplicate_scan_Done' => 'Готово!',
-'author_deduplicate_not_found' => 'Дубликатов не найдено!',
-'author_deduplicate_merge_bath' => 'Выберите вариант для объединения',
-
-'stats_by_date' => 'Добавление по датам',
-'date' => 'Дата',
-'count' => 'Количество',
-'stats_no_data_daily' => 'Нет данных по датам',
-'last_update' => 'Последнее обновление:',
-
-'opds_sort_new'       => 'По дате добавления',
-'opds_sort_title'     => 'По названию',
-'opds_sort_author'    => 'По автору',
-'opds_facet_sort'     => 'Сортировка',
-'opds_facet_language' => 'Язык',
-'opds_facet_format'   => 'Формат',
-'opds_facet_genre'    => 'Жанры',
-
-'continue_reading' => 'Продолжить чтение',
-'sort_by_title' => 'По названию',
-'sort_by_author' => 'По автору',
-'grid_view' => 'Плитка',
-'list_view' => 'Список',
-'search_placeholder' => 'Поиск книг...',
-'show_more' => 'Показать ещё',
-'all_books_loaded' => 'Все книги загружены',
-'error_loading'   => 'Ошибка загрузки',
-'switch_theme' => 'Переключить тему',
-
-
-'filter_reset' => 'Сбросить фильтр',
-'filter_by_genre' => 'Фильтр по жанру',
-'no_genres' => 'Нет жанров',
-'books' => 'книг',
-'yes' => 'Да',
-'no' => 'Нет',
-
-'settings_field_fts_enabled' => 'Полнотекстовый поиск (FTS)',
-'settings_field_fts_enabled_desc' => 'Использовать полнотекстовый поиск для SQLite. Ускоряет поиск, но требует больше дискового пространства.',
-'search_fts_enabled' => 'Полнотекстовый поиск включён',
-'search_fts_disabled' => 'Полнотекстовый поиск выключен',
-
+'book_deduplicate_title'     => 'Дедупликация книг',
+'book_dedup_settings'        => 'Настройки поиска',
+'book_dedup_threshold'       => 'Порог схожести',
+'book_dedup_find_exact'      => 'Найти точные дубликаты',
+'book_dedup_find_similar'    => 'Найти похожие названия',
+'book_dedup_scanning'        => 'Сканирование...',
+'book_dedup_start_hint'      => 'Нажмите кнопку поиска выше, чтобы найти дубликаты',
+'book_dedup_no_exact'        => 'Точных дубликатов не найдено',
+'book_dedup_no_similar'      => 'Похожих названий не найдено',
+'book_dedup_tab_exact'       => 'Точные дубликаты',
+'book_dedup_tab_similar'     => 'Похожие названия',
+'book_dedup_exact_groups'    => 'Групп точных дубликатов',
+'book_dedup_deleted'         => 'Удалено книг',
+'book_dedup_history'         => 'История удалений',
+'book_dedup_kept_id'         => 'Оставлен ID',
+'book_dedup_keep'            => 'Оставить',
+'book_dedup_delete'          => 'Удалить',
+'book_dedup_will_delete'     => 'Будут удалены',
+'book_dedup_delete_group'    => 'Удалить дубликаты',
+'book_dedup_similarity'      => 'схожесть',
+'book_dedup_delete_confirm_title' => 'Подтверждение удаления',
+'book_dedup_delete_confirm_text'  => 'Будут удалены следующие записи из базы данных. Физические файлы (не из архивов) будут перемещены в карантин «Осиротевшие файлы».',
+'book_dedup_delete_files_note'    => 'Файлы книг, не находящихся в архивах, перемещаются в карантин и не возвращаются сканером. Восстановить их можно на странице «Осиротевшие файлы».',
+'book_dedup_deleting'        => 'Удаление...',
+'book_dedup_select_all'    => 'Выбрать все',
+'book_dedup_selected'    => 'Выбрано:',
+'book_dedup_delete_selected'    => 'Удалить выбранные',
+
+
+     'upload_max_filesize_messages'   => 'Файл больше upload_max_filesize',
+     'max_file_size_messages'  => 'Файл больше MAX_FILE_SIZE',
+     'partially_uploaded' => 'Файл загружен частично',
+     'no_file_uploaded'  => 'Файл не загружен',
+     'no_temporary_directory'   => 'Нет временной директории',
+     'failed_write_file'  => 'Не удалось записать файл',
+     'upload_stopped'   => 'Загрузка остановлена расширением',
+     'unknown_upload_error'   => 'Неизвестная ошибка загрузки',
+     'metadata_auto_detection_message'  => 'Автоопределение метаданных поддерживается только для FB2 и EPUB',
+
+    'reading_metadata'    => 'Читаю метаданные из файла...',
+    'metadata_populated'   => 'Метаданные подставлены в форму',
+    'failed_extract_metadata'    => 'Не удалось извлечь метаданные',
+    'fields_filled'    => 'Заполнено полей:',
+    'check_correct_message'    => 'Проверьте и поправьте при необходимости.',
+    'network_error'   => 'Ошибка сети:',
+    'untitled'   => 'Без названия',
+    'unknown'   => 'Неизвестен',
+    'book_already_in_library'    => '⚠️ Такая книга уже есть в библиотеке:',
+    'format' => 'Формат:',
+    'size'    => 'Размер:',
+    'added'    => 'Добавлена:',
+    'save_messages'   => 'Если вы всё равно хотите добавить эту книгу — нажмите «Сохранить». Файл будет сохранён как новая запись.',
+    'saving'    => 'Сохранение...',
+    'server_returned_messages'    => 'Сервер вернул некорректный ответ. Смотрите консоль.',
+    'book_saved'   => 'Книга сохранена',
+    'save_error'    => 'Ошибка при сохранении',
+    'file_already_exist' => 'Файл уже есть в библиотеке:',
+
+     'no_groups_delete'   => 'Нет групп для удаления',
+
+     'book_dedup_loaded_pairs' => 'Пары для дедупликации',
+     'book_dedup_reset_sel_recommended' => 'Сбросить все выборы к рекомендованным',
+     'book_dedup_apply_recommendations' => 'Применить рекомендации',
+     'book_dedup_recommendation' => 'Рекомендация: оставить ID',
+     'book_dedup_reset_recommendation' => 'Сбросить к рекомендации',
+     'book_dedup_choose' => 'Выберите, ',
+     'book_dedup_which_book_to_keep' => 'какую книгу оставить',
+     'book_dedup_other_one_will_be_deleted' => 'Вторая будет удалена.',
+     'book_dedup_recommend' => 'рекомендуем',
+     'book_dedup_error' => 'Ошибка: ',
+     'book_dedup_reset_all_recommended' => 'Все выборы сброшены к рекомендациям',
+     'book_dedup_m_deleted' => 'Удалить дубликаты в ',
+     'book_dedup_m_deleted_group' => 'группах?',
+     'book_dedup_m_delete' => 'Удаление ',
+     'book_dedup_m_delete_group' => 'групп',
+     'book_dedup_msg_keep' => 'Оставить: ',
+     'book_dedup_msg_delete' => 'Удалить: ',
+     'book_dedup_msg_continue' => 'Продолжить?',
+     'book_dedup_srv_ret_inv_resp' => 'Сервер вернул некорректный ответ',
+     'book_dedup_msg_no_books_delete' => 'Нет книг для удаления',
+     'book_dedup_msg_deletion_error' => 'Ошибка удаления: ',
+     'book_dedup_msg_nothing_to_delete' => 'Нечего удалять',
+     'book_dedup_msg_del_sel_one' => 'Удалить выбранную',
+     'book_dedup_msg_del_books' => 'Удалено книг: %d',
+     'book_dedup_books' => 'книг',
+
+    'author_deduplicate_nothing_find' => 'Ничего не найдено',
+    'author_deduplicate_msg_merged' => 'Объединено',
+    'author_deduplicate_msg_books' => 'книг:',
+    'author_deduplicate_msg_error' => 'Ошибка:',
+    'author_deduplicate_msg_auth_not_specified' => 'Не указаны авторы',
+    'author_deduplicate_msg_auth_are_identical' => 'Авторы идентичны',
+    'author_deduplicate_msg_proc_auth' => 'Обработано ',
+    'author_deduplicate_msg_proc_auth_from' => ' из ',
+    'author_deduplicate_msg_proc_auth_a' => ' авторов',
+    'author_deduplicate_loading' => 'Загрузка...',
+    'author_deduplicate_load_auth_list' => 'Загрузка списка авторов...',
+    'author_deduplicate_error_load_data' => 'Ошибка загрузки данных',
+
+    'author_deduplicate_msg_batch_merged_fmt' => 'Объединено %d авторов, перенесено %d книг в «%s»',
+'author_deduplicate_group_hint'          => 'Отметьте, кого присоединить к главному автору. Радио — главный, чекбоксы — присоединяемые.',
+'author_deduplicate_merge_selected'      => 'Объединить выбранных',
+'author_deduplicate_choose_main'         => 'Выберите главного автора',
+'author_deduplicate_choose_at_least_one' => 'Отметьте хотя бы одного автора для присоединения',
+'author_deduplicate_confirm_merge_main'  => 'Главный автор:',
+'author_deduplicate_confirm_merge_dupes' => 'Будут присоединены:',
+'select_all'                             => 'Выбрать все',
+'deselect_all'                           => 'Снять все',
+'author_deduplicate_msg_continue' => 'Продолжить?',
+'author_deduplicate_view_books' => 'Все книги',
+'author_deduplicate_delete_author' => 'Удалить автора',
+'author_deduplicate_delete_confirm_title' => 'Подтверждение удаления',
+'author_deduplicate_delete_confirm_text' => 'Вы уверены, что хотите удалить автора и ВСЕ его книги?',
+'author_deduplicate_delete_warning' => 'Это действие необратимо! Все книги автора будут удалены, а их файлы перемещены в карантин.',
+'author_deduplicate_delete_success' => 'Удалено книг: %d (автор «%s»)',
+'author_deduplicate_delete_error' => 'Ошибка удаления: ',
+'author_deduplicate_delete_no_books' => 'У автора нет книг',
+
+// Осиротевшие файлы (карантин)
+'orphaned_title' => 'Осиротевшие файлы',
+'orphaned_tab_files' => 'Файлы',
+'orphaned_tab_archives' => 'Архивы',
+'orphaned_stat_count' => 'Файлов в карантине',
+'orphaned_stat_size' => 'Общий размер',
+'orphaned_stat_expired' => 'Просрочено',
+'orphaned_stat_retention' => 'Хранение, дней',
+'orphaned_empty' => 'Осиротевших файлов нет',
+'orphaned_col_book' => 'Книга',
+'orphaned_col_file' => 'Файл',
+'orphaned_col_size' => 'Размер',
+'orphaned_col_reason' => 'Причина',
+'orphaned_col_date' => 'Дата',
+'orphaned_col_expires' => 'Удалить после',
+'orphaned_col_actions' => 'Действия',
+'orphaned_restore' => 'Восстановить',
+'orphaned_delete' => 'Удалить',
+'orphaned_file_missing' => 'файл отсутствует',
+'orphaned_purge_btn' => 'Очистить просроченные (%d)',
+'orphaned_confirm_purge' => 'Удалить все просроченные файлы безвозвратно?',
+'orphaned_confirm_delete' => 'Удалить файл безвозвратно?',
+'orphaned_archives_hint' => 'Сравнение числа файлов в архивах и записей в базе. Расхождение означает файлы в архиве, у которых нет записи в базе (например, после дедупликации архивных книг). Архивы сканер не пересканирует.',
+'orphaned_arch_total' => 'Всего архивов',
+'orphaned_arch_problem' => 'Архивов с расхождением',
+'orphaned_arch_diff' => 'Всего лишних файлов',
+'orphaned_arch_ok' => 'Расхождений нет',
+'orphaned_arch_col_archive' => 'Архив',
+'orphaned_arch_col_in_archive' => 'В архиве',
+'orphaned_arch_col_in_db' => 'В базе',
+'orphaned_arch_col_diff' => 'Разница',
+'orphaned_msg_restored' => 'Файл восстановлен',
+'orphaned_msg_deleted' => 'Файл удалён',
+'orphaned_msg_purged' => 'Удалено файлов: %d (%s)',
+'orphaned_err_not_found' => 'Запись не найдена',
+'orphaned_err_file_missing' => 'Файл карантина не найден',
+'orphaned_err_no_path' => 'Не указан исходный путь',
+'orphaned_err_mkdir' => 'Не удалось создать папку для восстановления',
+'orphaned_err_move_back' => 'Не удалось вернуть файл на место',
+'orphaned_err_delete' => 'Не удалось удалить файл',
+'orphaned_err_generic' => 'Произошла ошибка',
+'orphaned_after_restore_hint' => 'После восстановления книги запустите сканер, чтобы книга снова оказалась в базе данных',
+    // ============================================
+    // УМНЫЕ ПОЛКИ (Smart Shelves)
+    // ============================================
+    'opds_smart_shelves' => 'Умные полки',
+    'opds_shelf_books_count' => '%d книг',
+    'shelf_view_all' => 'Все книги',
+    'shelf_not_found' => 'Полка не найдена',
+    'shelf_status_read' => 'прочитано',
+    'shelf_status_unread' => 'не прочитано',
+    'shelf_sort_year' => 'По году издания',
+    'shelf_sort_rating' => 'По рейтингу',
+    'shelf_field_genre' => 'Жанр',
+    'shelf_field_author' => 'Автор',
+    'shelf_field_series' => 'Серия',
+    'shelf_field_language' => 'Язык',
+    'shelf_field_format' => 'Формат',
+    'shelf_field_year' => 'Год',
+    'shelf_field_rating' => 'Рейтинг',
+    'shelf_field_read_status' => 'Статус чтения',
+    'shelf_op_eq' => 'равно',
+    'shelf_op_neq' => 'не равно',
+    'shelf_op_contains' => 'содержит',
+    'shelf_op_in' => 'один из',
+    'shelf_op_gte' => 'не меньше',
+    'shelf_op_lte' => 'не больше',
+    'shelf_op_between' => 'в диапазоне',
+    'shelf_error_invalid_json' => 'Некорректный JSON правил',
+    'shelf_error_invalid_field' => 'Недопустимое поле условия',
+    'shelf_error_invalid_op' => 'Недопустимый оператор условия',
+    'shelf_error_invalid_value' => 'Недопустимое значение условия',
+    'shelf_error_title_required' => 'Укажите название полки',
+    'shelf_error_no_conditions' => 'Добавьте хотя бы одно условие',
+    'shelf_error_limit' => 'Достигнут предел количества полок',
+    'admin_shelves_title' => 'Умные полки',
+    'admin_shelves_new' => 'Новая полка',
+    'admin_shelves_edit' => 'Редактирование полки',
+    'admin_shelves_saved' => 'Полка сохранена',
+    'admin_shelves_deleted' => 'Полка удалена',
+    'admin_shelves_delete_confirm' => 'Удалить полку?',
+    'admin_shelves_empty' => 'Полки ещё не созданы.',
+    'admin_shelves_col_title' => 'Название',
+    'admin_shelves_col_rules' => 'Условия',
+    'admin_shelves_col_sort' => 'Сортировка',
+    'admin_shelves_col_count' => 'Книг',
+    'admin_shelves_col_home' => 'На главной',
+    'admin_shelves_col_actions' => 'Действия',
+    'admin_shelves_field_title' => 'Название полки',
+    'admin_shelves_field_sort' => 'Сортировка',
+    'admin_shelves_field_show_home' => 'Показывать на главной',
+    'admin_shelves_match' => 'Совпадение условий',
+    'admin_shelves_match_all' => 'Все условия (И)',
+    'admin_shelves_match_any' => 'Любое условие (ИЛИ)',
+    'admin_shelves_conditions' => 'Условия полки',
+    'admin_shelves_add_condition' => 'Добавить условие',
+    'admin_shelves_save' => 'Сохранить',
+    'admin_shelves_cancel' => 'Отмена',
+    'admin_shelves_value_hint' => 'значение',
+    'admin_shelves_list_hint' => 'значения через запятую',
+    'admin_shelves_range_hint' => 'от, до',
+    'admin_shelves_col_owner' => 'Владелец',
+    'admin_shelves_owner_global' => 'Общая',
+    'admin_shelves_owner_user' => 'Личная',
+    'admin_shelves_remove_condition' => 'Удалить условие',
+    'admin_shelves_intro' => 'Здесь создаются системные (общие) полки — они видны всем. Личные полки посетители создают сами в разделе «Мои полки».',
+    'shelf_error_user_limit' => 'Достигнут предел личных полок: %d',
+    'my_shelves_title' => 'Мои полки',
+    'my_shelves_intro' => 'Создавайте личные подборки книг по любым условиям. Полки привязаны к вашему устройству и видны только вам.',
+    'my_shelves_new' => 'Новая полка',
+    'my_shelves_edit' => 'Редактирование полки',
+    'my_shelves_saved' => 'Полка сохранена',
+    'my_shelves_deleted' => 'Полка удалена',
+    'my_shelves_delete_confirm' => 'Удалить полку?',
+    'my_shelves_empty' => 'У вас пока нет личных полок.',
+    'my_shelves_mine' => 'Мои полки',
+    'my_shelves_global' => 'Общие полки',
+    'my_shelves_no_global' => 'Общих полок пока нет.',
+    'my_shelves_error_forbidden' => 'Эту полку нельзя изменить',
+    'my_shelves_home_title' => 'Полки на главной',
+    'my_shelves_home_hint' => 'Выберите до %d полок, которые показывать на главной странице — свои и общие.',
+    'my_shelves_home_save' => 'Сохранить выбор',
+    'my_shelves_home_saved' => 'Выбор полок на главной сохранён',
+    'my_shelves_home_reset' => 'Сбросить',
+    'my_shelves_home_reset_done' => 'Восстановлен набор полок по умолчанию',
+    'my_shelves_home_limit' => 'Можно выбрать не более %d полок',
+    'my_shelves_home_empty' => 'Нет доступных полок',
 ];

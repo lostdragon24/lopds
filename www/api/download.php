@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../lib/Database.php';
 require_once __DIR__ . '/../lib/SecurityHelper.php';
+require_once __DIR__ . '/../lib/ArchiveReader.php';
 require_once __DIR__ . '/../init.php';
 
 while (ob_get_level()) {
@@ -26,18 +27,18 @@ $opdsClients = [
     'Eboox',
     'KyBook',
     'Foliate',
-    'Calibre'
+    'Calibre',
 ];
 
 foreach ($opdsClients as $client) {
-    if (stripos($userAgent, $client) !== false) {
+    if (false !== stripos($userAgent, $client)) {
         $isOpdsRequest = true;
         break;
     }
 }
 
 // Проверка по Accept header
-if (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/atom+xml') !== false) {
+if (false !== strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/atom+xml')) {
     $isOpdsRequest = true;
 }
 
@@ -46,34 +47,31 @@ if (isset($_GET['opds'])) {
     $isOpdsRequest = true;
 }
 
-error_log("Download request - ID: {$_GET['id']}, Method: {$_SERVER['REQUEST_METHOD']}, UA: $userAgent, isOPDS: " . ($isOpdsRequest ? 'yes' : 'no'));
+$logId = $_GET['id'] ?? '-';
+error_log("Download request - ID: {$logId}, Method: {$_SERVER['REQUEST_METHOD']}, UA: $userAgent, isOPDS: " . ($isOpdsRequest ? 'yes' : 'no'));
 
 // Проверяем referer ТОЛЬКО для обычных веб-запросов, НЕ для OPDS
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && !$isOpdsRequest) {
+if ('GET' === $_SERVER['REQUEST_METHOD'] && !$isOpdsRequest) {
     $referer = $_SERVER['HTTP_REFERER'] ?? '';
 
     if (empty($referer)) {
+        error_log('Download blocked - empty referer for non-OPDS request');
         http_response_code(403);
-        die(__('error_access_denied_direct'));
+        exit(__('error_access_denied_direct'));
     }
 
     $refererHost = parse_url($referer, PHP_URL_HOST);
-    if ($refererHost === null || $refererHost === false) {
+    if (null === $refererHost || false === $refererHost) {
         http_response_code(403);
-        die(__('error_access_denied_referer'));
+        exit(__('error_access_denied_referer'));
     }
 
     $currentHost = parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST);
     if (empty($currentHost) || !in_array($refererHost, [$currentHost], true)) {
         http_response_code(403);
-        die(__('error_access_denied_referer'));
+        exit(__('error_access_denied_referer'));
     }
 
-    if (empty($referer)) {
-        error_log("Download blocked - empty referer for non-OPDS request");
-        http_response_code(403);
-        die(__('error_access_denied_direct'));
-    }
 }
 
 $db = Database::getInstance();
@@ -83,15 +81,15 @@ $rawId = $_GET['id'] ?? '';
 
 if (!ctype_digit($rawId)) {
     http_response_code(400);
-    die(__('error_invalid_id'));
+    exit(__('error_invalid_id'));
 }
 
-$bookId = (int)$rawId;
+$bookId = (int) $rawId;
 $book = $db->getBook($bookId);
 
 if (!$book) {
     http_response_code(404);
-    die(__('book_not_found'));
+    exit(__('book_not_found'));
 }
 
 // Rate limiting
@@ -99,7 +97,7 @@ $userIp = $security->sanitizeIp($_SERVER['REMOTE_ADDR']);
 $rateKey = "download:{$userIp}";
 if (!$security->checkRateLimit($rateKey, 10, 3600)) {
     http_response_code(429);
-    die(__('error_rate_limit'));
+    exit(__('error_rate_limit'));
 }
 
 // Определяем путь к файлу
@@ -110,7 +108,7 @@ if ($book['archive_path'] && $book['archive_internal_path']) {
 }
 
 /**
- * Скачивание обычного файла
+ * Скачивание обычного файла.
  */
 function downloadRegularFile($book, $security)
 {
@@ -118,16 +116,16 @@ function downloadRegularFile($book, $security)
 
     if (!file_exists($filePath)) {
         http_response_code(404);
-        die(__('error_file_not_found'));
+        exit(__('error_file_not_found'));
     }
 
     // Проверка, что файл находится в разрешенной директории
     $realPath = realpath($filePath);
     $booksDir = realpath(Config::getBooksDir());
 
-    if ($realPath === false || $booksDir === false  || strpos($realPath, rtrim($booksDir, '/') . '/') !== 0) {
+    if (false === $realPath || false === $booksDir  || 0 !== strpos($realPath, rtrim($booksDir, '/') . '/')) {
         http_response_code(403);
-        die(__('error_access_denied_path'));
+        exit(__('error_access_denied_path'));
     }
 
     // Генерируем безопасное имя файла
@@ -144,7 +142,7 @@ function downloadRegularFile($book, $security)
 }
 
 /**
- * Скачивание файла из архива
+ * Скачивание файла из архива.
  */
 function downloadFromArchive($book, $security)
 {
@@ -155,21 +153,21 @@ function downloadFromArchive($book, $security)
     $realArchivePath = realpath($archivePath);
     $booksDir = realpath(Config::getBooksDir());
 
-    if ($realArchivePath === false || $booksDir === false    || strpos($realArchivePath, rtrim($booksDir, '/') . '/') !== 0) {
+    if (false === $realArchivePath || false === $booksDir    || 0 !== strpos($realArchivePath, rtrim($booksDir, '/') . '/')) {
 
         http_response_code(403);
-        die(__('error_access_denied_archive'));
+        exit(__('error_access_denied_archive'));
     }
 
     // Проверка внутреннего пути на path traversal
-    if (strpos($internalPath, '..') !== false || strpos($internalPath, '/') === 0) {
+    if (false !== strpos($internalPath, '..') || 0 === strpos($internalPath, '/')) {
         http_response_code(403);
-        die(__('error_invalid_path'));
+        exit(__('error_invalid_path'));
     }
 
     if (!file_exists($archivePath)) {
         http_response_code(404);
-        die(__('error_archive_not_found'));
+        exit(__('error_archive_not_found'));
     }
 
     // Генерируем безопасное имя файла
@@ -177,27 +175,24 @@ function downloadFromArchive($book, $security)
     $extension = pathinfo($internalPath, PATHINFO_EXTENSION);
     $mimeType = Config::getMimeType($extension);
 
-    // Используем ZipArchive для извлечения
-    $zip = new ZipArchive();
-    if ($zip->open($archivePath) === true) {
-        $content = $zip->getFromName($internalPath);
-        $zip->close();
+    // Извлечение через ArchiveReader: поддерживает zip, rar и 7z
+    $reader = new ArchiveReader();
+    $content = $reader->extractFile($archivePath, $internalPath);
 
-        if ($content !== false) {
-            // Отправляем заголовки
-            sendDownloadHeaders($filename, $mimeType, strlen($content));
-            echo $content;
-            exit;
-        }
+    if (null !== $content && false !== $content) {
+        // Отправляем заголовки
+        sendDownloadHeaders($filename, $mimeType, strlen($content));
+        echo $content;
+        exit;
     }
 
     http_response_code(500);
-    die(__('error_extract_failed'));
+    exit(__('error_extract_failed'));
 }
 
 /**
  * Отправить корректные заголовки для скачивания файла
- * Поддерживает русские имена файлов во всех браузерах
+ * Поддерживает русские имена файлов во всех браузерах.
  */
 function sendDownloadHeaders($filename, $mimeType, $fileSize)
 {
@@ -225,7 +220,7 @@ function sendDownloadHeaders($filename, $mimeType, $fileSize)
 }
 
 /**
- * Очистка имени файла от опасных символов
+ * Очистка имени файла от опасных символов.
  */
 function cleanFilename($filename)
 {
@@ -250,7 +245,7 @@ function cleanFilename($filename)
 }
 
 /**
- * Транслитерация имени файла для старых браузеров (ASCII fallback)
+ * Транслитерация имени файла для старых браузеров (ASCII fallback).
  */
 function transliterateFilename($filename)
 {
@@ -268,7 +263,7 @@ function transliterateFilename($filename)
         'О' => 'O', 'П' => 'P', 'Р' => 'R', 'С' => 'S', 'Т' => 'T',
         'У' => 'U', 'Ф' => 'F', 'Х' => 'H', 'Ц' => 'C', 'Ч' => 'Ch',
         'Ш' => 'Sh', 'Щ' => 'Sch', 'Ъ' => '', 'Ы' => 'Y', 'Ь' => '',
-        'Э' => 'E', 'Ю' => 'Yu', 'Я' => 'Ya'
+        'Э' => 'E', 'Ю' => 'Yu', 'Я' => 'Ya',
     ];
 
     $filename = strtr($filename, $translit);
@@ -286,7 +281,7 @@ function transliterateFilename($filename)
 }
 
 /**
- * Генерация безопасного имени файла
+ * Генерация безопасного имени файла.
  */
 function generateSafeFilename($book, $security)
 {
@@ -322,7 +317,7 @@ function generateSafeFilename($book, $security)
 }
 
 /**
- * Безопасное чтение файла частями
+ * Безопасное чтение файла частями.
  */
 function readfile_chunked($filename, $retbytes = true)
 {
@@ -330,7 +325,7 @@ function readfile_chunked($filename, $retbytes = true)
     $cnt = 0;
     $handle = fopen($filename, 'rb');
 
-    if ($handle === false) {
+    if (false === $handle) {
         return false;
     }
 

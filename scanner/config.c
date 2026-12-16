@@ -3,11 +3,15 @@
 #include "utils.h"
 #include <errno.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+// Мьютекс для сериализации вывода в общий лог из нескольких потоков-воркеров.
+static pthread_mutex_t g_log_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -37,15 +41,7 @@
 #define MAX_PATH PATH_MAX
 #endif
 
-// УБИРАЕМ static и используем функцию из utils.h
-// static char* safe_strdup(const char* s) {
-//     if (!s) return NULL;
-//     size_t len = strlen(s) + 1;
-//     char* p = malloc(len);
-//     return p ? memcpy(p, s, len) : NULL;
-// }
-
-// Вспомогательная: получить домашнюю директорию
+// Получаем домашнюю директорию
 static const char *get_home_dir(void) {
 #ifdef _WIN32
   const char *home = getenv("USERPROFILE");
@@ -63,7 +59,7 @@ static const char *get_home_dir(void) {
 #endif
 }
 
-// Вспомогательная: XDG config dir (Linux/macOS)
+// XDG config dir (Linux/macOS)
 static const char *get_xdg_config_home(void) {
 #ifdef _WIN32
   return NULL;
@@ -81,7 +77,7 @@ static const char *get_xdg_config_home(void) {
 #endif
 }
 
-// Вспомогательная: получить директорию исполняемого файла
+// Получаем директорию исполняемого файла
 static char *get_executable_dir(void) {
   static char exec_dir[PATH_MAX] = {0};
 
@@ -269,7 +265,8 @@ Config *read_config(const char *config_path) {
     while (*trimmed == ' ' || *trimmed == '\t')
       trimmed++;
 
-    char *end = trimmed + strlen(trimmed) - 1;
+    size_t trimmed_len = strlen(trimmed);
+    char *end = trimmed_len > 0 ? trimmed + trimmed_len - 1 : trimmed;
     while (end > trimmed &&
            (*end == '\n' || *end == '\r' || *end == ' ' || *end == '\t')) {
       *end = '\0';
@@ -281,8 +278,11 @@ Config *read_config(const char *config_path) {
     }
 
     if (trimmed[0] == '[' && trimmed[strlen(trimmed) - 1] == ']') {
-      strncpy(current_section, trimmed + 1, strlen(trimmed) - 2);
-      current_section[strlen(trimmed) - 2] = '\0';
+      size_t sec_len = strlen(trimmed) - 2;
+      if (sec_len >= sizeof(current_section))
+        sec_len = sizeof(current_section) - 1;
+      memcpy(current_section, trimmed + 1, sec_len);
+      current_section[sec_len] = '\0';
       continue;
     }
 
@@ -296,7 +296,8 @@ Config *read_config(const char *config_path) {
 
     while (*key == ' ' || *key == '\t')
       key++;
-    char *key_end = key + strlen(key) - 1;
+    size_t key_len = strlen(key);
+    char *key_end = key + (key_len > 0 ? key_len - 1 : 0);
     while (key_end > key && (*key_end == ' ' || *key_end == '\t')) {
       *key_end = '\0';
       key_end--;
@@ -304,7 +305,8 @@ Config *read_config(const char *config_path) {
 
     while (*value == ' ' || *value == '\t')
       value++;
-    char *value_end = value + strlen(value) - 1;
+    size_t value_len = strlen(value);
+    char *value_end = value + (value_len > 0 ? value_len - 1 : 0);
     while (value_end > value && (*value_end == ' ' || *value_end == '\t')) {
       *value_end = '\0';
       value_end--;
@@ -315,24 +317,31 @@ Config *read_config(const char *config_path) {
         free(config->database.type);
         config->database.type = safe_strdup(value);
       } else if (strcmp(key, "path") == 0) {
+        free(config->database.path);
         config->database.path = safe_strdup(value);
       } else if (strcmp(key, "socket") == 0) {
+        free(config->database.socket);
         config->database.socket = safe_strdup(value);
       } else if (strcmp(key, "flags") == 0) {
         config->database.flags = atoi(value);
       } else if (strcmp(key, "host") == 0) {
+        free(config->database.host);
         config->database.host = safe_strdup(value);
       } else if (strcmp(key, "user") == 0) {
+        free(config->database.user);
         config->database.user = safe_strdup(value);
       } else if (strcmp(key, "password") == 0) {
+        free(config->database.password);
         config->database.password = safe_strdup(value);
       } else if (strcmp(key, "database") == 0) {
+        free(config->database.database);
         config->database.database = safe_strdup(value);
       } else if (strcmp(key, "port") == 0) {
         config->database.port = atoi(value);
       }
     } else if (strcmp(current_section, "scanner") == 0) {
       if (strcmp(key, "books_dir") == 0) {
+        free(config->scanner.books_dir);
         config->scanner.books_dir = safe_strdup(value);
       } else if (strcmp(key, "hash_algorithm") == 0) {
         free(config->scanner.hash_algorithm);
@@ -340,6 +349,7 @@ Config *read_config(const char *config_path) {
       } else if (strcmp(key, "log_file") == 0) {
         if (strcasecmp(value, "NULL") != 0 &&
             strcasecmp(value, "STDERR") != 0) {
+          free(config->scanner.log_file);
           config->scanner.log_file = safe_strdup(value);
         }
       } else if (strcmp(key, "rescan_unchanged") == 0) {
@@ -425,9 +435,18 @@ void log_message(Config *config, const char *level, const char *format, ...) {
   }
 
   time_t now = time(NULL);
-  struct tm *tm_info = localtime(&now);
+  struct tm tm_buf;
+#ifdef _WIN32
+  localtime_s(&tm_buf, &now);
+#else
+  localtime_r(&now, &tm_buf);
+#endif
+  struct tm *tm_info = &tm_buf;
   char timestamp[20];
   strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", tm_info);
+
+  // Сериализуем вывод: несколько воркеров пишут в один log_stream.
+  pthread_mutex_lock(&g_log_mutex);
 
   // проверка, что log_stream ещё открыт
   if (!config->log_stream) {
@@ -437,6 +456,7 @@ void log_message(Config *config, const char *level, const char *format, ...) {
     vfprintf(stderr, format, args);
     va_end(args);
     fprintf(stderr, "\n");
+    pthread_mutex_unlock(&g_log_mutex);
     return;
   }
 
@@ -449,6 +469,8 @@ void log_message(Config *config, const char *level, const char *format, ...) {
 
   fprintf(config->log_stream, "\n");
   fflush(config->log_stream);
+
+  pthread_mutex_unlock(&g_log_mutex);
 }
 
 void free_config(Config *config) {

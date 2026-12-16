@@ -15,8 +15,8 @@ class NameParser
 
     // Типичные окончания имён
     private static $firstNameEndings = [
-        'ил', 'ий', 'ия', 'ея', 'ая', 'ля', 'на', 'ра', 'са', 'та','ей',
-        'ша', 'ха', 'ца', 'ча', 'ща', 'да', 'за', 'ка', 'ма', 'па'
+        'ил', 'ий', 'ия', 'ея', 'ая', 'ля', 'на', 'ра', 'са', 'та', 'ей',
+        'ша', 'ха', 'ца', 'ча', 'ща', 'да', 'за', 'ка', 'ма', 'па',
     ];
 
     // Явные имена (сокращённый список частых)
@@ -29,24 +29,24 @@ class NameParser
         'максим', 'михаил', 'никита', 'николай', 'олег', 'павел', 'пётр',
         'петр', 'роман', 'руслан', 'сергей', 'станислав', 'степан', 'тимофей',
         'фёдор', 'федор', 'эдуард', 'юрий', 'яков',
-        'анна', 'алёна', 'алена', 'алексandra', 'виктория', 'галина', 'дарья',
+        'анна', 'алёна', 'алена', 'александра', 'виктория', 'галина', 'дарья',
         'екатерина', 'елена', 'ирина', 'марина', 'мария', 'наталья', 'ольга',
-        'светлана', 'татьяна', 'юлия'
+        'светлана', 'татьяна', 'юлия',
     ];
 
     // Исключения — слова, которые всегда фамилии (короткие, китайские/корейские частицы)
     private static $alwaysLastName = [
         'ли', 'су', 'то', 'но', 'ки', 'ко', 'го', 'до', 'мо', 'со',
-        'ха', 'ху', 'цзя', 'сяо', 'мао', 'дэн', 'си', 'цзинь', 'чжу', 'ванг'
+        'ха', 'ху', 'цзя', 'сяо', 'мао', 'дэн', 'си', 'цзинь', 'чжу', 'ванг',
     ];
 
     // Исключения — слова, которые всегда имена
     private static $alwaysFirstName = [
         'илья', 'лев', 'зея', 'зоя', 'лия', 'ней', 'рей', 'сай',
-        'тай', 'фай', 'хай', 'цай', 'шай', 'щай', 'ева'
+        'тай', 'фай', 'хай', 'цай', 'шай', 'щай', 'ева',
     ];
 
-    // Карта диакритики → базовые символы
+    // Карта диакритики - базовые символы
     private static $diacriticsMap = [
         'ё' => 'e', 'Ё' => 'E',
         'á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a', 'ā' => 'a',
@@ -81,29 +81,39 @@ class NameParser
     ];
 
     /**
-     * Разобрать имя автора на составляющие
+     * Разобрать имя автора на составляющие.
      */
     public static function parse($fullName)
     {
+
         $fullName = trim($fullName);
         if (empty($fullName)) {
             return self::emptyResult($fullName);
         }
 
-        $words = preg_split('/\s+/', $fullName);
+        // ★ НОВОЕ: разбить слипшиеся инициалы
+        // "Л.Н." - "Л. Н."  (между двумя буквами с точками вставляем пробел)
+        $fullName = preg_replace('/(\p{L})\.(\p{L})\./u', '$1. $2.', $fullName);
+        // "Л.Н.П." - "Л. Н. П." (цепочка инициалов)
+        $fullName = preg_replace('/(\p{L})\.\s*(\p{L})\./u', '$1. $2.', $fullName);
+
+        $words = preg_split('/\s+/', trim($fullName));
+
+
         $count = count($words);
 
         $result = self::emptyResult($fullName);
 
-        if ($count === 0) {
+        if (0 === $count) {
             return $result;
         }
 
-        if ($count === 1) {
+        if (1 === $count) {
             $result['lastName'] = $words[0];
             $result['normalizedLastName'] = self::normalizeLastName($words[0]);
             $result['normalizedFull'] = $result['normalizedLastName'];
             $result['phoneticKey'] = self::phoneticKey($result['normalizedLastName']);
+
             return $result;
         }
 
@@ -115,9 +125,9 @@ class NameParser
         // Определяем, преобладает ли кириллица
         $isCyrillic = self::isPredominantlyCyrillic($fullName);
 
-        if ($count === 2) {
+        if (2 === $count) {
             $result = self::parseTwoWords($words, $types, $isCyrillic);
-        } elseif ($count === 3) {
+        } elseif (3 === $count) {
             $result = self::parseThreeWords($words, $types, $isCyrillic);
         } else {
             $result = self::parseComplex($words, $types, $isCyrillic);
@@ -152,22 +162,23 @@ class NameParser
             'normalizedLastName' => '',
             'normalizedFull' => '',
             'phoneticKey' => '',
-            'isCyrillic' => false
+            'isCyrillic' => false,
         ];
     }
 
     /**
-     * Определяет, состоит ли строка преимущественно из кириллицы
+     * Определяет, состоит ли строка преимущественно из кириллицы.
      */
     private static function isPredominantlyCyrillic($str)
     {
         $cyrillic = preg_match_all('/[А-Яа-яЁё]/u', $str);
         $latin = preg_match_all('/[A-Za-z]/u', $str);
+
         return $cyrillic >= $latin;
     }
 
     /**
-     * Убрать диакритику из строки
+     * Убрать диакритику из строки.
      */
     public static function removeDiacritics($str)
     {
@@ -176,7 +187,7 @@ class NameParser
 
     /**
      * Фонетический ключ для группировки похожих имён
-     * Для латиницы — Soundex, для кириллицы — нормализованная фамилия
+     * Для латиницы — Soundex, для кириллицы — нормализованная фамилия.
      */
     private static function phoneticKey($str)
     {
@@ -190,6 +201,7 @@ class NameParser
         // Если кириллица — используем транслитерированный Soundex
         if (preg_match('/[а-яё]/u', $str)) {
             $latin = self::transliterateCyrillicToLatin($str);
+
             return self::soundex($latin);
         }
 
@@ -197,7 +209,7 @@ class NameParser
     }
 
     /**
-     * Простая реализация Soundex для латиницы
+     * Простая реализация Soundex для латиницы.
      */
     private static function soundex($str)
     {
@@ -212,13 +224,13 @@ class NameParser
 
         $mapping = [
             'BFPV' => '1', 'CGJKQSXZ' => '2', 'DT' => '3',
-            'L' => '4', 'MN' => '5', 'R' => '6'
+            'L' => '4', 'MN' => '5', 'R' => '6',
         ];
 
         $codes = '';
         foreach (str_split($str) as $char) {
             foreach ($mapping as $letters => $code) {
-                if (strpos($letters, $char) !== false) {
+                if (false !== strpos($letters, $char)) {
                     $codes .= $code;
                     break;
                 }
@@ -230,7 +242,7 @@ class NameParser
         // Убираем коды, совпадающие с первой буквой
         $firstCode = '';
         foreach ($mapping as $letters => $code) {
-            if (strpos($letters, $first) !== false) {
+            if (false !== strpos($letters, $first)) {
                 $firstCode = $code;
                 break;
             }
@@ -240,11 +252,12 @@ class NameParser
         }
 
         $codes = $first . substr($codes, 0, 3);
+
         return str_pad($codes, 4, '0');
     }
 
     /**
-     * Транслитерация для фонетического ключа
+     * Транслитерация для фонетического ключа.
      */
     private static function transliterateCyrillicToLatin($str)
     {
@@ -255,19 +268,30 @@ class NameParser
             'о' => 'o', 'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't',
             'у' => 'u', 'ф' => 'f', 'х' => 'h', 'ц' => 'ts', 'ч' => 'ch',
             'ш' => 'sh', 'щ' => 'sch', 'ъ' => '', 'ы' => 'y', 'ь' => '',
-            'э' => 'e', 'ю' => 'yu', 'я' => 'ya'
+            'э' => 'e', 'ю' => 'yu', 'я' => 'ya',
         ];
+
         return strtr(mb_strtolower($str, 'UTF-8'), $map);
     }
 
     /**
-     * Определить тип слова
+     * Определить тип слова.
      */
     private static function determineWordType($word)
     {
         $wordLower = mb_strtolower($word, 'UTF-8');
         $len = mb_strlen($wordLower, 'UTF-8');
 
+        // === ИНИЦИАЛЫ (в т.ч. слипшиеся) ===
+
+        if (preg_match('/^\p{L}\.?$/u', $word)) {
+            return 'initial';
+        }
+        if (preg_match('/^(\p{L}\.)+$/u', $word)) {
+            return 'initial';   // "Л.Н." без пробела
+        }
+
+        // Дальше — существующие проверки
         if ($len < 2) {
             return 'unknown';
         }
@@ -286,6 +310,7 @@ class NameParser
             if (self::looksLikePatronymic($wordLower)) {
                 return 'patronymic';
             }
+
             return 'unknown';
         }
 
@@ -322,6 +347,7 @@ class NameParser
                 return true;
             }
         }
+
         return false;
     }
 
@@ -331,12 +357,29 @@ class NameParser
         if ($len < 2) {
             return false;
         }
+
+        // ★ Короткие слова — не определяем как фамилию по окончанию
+        if ($len <= 4) {
+            // Исключение: длинные суффиксы типа 'ский', 'цкий' — но они сами длинные
+            foreach (self::$lastNameEndings as $ending) {
+                if (mb_strlen($ending, 'UTF-8') >= 4) {
+                    $endingLen = mb_strlen($ending, 'UTF-8');
+                    if (mb_substr($word, -$endingLen, null, 'UTF-8') === $ending) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Для длинных слов — стандартная проверка
         foreach (self::$lastNameEndings as $ending) {
             $endingLen = mb_strlen($ending, 'UTF-8');
             if (mb_substr($word, -$endingLen, null, 'UTF-8') === $ending) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -352,15 +395,28 @@ class NameParser
                 return true;
             }
         }
+
         return false;
     }
 
     /**
-     * Два слова: Имя Фамилия
+     * Два слова: Имя Фамилия.
      */
     private static function parseTwoWords($words, $types, $isCyrillic)
     {
         $result = ['lastName' => '', 'firstName' => '', 'patronymic' => ''];
+
+        $isInitial1 = (bool) preg_match('/^\p{L}\.?$/u', $words[0]);
+        $isInitial2 = (bool) preg_match('/^\p{L}\.?$/u', $words[1]);
+
+        if (!$isInitial1 && $isInitial2) {
+            return ['lastName' => $words[0], 'firstName' => $words[1], 'patronymic' => ''];
+        }
+
+        if ($isInitial1 && !$isInitial2) {
+            return ['lastName' => $words[1], 'firstName' => $words[0], 'patronymic' => ''];
+        }
+
         $word1Lower = mb_strtolower($words[0], 'UTF-8');
         $word2Lower = mb_strtolower($words[1], 'UTF-8');
 
@@ -378,33 +434,40 @@ class NameParser
                 $result['lastName'] = $words[1];
                 $result['firstName'] = $words[0];
             }
+
             return $result;
         }
+
 
         // Кириллица — русская логика
         if ($isLastName1 && $isFirstName2) {
             $result['lastName'] = $words[0];
             $result['firstName'] = $words[1];
+
             return $result;
         }
         if ($isFirstName1 && $isLastName2) {
             $result['lastName'] = $words[1];
             $result['firstName'] = $words[0];
+
             return $result;
         }
         if ($isLastName1 && $isLastName2) {
             $result['lastName'] = $words[1];
             $result['firstName'] = $words[0];
+
             return $result;
         }
         if ($isLastName1) {
             $result['lastName'] = $words[0];
             $result['firstName'] = $words[1];
+
             return $result;
         }
         if ($isLastName2) {
             $result['lastName'] = $words[1];
             $result['firstName'] = $words[0];
+
             return $result;
         }
 
@@ -413,42 +476,72 @@ class NameParser
         if ($isFirstName1) {
             $result['lastName'] = $words[1];
             $result['firstName'] = $words[0];
+
             return $result;
         }
 
         // По умолчанию: последнее = фамилия (более безопасно для смешанных данных)
         $result['lastName'] = $words[1];
         $result['firstName'] = $words[0];
+
         return $result;
     }
 
     /**
-     * Три слова: Фамилия Имя Отчество или Имя Отчество Фамилия
+     * Три слова: Фамилия Имя Отчество или Имя Отчество Фамилия.
      */
     private static function parseThreeWords($words, $types, $isCyrillic)
     {
         $result = ['lastName' => '', 'firstName' => '', 'patronymic' => ''];
 
+        // === Случай "Фамилия И. О." (последние два — инициалы) ===
+        $word1Lower = mb_strtolower($words[0], 'UTF-8');
+        $word2Lower = mb_strtolower($words[1], 'UTF-8');
+        $word3Lower = mb_strtolower($words[2], 'UTF-8');
+
+        $isInitial1 = (bool) preg_match('/^\p{L}\.?$/u', $words[0]);
+        $isInitial2 = (bool) preg_match('/^\p{L}\.?$/u', $words[1]);
+        $isInitial3 = (bool) preg_match('/^\p{L}\.?$/u', $words[2]);
+
+        // "Толстой Л. Н." - first и second = инициалы, third = фамилия
+        if (!$isInitial1 && $isInitial2 && $isInitial3) {
+            return [
+                'lastName'   => $words[0],
+                'firstName'  => $words[1],
+                'patronymic' => $words[2],
+            ];
+        }
+
+        // "Л. Н. Толстой" - first и second = инициалы, third = фамилия
+        if ($isInitial1 && $isInitial2 && !$isInitial3) {
+            return [
+                'lastName'   => $words[2],
+                'firstName'  => $words[0],
+                'patronymic' => $words[1],
+            ];
+        }
+
         // Для латиницы — западный порядок: последнее = фамилия
         if (!$isCyrillic) {
             $result['lastName'] = $words[2];
             $result['firstName'] = $words[0] . ' ' . $words[1];
+
             return $result;
         }
 
         // Кириллица
         $lastNameIndex = -1;
-        for ($i = 0; $i < 3; $i++) {
-            if ($types[$i] === 'lastName') {
+        for ($i = 0; $i < 3; ++$i) {
+            if ('lastName' === $types[$i]) {
                 $lastNameIndex = $i;
                 break;
             }
         }
 
-        if ($lastNameIndex !== -1) {
+        if (-1 !== $lastNameIndex) {
             $result['lastName'] = $words[$lastNameIndex];
             $remaining = array_values(array_diff_key($words, [$lastNameIndex => '']));
-            if (count($remaining) === 2) {
+            if (2 === count($remaining)) {
                 $r1 = mb_strtolower($remaining[0], 'UTF-8');
                 $r2 = mb_strtolower($remaining[1], 'UTF-8');
                 if (self::looksLikePatronymic($r2)) {
@@ -468,11 +561,12 @@ class NameParser
                     $result['patronymic'] = $remaining[1];
                 }
             }
+
             return $result;
         }
 
         // Отчество в середине
-        if ($types[1] === 'patronymic') {
+        if ('patronymic' === $types[1]) {
             $result['patronymic'] = $words[1];
             $firstLower = mb_strtolower($words[0], 'UTF-8');
             $lastLower = mb_strtolower($words[2], 'UTF-8');
@@ -487,6 +581,7 @@ class NameParser
                 $result['lastName'] = $words[2];
                 $result['firstName'] = $words[0];
             }
+
             return $result;
         }
 
@@ -494,11 +589,12 @@ class NameParser
         $result['lastName'] = $words[2];
         $result['firstName'] = $words[0];
         $result['patronymic'] = $words[1];
+
         return $result;
     }
 
     /**
-     * Более 3 слов
+     * Более 3 слов.
      */
     private static function parseComplex($words, $types, $isCyrillic)
     {
@@ -509,19 +605,20 @@ class NameParser
         if (!$isCyrillic) {
             $result['lastName'] = $words[$count - 1];
             $result['firstName'] = implode(' ', array_slice($words, 0, $count - 1));
+
             return $result;
         }
 
         $lastNameIndex = -1;
-        for ($i = 0; $i < $count; $i++) {
-            if ($types[$i] === 'lastName') {
+        for ($i = 0; $i < $count; ++$i) {
+            if ('lastName' === $types[$i]) {
                 $lastNameIndex = $i;
                 break;
             }
         }
 
-        if ($lastNameIndex === -1) {
-            for ($i = $count - 1; $i >= 0; $i--) {
+        if (-1 === $lastNameIndex) {
+            for ($i = $count - 1; $i >= 0; --$i) {
                 if (self::looksLikeLastName(mb_strtolower($words[$i], 'UTF-8'))) {
                     $lastNameIndex = $i;
                     break;
@@ -529,11 +626,11 @@ class NameParser
             }
         }
 
-        if ($lastNameIndex !== -1) {
+        if (-1 !== $lastNameIndex) {
             $result['lastName'] = $words[$lastNameIndex];
             $firstNameParts = [];
             $patronymicParts = [];
-            for ($i = 0; $i < $count; $i++) {
+            for ($i = 0; $i < $count; ++$i) {
                 if ($i === $lastNameIndex) {
                     continue;
                 }
@@ -548,16 +645,18 @@ class NameParser
             if (!empty($patronymicParts)) {
                 $result['patronymic'] = implode(' ', $patronymicParts);
             }
+
             return $result;
         }
 
         $result['lastName'] = $words[$count - 1];
         $result['firstName'] = implode(' ', array_slice($words, 0, $count - 1));
+
         return $result;
     }
 
     /**
-     * Нормализация фамилии
+     * Нормализация фамилии.
      */
     private static function normalizeLastName($lastName)
     {
@@ -575,20 +674,21 @@ class NameParser
             return $lastNameLower;
         }
 
-        // Русские окончания: женские → мужские формы
+        // Русские окончания: женские - мужские формы
         $genderMap = [
             'ская' => 'ский', 'цкая' => 'цкий', 'ая' => 'ый', 'яя' => 'ий',
             'ое' => 'ый', 'ее' => 'ий',
             'ова' => 'ов', 'ева' => 'ев', 'ёва' => 'ёв', 'ина' => 'ин',
             'ына' => 'ын', 'их' => 'их', 'ых' => 'ых',
             'ской' => 'ской', 'цкой' => 'цкой',
-            'сон' => 'сон'
+            'сон' => 'сон',
         ];
 
         foreach ($genderMap as $female => $male) {
             $endingLen = mb_strlen($female, 'UTF-8');
             if (mb_substr($lastNameLower, -$endingLen, null, 'UTF-8') === $female) {
                 $root = mb_substr($lastName, 0, -$endingLen, 'UTF-8');
+
                 return mb_strtolower($root . $male, 'UTF-8');
             }
         }

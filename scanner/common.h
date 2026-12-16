@@ -167,19 +167,23 @@ static inline int fcntl(int fd, int cmd, ...) {
 // Макросы для безопасности строк
 #define STR_SAFE_COPY(dest, src, size)                                         \
   do {                                                                         \
-    strncpy((dest), (src), (size) - 1);                                        \
-    (dest)[(size) - 1] = '\0';                                                 \
+    if ((size) > 0) {                                                          \
+      strncpy((dest), (src), (size) - 1);                                      \
+      (dest)[(size) - 1] = '\0';                                               \
+    }                                                                          \
   } while (0)
 
 #define STR_SAFE_CAT(dest, src, size)                                          \
   do {                                                                         \
     size_t dest_len = strlen(dest);                                            \
     size_t src_len = strlen(src);                                              \
-    if (dest_len + src_len < (size) - 1) {                                     \
-      strcat(dest, src);                                                       \
-    } else {                                                                   \
-      strncat(dest, src, (size) - dest_len - 1);                               \
-      (dest)[(size) - 1] = '\0';                                               \
+    if ((size) > 0 && dest_len < (size) - 1) {                                 \
+      if (dest_len + src_len < (size) - 1) {                                   \
+        strcat(dest, src);                                                     \
+      } else {                                                                 \
+        strncat(dest, src, (size) - dest_len - 1);                             \
+        (dest)[(size) - 1] = '\0';                                             \
+      }                                                                        \
     }                                                                          \
   } while (0)
 
@@ -266,16 +270,7 @@ struct file_stat {
 extern "C" {
 #endif
 
-// УБИРАЕМ прототипы функций, которые определены как static в config.c
-// Они используются только внутри config.c
-/*
-char* get_executable_dir(void);
-const char* get_home_dir(void);
-const char* get_xdg_config_home(void);
-char* safe_strdup(const char* s);
-*/
-
-// Вместо этого добавим общие вспомогательные функции
+// Общие вспомогательные функции
 int crossplat_access(const char *path, int mode);
 FILE *crossplat_fopen(const char *path, const char *mode);
 int crossplat_stat(const char *path, struct file_stat *fstat);
@@ -353,7 +348,7 @@ char *get_architecture_name(void);
 // ============================================================================
 
 #define PROJECT_NAME "Book Scanner"
-#define PROJECT_VERSION "0.1.16.1"
+#define PROJECT_VERSION "0.1.18"
 #define PROJECT_AUTHOR "Squee&Dragon"
 #define PROJECT_LICENSE "GNU GPLv2"
 

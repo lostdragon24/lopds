@@ -2,14 +2,19 @@
 
 // lib/OpdsGenerator.php
 
-require_once __DIR__.'/Database.php';
-require_once __DIR__.'/GenreManager.php';
-require_once __DIR__.'/../init.php';
+require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/GenreManager.php';
+require_once __DIR__ . '/SeriesManager.php';
+require_once __DIR__ . '/../init.php';
 
 class OpdsGenerator
 {
     private $db;
     private $baseUrl;
+    /** @var SeriesManager */
+    private $seriesMgr;
+    /** @var SmartShelves */
+    private $shelvesMgr;
 
     public function __construct($baseUrl)
     {
@@ -17,6 +22,25 @@ class OpdsGenerator
         $this->baseUrl = rtrim($baseUrl, '/');
     }
 
+    private function seriesManager()
+    {
+        if (null === $this->seriesMgr) {
+            $this->seriesMgr = new SeriesManager();
+        }
+
+        return $this->seriesMgr;
+    }
+
+    private function smartShelves()
+    {
+        require_once __DIR__ . '/SmartShelves.php';
+        if (null === $this->shelvesMgr) {
+            $this->shelvesMgr = new SmartShelves();
+            $this->shelvesMgr->ensureSchema();
+        }
+
+        return $this->shelvesMgr;
+    }
 
     private function setOpdsLanguageFromConfig()
     {
@@ -24,7 +48,7 @@ class OpdsGenerator
         $defaultLang = Config::getOpdsDefaultLang();
 
         // Если указан конкретный язык (не 'auto')
-        if ($defaultLang !== 'auto' && in_array($defaultLang, ['ru', 'en', 'ua', 'by', 'kz'])) {
+        if ('auto' !== $defaultLang && in_array($defaultLang, ['ru', 'en', 'ua', 'by', 'kz'])) {
             // Принудительно устанавливаем язык в переводчике
             if (class_exists('Translator')) {
                 $translator = Translator::getInstance();
@@ -35,6 +59,7 @@ class OpdsGenerator
                     GenreManager::reload();
                 }
             }
+
             return $defaultLang;
         }
 
@@ -43,9 +68,9 @@ class OpdsGenerator
     }
 
     /**
- * Определить язык для OPDS-каталога
- * Приоритет: 1. Параметр lang в URL, 2. Настройка OPDS_DEFAULT_LANG, 3. Язык браузера, 4. Русский
- */
+     * Определить язык для OPDS-каталога
+     * Приоритет: 1. Параметр lang в URL, 2. Настройка OPDS_DEFAULT_LANG, 3. Язык браузера, 4. Русский.
+     */
     private function getOpdsLanguage()
     {
         // 1. Проверяем параметр lang в URL (позволяет OPDS-клиентам переключать язык)
@@ -61,9 +86,9 @@ class OpdsGenerator
         $defaultLang = Config::getOpdsDefaultLang();
 
         // 3. Если 'auto' - определяем язык из сессии или браузера
-        if ($defaultLang === 'auto') {
+        if ('auto' === $defaultLang) {
             // Пробуем получить из сессии
-            if (session_status() === PHP_SESSION_NONE) {
+            if (PHP_SESSION_NONE === session_status()) {
                 @session_start();
             }
             if (isset($_SESSION['user_lang'])) {
@@ -94,7 +119,7 @@ class OpdsGenerator
     }
 
     /**
-     * Установить язык для OPDS-каталога
+     * Установить язык для OPDS-каталога.
      */
     private function setOpdsLanguage()
     {
@@ -113,9 +138,6 @@ class OpdsGenerator
 
         return $lang;
     }
-
-
-
 
     public function generateCatalog()
     {
@@ -142,10 +164,10 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', Config::getOpdsTitle().($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', Config::getOpdsTitle() . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
-        $xml->writeElement('icon', $this->baseUrl.'/favicon.ico');
+        $xml->writeElement('icon', $this->baseUrl . '/favicon.ico');
 
         $xml->startElement('author');
         $xml->writeElement('name', Config::getOpdsAuthor());
@@ -154,14 +176,14 @@ class OpdsGenerator
         // Ссылка на сам каталог
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php'.($page > 1 ? '?page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php' . ($page > 1 ? '?page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         // Ссылка на стартовую страницу
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
@@ -196,7 +218,9 @@ class OpdsGenerator
         // Устанавливаем язык для OPDS
         $this->setOpdsLanguageFromConfig();
 
-        my_log('OPDS Search called with query: '.$query.', page: '.$page);
+        if (Config::isDevelopment()) {
+            my_log('OPDS Search called with query: ' . $query . ', page: ' . $page);
+        }
 
         header('Content-Type: application/atom+xml; charset=utf-8');
 
@@ -207,7 +231,9 @@ class OpdsGenerator
             $filters = $this->collectFilters();
 
             $booksCount = $this->db->getSearchCount($query, $filters);
-            my_log("OPDS Search count for '$query': ".$booksCount);
+            if (Config::isDevelopment()) {
+                my_log("OPDS Search count for '$query': " . $booksCount);
+            }
 
             $totalPages = $booksCount > 0 ? ceil($booksCount / $perPage) : 0;
 
@@ -223,10 +249,10 @@ class OpdsGenerator
             $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
             $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-            $xml->writeElement('id', Config::getOpdsId().':search:'.urlencode($query).($page > 1 ? ':page:'.$page : ''));
-            $xml->writeElement('title', sprintf(__('opds_search_results'), htmlspecialchars($query)).($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+            $xml->writeElement('id', Config::getOpdsId() . ':search:' . urlencode($query) . ($page > 1 ? ':page:' . $page : ''));
+            $xml->writeElement('title', sprintf(__('opds_search_results'), htmlspecialchars($query)) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
             $xml->writeElement('updated', date('c'));
-            $xml->writeElement('icon', $this->baseUrl.'/favicon.ico');
+            $xml->writeElement('icon', $this->baseUrl . '/favicon.ico');
 
             $xml->startElement('author');
             $xml->writeElement('name', Config::getOpdsAuthor());
@@ -235,23 +261,22 @@ class OpdsGenerator
             // Ссылка на сам каталог
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'self');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?search='.urlencode($query).($page > 1 ? '&page='.$page : ''));
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?search=' . urlencode($query) . ($page > 1 ? '&page=' . $page : ''));
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
             $xml->endElement();
 
             // Ссылка на стартовую страницу
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'start');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
             $xml->endElement();
 
-            // Ссылка на поиск
+            // Ссылка на OpenSearch Description
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'search');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?search={searchTerms}');
-            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
-            $xml->writeAttribute('opds:searchType', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opensearch.php');
+            $xml->writeAttribute('type', 'application/opensearchdescription+xml');
             $xml->endElement();
 
             // Навигационные ссылки
@@ -264,7 +289,9 @@ class OpdsGenerator
             $this->addPaginationLinks($xml, $page, $perPage, 'search', $totalPages, ['search' => $query]);
 
             $books = $this->db->searchBooks($query, 'all', $page, $perPage);
-            my_log('OPDS: Found '.count($books).' books');
+            if (Config::isDevelopment()) {
+                my_log('OPDS: Found ' . count($books) . ' books');
+            }
 
             if (count($books) > 0) {
                 foreach ($books as $book) {
@@ -279,7 +306,7 @@ class OpdsGenerator
 
                 $xml->startElement('link');
                 $xml->writeAttribute('rel', 'alternate');
-                $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+                $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
                 $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
                 $xml->endElement();
 
@@ -290,7 +317,7 @@ class OpdsGenerator
 
             return $xml->outputMemory();
         } catch (Exception $e) {
-            my_log('OPDS Search error: '.$e->getMessage());
+            my_log('OPDS Search error: ' . $e->getMessage());
 
             $xml = new XMLWriter();
             $xml->openMemory();
@@ -303,10 +330,10 @@ class OpdsGenerator
             $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
             $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-            $xml->writeElement('id', Config::getOpdsId().':search:error');
-            $xml->writeElement('title', __('opds_search_error').' - '.Config::getOpdsTitle());
+            $xml->writeElement('id', Config::getOpdsId() . ':search:error');
+            $xml->writeElement('title', __('opds_search_error') . ' - ' . Config::getOpdsTitle());
             $xml->writeElement('updated', date('c'));
-            $xml->writeElement('icon', $this->baseUrl.'/favicon.ico');
+            $xml->writeElement('icon', $this->baseUrl . '/favicon.ico');
 
             $xml->startElement('author');
             $xml->writeElement('name', Config::getOpdsAuthor());
@@ -319,7 +346,7 @@ class OpdsGenerator
 
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'alternate');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
             $xml->endElement();
 
@@ -354,8 +381,8 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':authors:navigation'.($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', __('opds_browse_authors').($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ':authors:navigation' . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', __('opds_browse_authors') . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
 
         $xml->startElement('author');
@@ -364,13 +391,13 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=authors'.($page > 1 ? '&page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=authors' . ($page > 1 ? '&page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
@@ -381,15 +408,23 @@ class OpdsGenerator
         foreach ($authors as $author) {
             $xml->startElement('entry');
 
-            $xml->writeElement('title', htmlspecialchars($author['author']).' ('.$author['count'].')');
+            $xml->writeElement('title', htmlspecialchars($author['author']) . ' (' . $author['count'] . ')');
             $xml->writeElement('updated', date('c'));
             $xml->writeElement('content', sprintf(__('opds_books_by_author'), $author['count'], htmlspecialchars($author['author'])));
             $xml->writeAttribute('type', 'text');
 
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'subsection');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?author='.urlencode($author['author']));
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?author=' . urlencode($author['author']));
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+            $xml->endElement();
+
+            // «Серии автора» (m:n) — доступ из карточки автора.
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'related');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=author_series&author=' . urlencode($author['author']));
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+            $xml->writeAttribute('title', __('opds_author_series'));
             $xml->endElement();
 
             $xml->endElement();
@@ -419,7 +454,7 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':genres:navigation');
+        $xml->writeElement('id', Config::getOpdsId() . ':genres:navigation');
         $xml->writeElement('title', __('opds_browse_genres'));
         $xml->writeElement('updated', date('c'));
 
@@ -429,22 +464,30 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $this->addBrowseLinks($xml);
 
-        $genres = $this->db->getGenresWithCount();
+        // Нужны ВСЕ жанры, иначе категории, чьи жанры не попали в топ-50,
+        // окажутся пустыми (Бизнес, Юмор и т.д.).
+        $genres = $this->db->getGenresWithCount(null);
         $genreCategories = $this->categorizeGenres($genres);
 
         foreach ($genreCategories as $category => $categoryGenres) {
+            // Не показываем пустые категории — иначе клиент открывает
+            // раздел, в котором нет ни одного жанра.
+            if (empty($categoryGenres)) {
+                continue;
+            }
+
             $xml->startElement('entry');
             $xml->writeElement('title', htmlspecialchars($category));
             $xml->writeElement('updated', date('c'));
@@ -453,28 +496,28 @@ class OpdsGenerator
 
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'subsection');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres&category='.urlencode($category));
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres&category=' . urlencode($category));
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
             $xml->endElement();
 
             $xml->endElement();
         }
 
-        if (count($genres) <= 50) {
-            $xml->startElement('entry');
-            $xml->writeElement('title', __('opds_all_genres'));
-            $xml->writeElement('updated', date('c'));
-            $xml->writeElement('content', sprintf(__('opds_browse_all_genres'), count($genres)));
-            $xml->writeAttribute('type', 'text');
+        // Ссылку «Все жанры» показываем всегда: в ней есть жанры,
+        // не попавшие ни в одну категорию.
+        $xml->startElement('entry');
+        $xml->writeElement('title', __('opds_all_genres'));
+        $xml->writeElement('updated', date('c'));
+        $xml->writeElement('content', sprintf(__('opds_browse_all_genres'), count($genres)));
+        $xml->writeAttribute('type', 'text');
 
-            $xml->startElement('link');
-            $xml->writeAttribute('rel', 'subsection');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres&view=all');
-            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
-            $xml->endElement();
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'subsection');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres&view=all');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
 
-            $xml->endElement();
-        }
+        $xml->endElement();
 
         $xml->endElement();
 
@@ -500,7 +543,7 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':genres:category:'.urlencode($category));
+        $xml->writeElement('id', Config::getOpdsId() . ':genres:category:' . urlencode($category));
         $xml->writeElement('title', sprintf(__('opds_genres_category'), htmlspecialchars($category)));
         $xml->writeElement('updated', date('c'));
 
@@ -510,33 +553,33 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres&category='.urlencode($category));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres&category=' . urlencode($category));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $this->addBrowseLinks($xml);
 
-        $genres = $this->db->getGenresWithCount();
+        $genres = $this->db->getGenresWithCount(null);
         $categoryGenres = $this->getGenresByCategory($genres, $category);
 
         foreach ($categoryGenres as $genre) {
             $xml->startElement('entry');
 
             $genreName = $genre['readable_name'] ?: $genre['genre'];
-            $xml->writeElement('title', htmlspecialchars($genreName).' ('.$genre['count'].')');
+            $xml->writeElement('title', htmlspecialchars($genreName) . ' (' . $genre['count'] . ')');
             $xml->writeElement('updated', date('c'));
             $xml->writeElement('content', sprintf(__('opds_books_in_genre'), $genre['count'], htmlspecialchars($genreName)));
             $xml->writeAttribute('type', 'text');
 
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'subsection');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?genre='.urlencode($genre['genre']));
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?genre=' . urlencode($genre['genre']));
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
             $xml->endElement();
 
@@ -570,8 +613,8 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':genres:all'.($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', __('opds_all_genres').($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ':genres:all' . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', __('opds_all_genres') . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
 
         $xml->startElement('author');
@@ -580,19 +623,19 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres&view=all'.($page > 1 ? '&page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres&view=all' . ($page > 1 ? '&page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $this->addBrowseLinks($xml);
 
-        $allGenres = $this->db->getGenresWithCount();
+        $allGenres = $this->db->getGenresWithCount(null);
         $totalGenres = count($allGenres);
         $totalPages = ceil($totalGenres / $perPage);
 
@@ -605,14 +648,14 @@ class OpdsGenerator
             $xml->startElement('entry');
 
             $genreName = $genre['readable_name'] ?: $genre['genre'];
-            $xml->writeElement('title', htmlspecialchars($genreName).' ('.$genre['count'].')');
+            $xml->writeElement('title', htmlspecialchars($genreName) . ' (' . $genre['count'] . ')');
             $xml->writeElement('updated', date('c'));
             $xml->writeElement('content', sprintf(__('opds_books_in_genre'), $genre['count'], htmlspecialchars($genreName)));
             $xml->writeAttribute('type', 'text');
 
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'subsection');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?genre='.urlencode($genre['genre']));
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?genre=' . urlencode($genre['genre']));
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
             $xml->endElement();
 
@@ -644,6 +687,340 @@ class OpdsGenerator
     }
 
     /**
+     * Навигация «По сериям» (сущность series, Этап 1).
+     */
+    public function generateSeriesNavigation($page = 1)
+    {
+        $this->setOpdsLanguageFromConfig();
+        header('Content-Type: application/atom+xml; charset=utf-8');
+
+        $perPage = 50;
+        $sm = $this->seriesManager();
+        $total = $sm->getSeriesCount();
+        $totalPages = (int) ceil($total / $perPage);
+
+        $xml = new XMLWriter();
+        $xml->openMemory();
+        $xml->setIndent(true);
+        $xml->setIndentString('  ');
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('feed');
+        $xml->writeAttribute('xmlns', 'http://www.w3.org/2005/Atom');
+        $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
+        $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
+
+        $xml->writeElement('id', Config::getOpdsId() . ':series' . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', __('opds_by_series') . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
+        $xml->writeElement('updated', date('c'));
+
+        $xml->startElement('author');
+        $xml->writeElement('name', Config::getOpdsAuthor());
+        $xml->endElement();
+
+        $selfParams = http_build_query(array_merge(['by' => 'series'], $page > 1 ? ['page' => $page] : []));
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'self');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $selfParams);
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'start');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $this->addBrowseLinks($xml);
+        $this->addPaginationLinks($xml, $page, $perPage, 'series', $totalPages, ['by' => 'series']);
+
+        foreach ($sm->listSeries($page, $perPage, 'books') as $s) {
+            $xml->startElement('entry');
+            $xml->writeElement('id', Config::getOpdsId() . ':series:' . (int) $s['id']);
+            $xml->writeElement('title', htmlspecialchars($s['name']));
+            $xml->writeElement('updated', date('c'));
+            $xml->startElement('content');
+            $xml->writeAttribute('type', 'text');
+            $xml->text(sprintf(__('opds_series_books_count'), (int) $s['books_count']));
+            $xml->endElement();
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'subsection');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?series_id=' . (int) $s['id']);
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+            $xml->endElement();
+            $xml->endElement();
+        }
+
+        $xml->endElement();
+
+        return $xml->outputMemory();
+    }
+
+    /**
+     * Книги конкретной серии по её id (сущность series).
+     */
+    public function generateSeriesById($seriesId, $page = 1)
+    {
+        $this->setOpdsLanguageFromConfig();
+        header('Content-Type: application/atom+xml; charset=utf-8');
+
+        $sm = $this->seriesManager();
+        $seriesId = (int) $seriesId;
+        $summary = $sm->getSeriesSummary($seriesId);
+        $perPage = 50;
+
+        $xml = new XMLWriter();
+        $xml->openMemory();
+        $xml->setIndent(true);
+        $xml->setIndentString('  ');
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('feed');
+        $xml->writeAttribute('xmlns', 'http://www.w3.org/2005/Atom');
+        $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
+        $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
+
+        if (!$summary) {
+            $xml->writeElement('id', Config::getOpdsId() . ':series:' . $seriesId);
+            $xml->writeElement('title', __('opds_error'));
+            $xml->writeElement('updated', date('c'));
+            $xml->endElement();
+
+            return $xml->outputMemory();
+        }
+
+        $series = $summary['series'];
+        $total = (int) $summary['books_count'];
+        $totalPages = (int) ceil($total / $perPage);
+
+        $xml->writeElement('id', Config::getOpdsId() . ':series:' . $seriesId . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', htmlspecialchars($series['name']) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
+        $xml->writeElement('updated', date('c'));
+
+        $xml->startElement('author');
+        $xml->writeElement('name', Config::getOpdsAuthor());
+        $xml->endElement();
+
+        // Сводка: сколько книг и какие тома отсутствуют.
+        $summaryText = sprintf(__('opds_series_books_count'), $total);
+        if (!empty($summary['missing_numbers'])) {
+            $missing = $summary['missing_numbers'];
+            $shown = array_slice($missing, 0, 20);
+            $tmp = implode(', ', $shown);
+            if (count($missing) > count($shown)) {
+                $tmp .= '…';
+            }
+            $summaryText .= '. ' . sprintf(__('opds_series_missing'), $tmp);
+        }
+        $xml->startElement('content');
+        $xml->writeAttribute('type', 'text');
+        $xml->text($summaryText);
+        $xml->endElement();
+
+        $selfParams = http_build_query(array_merge(['series_id' => $seriesId], $page > 1 ? ['page' => $page] : []));
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'self');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $selfParams);
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'related');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=series');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->writeAttribute('title', __('opds_by_series'));
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'start');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $this->addPaginationLinks($xml, $page, $perPage, 'series', $totalPages, ['series_id' => $seriesId]);
+
+        foreach ($sm->getBooksBySeriesId($seriesId, $page, $perPage) as $book) {
+            $this->addBookEntry($xml, $book);
+        }
+
+        $xml->endElement();
+
+        return $xml->outputMemory();
+    }
+
+    /**
+     * Навигационный фид «Умные полки»: список всех полок.
+     */
+    public function generateShelvesNavigation()
+    {
+        $this->setOpdsLanguageFromConfig();
+        header('Content-Type: application/atom+xml; charset=utf-8');
+
+        $shelves = [];
+        try {
+            // В OPDS отдаём только глобальные полки: у OPDS-клиентов нет
+            // веб-cookie с fingerprint устройства.
+            $shelves = $this->smartShelves()->listGlobalShelves();
+        } catch (Throwable $e) {
+            $shelves = [];
+        }
+
+        $xml = new XMLWriter();
+        $xml->openMemory();
+        $xml->setIndent(true);
+        $xml->setIndentString('  ');
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('feed');
+        $xml->writeAttribute('xmlns', 'http://www.w3.org/2005/Atom');
+        $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
+        $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
+
+        $xml->writeElement('id', Config::getOpdsId() . ':shelves');
+        $xml->writeElement('title', __('opds_smart_shelves'));
+        $xml->writeElement('updated', date('c'));
+
+        $xml->startElement('author');
+        $xml->writeElement('name', Config::getOpdsAuthor());
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'self');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=shelves');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'start');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $this->addBrowseLinks($xml);
+
+        foreach ($shelves as $s) {
+            $xml->startElement('entry');
+            $xml->writeElement('id', Config::getOpdsId() . ':shelf:' . (int) $s['id']);
+            $xml->writeElement('title', htmlspecialchars($s['title']));
+            $xml->writeElement('updated', date('c', strtotime((string) ($s['updated_at'] ?? 'now'))));
+            $xml->startElement('content');
+            $xml->writeAttribute('type', 'text');
+            $xml->text($this->describeShelf($s));
+            $xml->endElement();
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'subsection');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=shelf&id=' . (int) $s['id']);
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+            $xml->endElement();
+            $xml->endElement();
+        }
+
+        $xml->endElement();
+
+        return $xml->outputMemory();
+    }
+
+    /**
+     * Книги одной «умной полки».
+     */
+    public function generateShelf($shelfId, $page = 1)
+    {
+        $this->setOpdsLanguageFromConfig();
+        header('Content-Type: application/atom+xml; charset=utf-8');
+
+        $shelfId = (int) $shelfId;
+        $perPage = 50;
+        $fingerprint = $_COOKIE['device_fp'] ?? ($_SERVER['REMOTE_ADDR'] ?? '');
+
+        $shelf = null;
+        try {
+            $candidate = $this->smartShelves()->getShelf($shelfId);
+            // OPDS публикует только глобальные полки; личные недоступны.
+            if ($candidate && $this->smartShelves()->isGlobal($candidate)) {
+                $shelf = $candidate;
+            }
+        } catch (Throwable $e) {
+            $shelf = null;
+        }
+
+        $xml = new XMLWriter();
+        $xml->openMemory();
+        $xml->setIndent(true);
+        $xml->setIndentString('  ');
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('feed');
+        $xml->writeAttribute('xmlns', 'http://www.w3.org/2005/Atom');
+        $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
+        $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
+
+        if (!$shelf) {
+            $xml->writeElement('id', Config::getOpdsId() . ':shelf:' . $shelfId);
+            $xml->writeElement('title', __('opds_error'));
+            $xml->writeElement('updated', date('c'));
+            $xml->endElement();
+
+            return $xml->outputMemory();
+        }
+
+        $sm = $this->smartShelves();
+        $total = $sm->countShelfBooksCached($shelf, $fingerprint);
+        $totalPages = (int) ceil($total / $perPage);
+        if ($page < 1) {
+            $page = 1;
+        }
+        $books = $sm->getShelfBooksCached($shelf, $perPage, ($page - 1) * $perPage, $fingerprint);
+
+        $xml->writeElement('id', Config::getOpdsId() . ':shelf:' . $shelfId . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', htmlspecialchars($shelf['title']) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
+        $xml->writeElement('updated', date('c'));
+
+        $xml->startElement('author');
+        $xml->writeElement('name', Config::getOpdsAuthor());
+        $xml->endElement();
+
+        $xml->startElement('content');
+        $xml->writeAttribute('type', 'text');
+        $xml->text(sprintf(__('opds_shelf_books_count'), $total) . '. ' . $this->describeShelf($shelf));
+        $xml->endElement();
+
+        $selfParams = http_build_query(array_merge(['by' => 'shelf', 'id' => $shelfId], $page > 1 ? ['page' => $page] : []));
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'self');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $selfParams);
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'related');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=shelves');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->writeAttribute('title', __('opds_smart_shelves'));
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'start');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->endElement();
+
+        $this->addPaginationLinks($xml, $page, $perPage, 'shelf', $totalPages, ['by' => 'shelf', 'id' => $shelfId]);
+
+        foreach ($books as $book) {
+            $this->addBookEntry($xml, $book);
+        }
+
+        $xml->endElement();
+
+        return $xml->outputMemory();
+    }
+
+    private function describeShelf(array $shelf): string
+    {
+        try {
+            return $this->smartShelves()->describeRules($shelf['rules'] ?? []);
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
      * Книги конкретного автора.
      */
     public function generateByAuthor($author, $page = 1)
@@ -668,8 +1045,8 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':author:'.urlencode($author).($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', sprintf(__('opds_books_by_author_title'), htmlspecialchars($author)).($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ':author:' . urlencode($author) . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', sprintf(__('opds_books_by_author_title'), htmlspecialchars($author)) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
 
         $xml->startElement('author');
@@ -678,33 +1055,135 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?author='.urlencode($author).($page > 1 ? '&page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?author=' . urlencode($author) . ($page > 1 ? '&page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'related');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=authors');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=authors');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->writeAttribute('title', __('opds_browse_all_authors'));
         $xml->endElement();
 
-        $this->addBrowseLinks($xml);
+        // «Серии автора» (m:n: автор - серии) — только если у автора есть серии.
+        $seriesCount = $this->seriesManager()->getSeriesCountForAuthor($author);
+        if ($seriesCount > 0) {
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'related');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=author_series&author=' . urlencode($author));
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+            $xml->writeAttribute('title', __('opds_author_series'));
+            $xml->endElement();
+        }
 
-        // $this->addPaginationLinks($xml, $page, $perPage, 'author', $totalPages, ['author' => $author]);
+        $this->addBrowseLinks($xml);
 
         $this->addPaginationLinks($xml, $page, $perPage, 'author', $totalPages, ['author' => $author]);
 
+        // Подкатегория «Серии автора» — первым пунктом (на первой странице).
+        if ($seriesCount > 0 && 1 === $page) {
+            $xml->startElement('entry');
+            $xml->writeElement('title', __('opds_author_series') . ' (' . $seriesCount . ')');
+            $xml->writeElement('updated', date('c'));
+            $xml->startElement('content');
+            $xml->writeAttribute('type', 'text');
+            $xml->text(sprintf(__('opds_author_series_desc'), htmlspecialchars($author)));
+            $xml->endElement();
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'subsection');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=author_series&author=' . urlencode($author));
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+            $xml->endElement();
+            $xml->endElement();
+        }
 
         $books = $this->db->getBooksByAuthor($author, $page, $perPage);
         foreach ($books as $book) {
             $this->addBookEntry($xml, $book);
+        }
+
+        $xml->endElement();
+
+        return $xml->outputMemory();
+    }
+
+    /**
+     * Навигация «Серии автора» (m:n: автор - серии).
+     *
+     * OPDS-зеркало веб-блока «Серии автора»: список серий, в которых у
+     * автора есть хотя бы одна книга. Каждая серия ведёт на свой фид
+     * (?series_id=…), где книги упорядочены по номеру тома.
+     */
+    public function generateAuthorSeries($author, $page = 1)
+    {
+        $this->setOpdsLanguageFromConfig();
+        header('Content-Type: application/atom+xml; charset=utf-8');
+
+        $perPage = 50;
+        $sm = $this->seriesManager();
+        $author = (string) $author;
+        $total = $sm->getSeriesCountForAuthor($author);
+        $totalPages = (int) ceil($total / $perPage);
+        $offset = max(0, ($page - 1) * $perPage);
+
+        $xml = new XMLWriter();
+        $xml->openMemory();
+        $xml->setIndent(true);
+        $xml->setIndentString('  ');
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('feed');
+        $xml->writeAttribute('xmlns', 'http://www.w3.org/2005/Atom');
+        $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
+        $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
+
+        $xml->writeElement('id', Config::getOpdsId() . ':author:' . urlencode($author) . ':series' . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', sprintf(__('opds_author_series_title'), htmlspecialchars($author)) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
+        $xml->writeElement('updated', date('c'));
+
+        $xml->startElement('author');
+        $xml->writeElement('name', Config::getOpdsAuthor());
+        $xml->endElement();
+
+        $selfParams = http_build_query(array_merge(['by' => 'author_series', 'author' => $author], $page > 1 ? ['page' => $page] : []));
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'self');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $selfParams);
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
+
+        // Обратный переход: все книги автора.
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'related');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?author=' . urlencode($author));
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+        $xml->writeAttribute('title', sprintf(__('opds_books_by_author_title'), $author));
+        $xml->endElement();
+
+        $this->addBrowseLinks($xml);
+        $this->addPaginationLinks($xml, $page, $perPage, 'series', $totalPages, ['by' => 'author_series', 'author' => $author]);
+
+        foreach ($sm->getSeriesForAuthor($author, $perPage, $offset) as $s) {
+            $xml->startElement('entry');
+            $xml->writeElement('id', Config::getOpdsId() . ':series:' . (int) $s['id']);
+            $xml->writeElement('title', htmlspecialchars($s['name']));
+            $xml->writeElement('updated', date('c'));
+            $xml->startElement('content');
+            $xml->writeAttribute('type', 'text');
+            $xml->text(sprintf(__('opds_series_author_count'), (int) $s['books_count'], (int) $s['author_books_count']));
+            $xml->endElement();
+            $xml->startElement('link');
+            $xml->writeAttribute('rel', 'subsection');
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?series_id=' . (int) $s['id']);
+            $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
+            $xml->endElement();
+            $xml->endElement();
         }
 
         $xml->endElement();
@@ -740,8 +1219,8 @@ class OpdsGenerator
         $readableGenre = GenreManager::getReadableName($genre);
         $displayGenre = $readableGenre ?: $genre;
 
-        $xml->writeElement('id', Config::getOpdsId().':genre:'.urlencode($genre).($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', sprintf(__('opds_books_in_genre_title'), htmlspecialchars($displayGenre)).($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ':genre:' . urlencode($genre) . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', sprintf(__('opds_books_in_genre_title'), htmlspecialchars($displayGenre)) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
 
         $xml->startElement('author');
@@ -750,19 +1229,19 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?genre='.urlencode($genre).($page > 1 ? '&page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?genre=' . urlencode($genre) . ($page > 1 ? '&page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'related');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->writeAttribute('title', __('opds_browse_all_genres'));
         $xml->endElement();
@@ -806,8 +1285,8 @@ class OpdsGenerator
         $xml->writeAttribute('xmlns:dc', 'http://purl.org/dc/terms/');
         $xml->writeAttribute('xmlns:opds', 'http://opds-spec.org/2010/catalog');
 
-        $xml->writeElement('id', Config::getOpdsId().':series:'.urlencode($series).($page > 1 ? ':page:'.$page : ''));
-        $xml->writeElement('title', sprintf(__('opds_books_in_series'), htmlspecialchars($series)).($page > 1 ? ' - '.__('opds_page').' '.$page : ''));
+        $xml->writeElement('id', Config::getOpdsId() . ':series:' . urlencode($series) . ($page > 1 ? ':page:' . $page : ''));
+        $xml->writeElement('title', sprintf(__('opds_books_in_series'), htmlspecialchars($series)) . ($page > 1 ? ' - ' . __('opds_page') . ' ' . $page : ''));
         $xml->writeElement('updated', date('c'));
 
         $xml->startElement('author');
@@ -816,13 +1295,13 @@ class OpdsGenerator
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'self');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?series='.urlencode($series).($page > 1 ? '&page='.$page : ''));
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?series=' . urlencode($series) . ($page > 1 ? '&page=' . $page : ''));
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
@@ -847,16 +1326,20 @@ class OpdsGenerator
     {
         $categories = GenreManager::getGenresByCategory();
 
+        // Индексируем жанры из БД по коду, чтобы не перебирать их
+        // заново для каждого кода жанра в каждой категории.
+        $byCode = [];
+        foreach ($genres as $genre) {
+            $byCode[$genre['genre']] = $genre;
+        }
+
         $categorized = [];
 
         foreach ($categories as $category => $categoryGenres) {
             $categorized[$category] = [];
             foreach ($categoryGenres as $code => $name) {
-                foreach ($genres as $genre) {
-                    if ($genre['genre'] === $code) {
-                        $categorized[$category][] = $genre;
-                        break;
-                    }
+                if (isset($byCode[$code])) {
+                    $categorized[$category][] = $byCode[$code];
                 }
             }
         }
@@ -879,28 +1362,48 @@ class OpdsGenerator
         // Новые книги
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'http://opds-spec.org/sort/new');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
 
         // По авторам
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'subsection');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=authors');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=authors');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         // По жанрам
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'subsection');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
+
+        // По сериям
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'subsection');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=series');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
+
+        // Умные полки — только если полки созданы.
+        try {
+            if ($this->smartShelves()->countGlobalShelves() > 0) {
+                $xml->startElement('link');
+                $xml->writeAttribute('rel', 'subsection');
+                $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=shelves');
+                $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+                $xml->endElement();
+            }
+        } catch (Throwable $e) {
+            // нет таблицы полок — просто пропускаем
+        }
 
         // Поиск
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'search');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?search={searchTerms}');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?search={searchTerms}');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->writeAttribute('opds:searchType', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
@@ -910,19 +1413,25 @@ class OpdsGenerator
     {
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'subsection');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=authors');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=authors');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'subsection');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?by=genres');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=genres');
+        $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
+        $xml->endElement();
+
+        $xml->startElement('link');
+        $xml->writeAttribute('rel', 'subsection');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?by=series');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=navigation');
         $xml->endElement();
 
         $xml->startElement('link');
         $xml->writeAttribute('rel', 'start');
-        $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php');
+        $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php');
         $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog;kind=acquisition');
         $xml->endElement();
     }
@@ -933,7 +1442,7 @@ class OpdsGenerator
             $prevParams = http_build_query(array_merge($params, ['page' => $currentPage - 1]));
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'previous');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?'.$prevParams);
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $prevParams);
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog');
             $xml->endElement();
         }
@@ -942,7 +1451,7 @@ class OpdsGenerator
             $nextParams = http_build_query(array_merge($params, ['page' => $currentPage + 1]));
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'next');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?'.$nextParams);
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $nextParams);
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog');
             $xml->endElement();
         }
@@ -951,7 +1460,7 @@ class OpdsGenerator
             $firstParams = http_build_query(array_merge($params, ['page' => 1]));
             $xml->startElement('link');
             $xml->writeAttribute('rel', 'first');
-            $xml->writeAttribute('href', $this->baseUrl.'/api/opds.php?'.$firstParams);
+            $xml->writeAttribute('href', $this->baseUrl . '/api/opds.php?' . $firstParams);
             $xml->writeAttribute('type', 'application/atom+xml;profile=opds-catalog');
             $xml->endElement();
         }
@@ -1014,7 +1523,7 @@ class OpdsGenerator
             $opdsLang = Config::getOpdsDefaultLang();
 
             // Если язык указан и не 'auto'
-            if ($opdsLang !== 'auto') {
+            if ('auto' !== $opdsLang) {
                 // Загружаем жанры напрямую для нужного языка
                 $genresFile = __DIR__ . "/../lang/genres/{$opdsLang}.php";
                 if (file_exists($genresFile)) {
@@ -1038,7 +1547,9 @@ class OpdsGenerator
             $xml->writeAttribute('label', htmlspecialchars($readableGenre));
             $xml->endElement();
 
-            my_log("OPDS Genre: {$book['genre']} -> {$readableGenre} (lang: {$opdsLang})");
+            if (Config::isDevelopment()) {
+                my_log("OPDS Genre: {$book['genre']} -> {$readableGenre} (lang: {$opdsLang})");
+            }
         }
         // ============================================
 
@@ -1078,8 +1589,8 @@ class OpdsGenerator
      * Добавление facets-фильтров в фид.
      *
      * @param XMLWriter $xml
-     * @param string $context Контекст: 'catalog', 'author', 'genre' и т.д.
-     * @param array $currentParams Текущие параметры запроса (чтобы пометить активные).
+     * @param string    $context       Контекст: 'catalog', 'author', 'genre' и т.д.
+     * @param array     $currentParams текущие параметры запроса (чтобы пометить активные)
      */
     private function addFacets($xml, $context = 'catalog', $currentParams = [])
     {
@@ -1168,12 +1679,12 @@ class OpdsGenerator
         // ============================================
         // 4. КАТЕГОРИИ ЖАНРОВ (только для корневого каталога)
         // ============================================
-        if ($context === 'catalog') {
+        if ('catalog' === $context) {
             // Получаем категории с реальным количеством книг
             $genreStats = $this->getGenreCategoryStats();
 
             foreach ($genreStats as $category => $count) {
-                if ($count == 0) {
+                if (0 == $count) {
                     continue;
                 } // Пропускаем пустые категории
 
@@ -1189,21 +1700,20 @@ class OpdsGenerator
 
     }
 
-
     /**
-     * Получить статистику по категориям жанров (только категории с книгами)
+     * Получить статистику по категориям жанров (только категории с книгами).
      */
     private function getGenreCategoryStats()
     {
         $cacheKey = 'genre_category_stats';
         $cached = Cache::get($cacheKey, 'statistics');
 
-        if ($cached !== null) {
+        if (null !== $cached) {
             return $cached;
         }
 
         // Получаем все жанры с количеством книг
-        $genres = $this->db->getGenresWithCount(1000);
+        $genres = $this->db->getGenresWithCount(null);
 
         // Группируем по категориям
         $categories = GenreManager::getGenresByCategory();
@@ -1229,7 +1739,6 @@ class OpdsGenerator
         return $stats;
     }
 
-
     private function getLanguageName($code)
     {
         $names = [
@@ -1239,6 +1748,7 @@ class OpdsGenerator
             'by' => 'Беларуская',
             'kz' => 'Қазақша',
         ];
+
         return $names[strtolower($code)] ?? strtoupper($code);
     }
 
@@ -1276,5 +1786,4 @@ class OpdsGenerator
 
         return $filters;
     }
-
 }

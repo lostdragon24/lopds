@@ -16,9 +16,9 @@ require_once __DIR__ . '/../init.php';
 $opdsLang = Config::getOpdsDefaultLang();
 
 // Если указан конкретный язык (не 'auto')
-if ($opdsLang !== 'auto' && in_array($opdsLang, ['ru', 'en', 'ua', 'by', 'kz'])) {
+if ('auto' !== $opdsLang && in_array($opdsLang, ['ru', 'en', 'ua', 'by', 'kz'])) {
     // ВАЖНО: Устанавливаем язык в сессию ДО того, как Translator прочитает его
-    if (session_status() === PHP_SESSION_NONE) {
+    if (PHP_SESSION_NONE === session_status()) {
         session_name('USER_SESSION');
         session_start();
     }
@@ -33,25 +33,47 @@ if ($opdsLang !== 'auto' && in_array($opdsLang, ['ru', 'en', 'ua', 'by', 'kz']))
         GenreManager::reload();
     }
 
-    error_log("OPDS: Language set to {$opdsLang} from config");
+    if (Config::isDevelopment()) {
+        error_log("OPDS: Language set to {$opdsLang} from config");
+    }
 } else {
-    error_log("OPDS: Using auto language detection");
+    if (Config::isDevelopment()) {
+        error_log('OPDS: Using auto language detection');
+    }
 }
 
 // Базовый URL
-$baseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") .
-           "://" . $_SERVER['HTTP_HOST'] . dirname(dirname($_SERVER['SCRIPT_NAME']));
+$protocol = 'http';
+if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+    // За прокси
+    $protocol = $_SERVER['HTTP_X_FORWARDED_PROTO'];
+} elseif (!empty($_SERVER['HTTPS']) && 'off' !== $_SERVER['HTTPS']) {
+    $protocol = 'https';
+} elseif (isset($_SERVER['SERVER_PORT']) && 443 == $_SERVER['SERVER_PORT']) {
+    $protocol = 'https';
+}
+
+$host = $_SERVER['HTTP_HOST'] ?? '';
+// Валидируем Host (защита от host-header injection): допускаем только
+// имя хоста/IPv6 и опциональный порт. Сырой заголовок не отражаем.
+if (!preg_match('/^(?:[A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?$/', $host)) {
+    $host = $_SERVER['SERVER_NAME'] ?? 'localhost';
+    if (!preg_match('/^[A-Za-z0-9.\-]+$/', (string) $host)) {
+        $host = 'localhost';
+    }
+}
+$baseUrl = $protocol . '://' . $host . dirname(dirname($_SERVER['SCRIPT_NAME']));
 
 $generator = new OpdsGenerator($baseUrl);
 
 // Создаем ключ кэша с учетом языка
-$cacheLang = $opdsLang !== 'auto' ? $opdsLang : 'auto';
+$cacheLang = 'auto' !== $opdsLang ? $opdsLang : 'auto';
 $cacheKey = 'opds_' . md5($_SERVER['REQUEST_URI'] . '_lang_' . $cacheLang);
 
 // Пробуем получить из кэша
 if (Config::isCacheEnabled()) {
     $cached = Cache::get($cacheKey, 'opds_feeds');
-    if ($cached !== null) {
+    if (null !== $cached) {
         header('Content-Type: application/atom+xml; charset=utf-8');
         header('X-Cache: HIT');
         header('X-Language: ' . $opdsLang);
@@ -67,14 +89,24 @@ try {
 
     if (isset($_GET['search']) && !empty($_GET['search'])) {
         echo $generator->generateSearchResults($_GET['search'], $page);
-    } elseif (isset($_GET['by']) && $_GET['by'] === 'authors') {
+    } elseif (isset($_GET['by']) && 'authors' === $_GET['by']) {
         echo $generator->generateByAuthors($page);
-    } elseif (isset($_GET['by']) && $_GET['by'] === 'genres') {
+    } elseif (isset($_GET['by']) && 'genres' === $_GET['by']) {
         echo $generator->generateByGenres($page);
+    } elseif (isset($_GET['by']) && 'author_series' === $_GET['by'] && !empty($_GET['author'])) {
+        echo $generator->generateAuthorSeries($_GET['author'], $page);
     } elseif (isset($_GET['author']) && !empty($_GET['author'])) {
         echo $generator->generateByAuthor($_GET['author'], $page);
     } elseif (isset($_GET['genre']) && !empty($_GET['genre'])) {
         echo $generator->generateByGenre($_GET['genre'], $page);
+    } elseif (isset($_GET['by']) && 'series' === $_GET['by']) {
+        echo $generator->generateSeriesNavigation($page);
+    } elseif (isset($_GET['by']) && 'shelves' === $_GET['by']) {
+        echo $generator->generateShelvesNavigation();
+    } elseif (isset($_GET['by']) && 'shelf' === $_GET['by'] && isset($_GET['id'])) {
+        echo $generator->generateShelf($_GET['id'], $page);
+    } elseif (isset($_GET['series_id']) && '' !== $_GET['series_id']) {
+        echo $generator->generateSeriesById($_GET['series_id'], $page);
     } elseif (isset($_GET['series']) && !empty($_GET['series'])) {
         if (method_exists($generator, 'generateBySeries')) {
             echo $generator->generateBySeries($_GET['series'], $page);
@@ -96,11 +128,12 @@ try {
     }
 
     header('X-Language: ' . $opdsLang);
+    header('Content-Type: application/atom+xml; charset=utf-8');
     echo $content;
 
 } catch (Exception $e) {
     header('Content-Type: text/xml; charset=utf-8');
     echo '<?xml version="1.0" encoding="UTF-8"?>';
     echo '<error><message>' . __('opds_error') . ': ' . htmlspecialchars($e->getMessage()) . '</message></error>';
-    error_log("OPDS Error: " . $e->getMessage());
+    error_log('OPDS Error: ' . $e->getMessage());
 }

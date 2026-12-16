@@ -8,12 +8,12 @@ require_once 'templates/header.php';
 
 $fingerprint = $_COOKIE['device_fp'] ?? '';
 $basePath = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
-if ($basePath === '') {
+if ('' === $basePath) {
     $basePath = '';
 }
 
 if (empty($fingerprint)) {
-    echo '<div class="container mt-4"><div class="alert alert-warning">Не найден идентификатор устройства. Пожалуйста, обновите страницу.</div></div>';
+    echo '<div class="container mt-4"><div class="alert alert-warning">' . __('identifier_not_found') . '</div></div>';
     require 'templates/footer.php';
     exit;
 }
@@ -34,7 +34,7 @@ function getTableColumns($pdo, $tableName)
     $columns = [];
 
     try {
-        if ($dbType === 'sqlite') {
+        if ('sqlite' === $dbType) {
             $stmt = $pdo->query("PRAGMA table_info(\"$tableName\")");
             while ($row = $stmt->fetch()) {
                 $columns[] = $row['name'];
@@ -50,6 +50,7 @@ function getTableColumns($pdo, $tableName)
     }
 
     $cache[$tableName] = $columns;
+
     return $columns;
 }
 
@@ -59,10 +60,12 @@ $activeTab = $_GET['tab'] ?? 'bookmarks';
 // ===== ФИЛЬТРЫ ДЛЯ ЗАМЕТОК =====
 $filter = [
     'type' => $_GET['type'] ?? 'all',
-    'book_id' => (int)($_GET['book_id'] ?? 0),
+    'book_id' => (int) ($_GET['book_id'] ?? 0),
     'search' => trim($_GET['q'] ?? ''),
-    'sort' => $_GET['sort'] ?? 'date_desc'
+    'sort' => $_GET['sort'] ?? 'date_desc',
 ];
+
+$readBooks = [];
 
 try {
     // Проверяем наличие колонки type
@@ -70,7 +73,8 @@ try {
     $hasType = in_array('type', $columns);
 
     // ===== 1. ПОЛУЧАЕМ ПОСЛЕДНЕЕ ПРОЧИТАННОЕ =====
-    // Ищем по note = 'Последнее прочитанное' (более надёжно)
+    // Ищем по note = 'Последнее прочитанное'.
+    // Дочитанные книги исключаем — они показываются во вкладке «Прочитанное».
     $stmt = $pdo->prepare("
         SELECT b.*, bk.title as book_title, bk.author as book_author, bk.file_type
         FROM bookmarks b
@@ -78,27 +82,39 @@ try {
         WHERE b.user_fingerprint = :fingerprint
           AND b.is_deleted = 0
           AND b.note = 'Последнее прочитанное'
-        ORDER BY b.updated_at desc
+          AND NOT EXISTS (
+              SELECT 1 FROM read_books rb
+              WHERE rb.user_fingerprint = b.user_fingerprint
+                AND rb.book_id = b.book_id
+          )
+        ORDER BY b.last_read desc
         LIMIT 1
     ");
     $stmt->execute([':fingerprint' => $fingerprint]);
     $lastRead = $stmt->fetch();
 
-    // ===== 2. ПОЛУЧАЕМ ВСЕ ЗАКЛАДКИ (исключая "Последнее прочитанное") =====
-    $sql = "
+    // ===== 2. ПОЛУЧАЕМ ВСЕ ЗАКЛАДКИ =====
+    $sql = '
         SELECT b.*, bk.title as book_title, bk.author as book_author, bk.file_type
         FROM bookmarks b
         JOIN books bk ON b.book_id = bk.id
         WHERE b.user_fingerprint = :fingerprint
           AND b.is_deleted = 0
-    ";
+    ';
 
     // Если есть колонка type — фильтруем по ней
     if ($hasType) {
         $sql .= " AND (b.type IS NULL OR b.type = '' OR b.type = 'bookmark' OR b.type = 'last_read')";
     }
 
-    $sql .= " ORDER BY b.updated_at ASC";
+    // Дочитанные книги — во вкладку «Прочитанное», в списке закладок их нет
+    $sql .= ' AND NOT EXISTS (
+        SELECT 1 FROM read_books rb
+        WHERE rb.user_fingerprint = b.user_fingerprint
+          AND rb.book_id = b.book_id
+    )';
+
+    $sql .= ' ORDER BY b.updated_at ASC';
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([':fingerprint' => $fingerprint]);
@@ -116,7 +132,7 @@ try {
             JOIN books bk ON b.book_id = bk.id
             WHERE b.user_fingerprint = :fingerprint
               AND b.is_deleted = 0
-              AND b.note != 'Последнее прочитанное'";
+              AND (b.note IS NULL OR b.note != 'Последнее прочитанное')";
 
     // Если есть колонка type — фильтруем по типу аннотаций
     if ($hasType) {
@@ -126,37 +142,37 @@ try {
     $params = [':fingerprint' => $fingerprint];
 
     // Фильтр по типу для аннотаций
-    if ($hasType && $filter['type'] !== 'all') {
-        $sql .= " AND b.type = :type";
+    if ($hasType && 'all' !== $filter['type']) {
+        $sql .= ' AND b.type = :type';
         $params[':type'] = $filter['type'];
     }
 
     // Фильтр по книге
     if ($filter['book_id'] > 0) {
-        $sql .= " AND b.book_id = :book_id";
+        $sql .= ' AND b.book_id = :book_id';
         $params[':book_id'] = $filter['book_id'];
     }
 
     // Поиск
     if (!empty($filter['search'])) {
-        $sql .= " AND (b.selected_text LIKE :search OR b.note LIKE :search)";
+        $sql .= ' AND (b.selected_text LIKE :search OR b.note LIKE :search)';
         $params[':search'] = '%' . $filter['search'] . '%';
     }
 
     // Сортировка
     switch ($filter['sort']) {
         case 'date_asc':
-            $sql .= " ORDER BY b.updated_at ASC";
+            $sql .= ' ORDER BY b.updated_at ASC';
             break;
         case 'page_asc':
-            $sql .= " ORDER BY b.page_number ASC";
+            $sql .= ' ORDER BY b.page_number ASC';
             break;
         case 'book_asc':
-            $sql .= " ORDER BY bk.title ASC, b.page_number ASC";
+            $sql .= ' ORDER BY bk.title ASC, b.page_number ASC';
             break;
         case 'date_desc':
         default:
-            $sql .= " ORDER BY b.updated_at DESC";
+            $sql .= ' ORDER BY b.updated_at DESC';
             break;
     }
 
@@ -164,17 +180,22 @@ try {
     $stmt->execute($params);
     $annotations = $stmt->fetchAll();
 
+    // ===== 4. ПРОЧИТАННЫЕ КНИГИ =====
+    // Отдельная вкладка «Прочитанное»: список дочитанных книг (read_books).
+    // Отметка снимается кнопкой — книга возвращается в «Продолжить чтение».
+    $readBooks = $db->getReadBooks($fingerprint, 200);
+
     // ===== СТАТИСТИКА ДЛЯ АННОТАЦИЙ =====
     $stats = ['total' => 0, 'quotes' => 0, 'notes' => 0, 'highlights' => 0];
     foreach ($annotations as $ann) {
         $type = $ann['type'] ?? 'note';
         if (isset($stats[$type . 's'])) {
-            $stats[$type . 's']++;
+            ++$stats[$type . 's'];
         }
     }
     $stats['total'] = count($annotations);
 
-    // ===== КНИГИ С ЗАМЕТКАМИ (для фильтра) =====
+    // ===== КНИГИ С ЗАМЕТКАМИ  =====
     $booksWithNotes = [];
     foreach ($annotations as $ann) {
         $bookId = $ann['book_id'];
@@ -183,17 +204,17 @@ try {
                 'id' => $bookId,
                 'title' => $ann['book_title'],
                 'author' => $ann['book_author'],
-                'count' => 0
+                'count' => 0,
             ];
         }
-        $booksWithNotes[$bookId]['count']++;
+        ++$booksWithNotes[$bookId]['count'];
     }
     usort($booksWithNotes, function ($a, $b) {
         return $b['count'] - $a['count'];
     });
 
 } catch (Exception $e) {
-    error_log("Error in bookmarks.php: " . $e->getMessage());
+    error_log('Error in bookmarks.php: ' . $e->getMessage());
     $error = $e->getMessage();
 }
 
@@ -201,7 +222,7 @@ try {
 $typeIcons = [
     'quote' => ['icon' => 'fa-quote-left', 'color' => 'warning', 'label' => __('quote_q')],
     'note' => ['icon' => 'fa-sticky-note', 'color' => 'info', 'label' => __('note_q')],
-    'highlight' => ['icon' => 'fa-highlighter', 'color' => 'success', 'label' => __('highlight_q')]
+    'highlight' => ['icon' => 'fa-highlighter', 'color' => 'success', 'label' => __('highlight_q')],
 ];
 
 $highlightColors = [
@@ -209,24 +230,25 @@ $highlightColors = [
     'green' => '#a5d6a7',
     'blue' => '#90caf9',
     'pink' => '#f48fb1',
-    'orange' => '#ffcc80'
+    'orange' => '#ffcc80',
 ];
 
 $totalBookmarks = count($bookmarks);
 $totalAnnotations = $stats['total'];
+$totalRead = count($readBooks);
 ?>
 
 <div class="container mt-4">
     <h1 class="mb-4">
         <i class="fas fa-bookmark me-2"></i>
         <?php echo __('book_marks'); ?>
-        <span class="badge bg-primary ms-2 fs-6"><?php echo $totalBookmarks + $totalAnnotations + ($lastRead ? 1 : 0); ?></span>
+        <span class="badge bg-primary ms-2 fs-6"><?php echo $totalBookmarks + $totalAnnotations + ($lastRead ? 1 : 0) + $totalRead; ?></span>
     </h1>
 
     <!-- Вкладки -->
     <ul class="nav nav-tabs mb-4" id="notesTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link <?php echo $activeTab === 'bookmarks' ? 'active' : ''; ?>"
+            <button class="nav-link <?php echo 'bookmarks' === $activeTab ? 'active' : ''; ?>"
                     id="bookmarks-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#bookmarks"
@@ -237,7 +259,7 @@ $totalAnnotations = $stats['total'];
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link <?php echo $activeTab === 'notes' ? 'active' : ''; ?>"
+            <button class="nav-link <?php echo 'notes' === $activeTab ? 'active' : ''; ?>"
                     id="notes-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#notes"
@@ -247,16 +269,27 @@ $totalAnnotations = $stats['total'];
                 <span class="badge bg-secondary ms-1"><?php echo $totalAnnotations; ?></span>
             </button>
         </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link <?php echo 'read' === $activeTab ? 'active' : ''; ?>"
+                    id="read-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#read"
+                    type="button" role="tab">
+                <i class="fas fa-check-circle me-2"></i>
+                <?php echo __('read_books'); ?>
+                <span class="badge bg-secondary ms-1"><?php echo $totalRead; ?></span>
+            </button>
+        </li>
     </ul>
 
     <div class="tab-content" id="notesTabsContent">
 
         <!-- ===== ВКЛАДКА 1: ЗАКЛАДКИ ===== -->
-        <div class="tab-pane fade <?php echo $activeTab === 'bookmarks' ? 'show active' : ''; ?>"
+        <div class="tab-pane fade <?php echo 'bookmarks' === $activeTab ? 'show active' : ''; ?>"
              id="bookmarks" role="tabpanel">
 
             <!-- Последнее прочитанное -->
-            <?php if ($lastRead): ?>
+            <?php if ($lastRead) { ?>
             <div class="card border-primary mb-4">
                 <div class="card-header bg-primary text-white">
                     <i class="fas fa-clock me-2"></i>
@@ -265,8 +298,8 @@ $totalAnnotations = $stats['total'];
                 <div class="card-body text-muted">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <h5><?php echo htmlspecialchars($lastRead['book_title'] ?: 'Без названия'); ?></h5>
-                            <p class="text-muted"><?php echo htmlspecialchars($lastRead['book_author'] ?: 'Неизвестен'); ?></p>
+                            <h5><?php echo htmlspecialchars($lastRead['book_title'] ?: __('book_untitled')); ?></h5>
+                            <p class="text-muted"><?php echo htmlspecialchars($lastRead['book_author'] ?: __('book_unknown_author')); ?></p>
                             <div>
                                 <span class="badge bg-info"><?php echo round($lastRead['percentage']) . '%'; ?></span>
                                 <span class="badge bg-secondary"><?php echo strtoupper($lastRead['file_type']); ?></span>
@@ -283,10 +316,10 @@ $totalAnnotations = $stats['total'];
                     </div>
                 </div>
             </div>
-            <?php endif; ?>
+            <?php } ?>
 
             <!-- Список закладок -->
-            <?php if (empty($bookmarks)): ?>
+            <?php if (empty($bookmarks)) { ?>
                 <div class="text-center py-5">
                     <i class="fas fa-book-open fa-4x text-muted mb-3 d-block"></i>
                     <h4 class="text-muted"><?php echo __('no_bookmarks1'); ?></h4>
@@ -296,24 +329,24 @@ $totalAnnotations = $stats['total'];
 
                     </a>
                 </div>
-            <?php else: ?>
+            <?php } else { ?>
                 <div class="row">
-                    <?php foreach ($bookmarks as $bm): ?>
+                    <?php foreach ($bookmarks as $bm) { ?>
                     <div class="col-md-6 col-lg-4 mb-3">
                         <div class="card h-100 shadow-sm">
                             <div class="card-body text-muted">
 
-                                <h5><?php echo htmlspecialchars($bm['book_title'] ?: "<?php echo __('no_name_book'); ?>"); ?></h5>
-                                <p class="text-muted"><?php echo htmlspecialchars($bm['book_author'] ?: "<?php echo __('incognito'); ?>"); ?></p>
+                                <h5><?php echo htmlspecialchars($bm['book_title'] ?: __('no_name_book')); ?></h5>
+                                <p class="text-muted"><?php echo htmlspecialchars($bm['book_author'] ?: __('incognito')); ?></p>
                                 <div>
                                     <span class="badge bg-info"><?php echo round($bm['percentage']) . '%'; ?></span>
                                     <span class="badge bg-secondary"><?php echo strtoupper($bm['file_type']); ?></span>
-                                    <?php if (!empty($bm['note']) && $bm['note'] !== "<?php echo __('last_read'); ?>"): ?>
+                                    <?php if (!empty($bm['note']) && __('last_read') !== $bm['note'] && 'Последнее прочитанное' !== $bm['note']) { ?>
                                         <span class="badge bg-warning text-dark ms-1" title="<?php echo htmlspecialchars($bm['note']); ?>">
                                             <i class="fas fa-tag me-1"></i>
                                             <?php echo htmlspecialchars(mb_substr($bm['note'], 0, 15)); ?>
                                         </span>
-                                    <?php endif; ?>
+                                    <?php } ?>
                                 </div>
                                 <small class="text-muted d-block mt-2">
                                     <i class="fas fa-clock me-1"></i>
@@ -333,13 +366,13 @@ $totalAnnotations = $stats['total'];
                             </div>
                         </div>
                     </div>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </div>
-            <?php endif; ?>
+            <?php } ?>
         </div>
 
         <!-- ===== ВКЛАДКА 2: ЗАМЕТКИ И ЦИТАТЫ ===== -->
-        <div class="tab-pane fade <?php echo $activeTab === 'notes' ? 'show active' : ''; ?>"
+        <div class="tab-pane fade <?php echo 'notes' === $activeTab ? 'show active' : ''; ?>"
              id="notes" role="tabpanel">
 
             <!-- Фильтры для заметок -->
@@ -362,20 +395,20 @@ $totalAnnotations = $stats['total'];
                         <div class="col-md-3">
                             <label class="form-label fw-bold small text-muted"><?php echo __('filter_by_type'); ?></label>
                             <select class="form-select" name="type">
-                                <option value="all" <?php echo $filter['type'] === 'all' ? 'selected' : ''; ?>><?php echo __('notes_all'); ?></option>
-                                <option value="quote" <?php echo $filter['type'] === 'quote' ? 'selected' : ''; ?>><?php echo __('notes_c'); ?></option>
-                                <option value="note" <?php echo $filter['type'] === 'note' ? 'selected' : ''; ?>><?php echo __('notes_z'); ?></option>
-                                <option value="highlight" <?php echo $filter['type'] === 'highlight' ? 'selected' : ''; ?>><?php echo __('notes_color'); ?></option>
+                                <option value="all" <?php echo 'all' === $filter['type'] ? 'selected' : ''; ?>><?php echo __('notes_all'); ?></option>
+                                <option value="quote" <?php echo 'quote' === $filter['type'] ? 'selected' : ''; ?>><?php echo __('notes_c'); ?></option>
+                                <option value="note" <?php echo 'note' === $filter['type'] ? 'selected' : ''; ?>><?php echo __('notes_z'); ?></option>
+                                <option value="highlight" <?php echo 'highlight' === $filter['type'] ? 'selected' : ''; ?>><?php echo __('notes_color'); ?></option>
                             </select>
                         </div>
 
                         <div class="col-md-3">
                             <label class="form-label fw-bold small text-muted"><?php echo __('sort_by'); ?></label>
                             <select class="form-select" name="sort">
-                                <option value="date_desc" <?php echo $filter['sort'] === 'date_desc' ? 'selected' : ''; ?>><?php echo __('sort_newest'); ?></option>
-                                <option value="date_asc" <?php echo $filter['sort'] === 'date_asc' ? 'selected' : ''; ?>><?php echo __('sort_oldest'); ?></option>
-                                <option value="page_asc" <?php echo $filter['sort'] === 'page_asc' ? 'selected' : ''; ?>><?php echo __('sort_by_page'); ?></option>
-                                <option value="book_asc" <?php echo $filter['sort'] === 'book_asc' ? 'selected' : ''; ?>><?php echo __('sort_by_book'); ?></option>
+                                <option value="date_desc" <?php echo 'date_desc' === $filter['sort'] ? 'selected' : ''; ?>><?php echo __('sort_newest'); ?></option>
+                                <option value="date_asc" <?php echo 'date_asc' === $filter['sort'] ? 'selected' : ''; ?>><?php echo __('sort_oldest'); ?></option>
+                                <option value="page_asc" <?php echo 'page_asc' === $filter['sort'] ? 'selected' : ''; ?>><?php echo __('sort_by_page'); ?></option>
+                                <option value="book_asc" <?php echo 'book_asc' === $filter['sort'] ? 'selected' : ''; ?>><?php echo __('sort_by_book'); ?></option>
                             </select>
                         </div>
 
@@ -387,38 +420,38 @@ $totalAnnotations = $stats['total'];
                     </form>
 
                     <!-- Быстрые фильтры по книгам -->
-                    <?php if (!empty($booksWithNotes)): ?>
+                    <?php if (!empty($booksWithNotes)) { ?>
                     <div class="mt-3">
                         <small class="text-muted d-block mb-2"><?php echo __('books_with_notes'); ?></small>
                         <div class="d-flex flex-wrap gap-1">
                             <a href="?tab=notes&type=<?php echo $filter['type']; ?>&sort=<?php echo $filter['sort']; ?>"
-                               class="btn btn-sm <?php echo $filter['book_id'] == 0 ? 'btn-primary' : 'btn-outline-secondary'; ?>">
+                               class="btn btn-sm <?php echo 0 == $filter['book_id'] ? 'btn-primary' : 'btn-outline-secondary'; ?>">
                                 <?php echo __('notes_all'); ?>
 
                             </a>
-                            <?php foreach ($booksWithNotes as $book): ?>
+                            <?php foreach ($booksWithNotes as $book) { ?>
                                 <a href="?tab=notes&type=<?php echo $filter['type']; ?>&sort=<?php echo $filter['sort']; ?>&book_id=<?php echo $book['id']; ?>"
                                    class="btn btn-sm <?php echo $filter['book_id'] == $book['id'] ? 'btn-primary' : 'btn-outline-secondary'; ?>"
                                    title="<?php echo htmlspecialchars($book['title']); ?> (<?php echo $book['count']; ?>)">
                                     <?php echo htmlspecialchars(mb_substr($book['title'], 0, 15)); ?>
                                     <span class="badge bg-light text-dark ms-1"><?php echo $book['count']; ?></span>
                                 </a>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </div>
                     </div>
-                    <?php endif; ?>
+                    <?php } ?>
                 </div>
             </div>
 
-            <?php if (empty($annotations)): ?>
+            <?php if (empty($annotations)) { ?>
                 <div class="text-center py-5">
                     <i class="fas fa-sticky-note fa-4x text-muted mb-3 d-block"></i>
                     <h4 class="text-muted"><?php echo __('no_notes'); ?></h4>
                     <p class="text-muted"><?php echo __('no_notes_desc'); ?></p>
                 </div>
-            <?php else: ?>
+            <?php } else { ?>
                 <div class="row">
-                    <?php foreach ($annotations as $ann):
+                    <?php foreach ($annotations as $ann) {
                         $type = $ann['type'] ?? 'note';
                         $typeInfo = $typeIcons[$type] ?? $typeIcons['note'];
                         $color = $ann['color'] ?? 'yellow';
@@ -437,31 +470,31 @@ $totalAnnotations = $stats['total'];
 
                                                 <a href="book_detail.php?id=<?php echo $ann['book_id']; ?>"
                                                    class="text-decoration-none fw-bold">
-                                                    <?php echo htmlspecialchars($ann['book_title'] ?: 'Без названия'); ?>
+                                                    <?php echo htmlspecialchars($ann['book_title'] ?: __('book_untitled')); ?>
                                                 </a>
 
-                                                <?php if (!empty($ann['book_author'])): ?>
+                                                <?php if (!empty($ann['book_author'])) { ?>
                                                     <span class="text-muted ms-2 small">
                                                         — <?php echo htmlspecialchars($ann['book_author']); ?>
                                                     </span>
-                                                <?php endif; ?>
+                                                <?php } ?>
                                             </div>
 
-                                            <?php if (!empty($ann['selected_text'])): ?>
+                                            <?php if (!empty($ann['selected_text'])) { ?>
                                                 <div class="selected-text mb-2 p-2 rounded"
                                                      style="background-color: <?php echo $bgColor; ?>; border-left: 4px solid <?php echo $bgColor; ?>;">
                                                     <i class="fas fa-quote-left text-muted me-1"></i>
                                                     <?php echo nl2br(htmlspecialchars($ann['selected_text'])); ?>
                                                     <i class="fas fa-quote-right text-muted ms-1"></i>
                                                 </div>
-                                            <?php endif; ?>
+                                            <?php } ?>
 
-                                            <?php if (!empty($ann['note']) && $ann['note'] !== 'Последнее прочитанное'): ?>
+                                            <?php if (!empty($ann['note']) && 'Последнее прочитанное' !== $ann['note']) { ?>
                                                 <div class="note-content mt-2">
                                                     <i class="fas fa-pen text-muted me-1"></i>
                                                     <?php echo nl2br(htmlspecialchars($ann['note'])); ?>
                                                 </div>
-                                            <?php endif; ?>
+                                            <?php } ?>
 
                                             <div class="mt-2 d-flex flex-wrap gap-3">
                                                 <small class="text-muted">
@@ -475,11 +508,11 @@ $totalAnnotations = $stats['total'];
                                                     <?php echo date('d.m.Y H:i', strtotime($ann['updated_at'] ?? $ann['created_at'])); ?>
                                                 </small>
 
-                                                <?php if ($ann['file_type']): ?>
+                                                <?php if ($ann['file_type']) { ?>
                                                     <small class="text-muted">
                                                         <span class="badge bg-secondary"><?php echo strtoupper($ann['file_type']); ?></span>
                                                     </small>
-                                                <?php endif; ?>
+                                                <?php } ?>
                                             </div>
                                         </div>
 
@@ -487,7 +520,7 @@ $totalAnnotations = $stats['total'];
                                             <div class="btn-group btn-group-sm" role="group">
                                                 <a href="reader.php?id=<?php echo $ann['book_id']; ?>&page=<?php echo max(1, $ann['page_number'] ?? 1); ?>"
                                                    class="btn btn-outline-primary"
-                                                   title="Перейти к месту в книге">
+                                                   title="<?php echo __('bookmark_read'); ?>">
                                                     <i class="fas fa-book-open me-1"></i> <?php echo __('bookmark_read'); ?>
                                                 </a>
 
@@ -502,7 +535,7 @@ $totalAnnotations = $stats['total'];
                                 </div>
                             </div>
                         </div>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </div>
 
                 <div class="text-center mt-4">
@@ -511,61 +544,68 @@ $totalAnnotations = $stats['total'];
                         Экспортировать все заметки (Markdown)
                     </button>
                 </div>
-            <?php endif; ?>
+            <?php } ?>
+        </div>
+
+        <!-- ===== ВКЛАДКА 3: ПРОЧИТАННОЕ ===== -->
+        <div class="tab-pane fade <?php echo 'read' === $activeTab ? 'show active' : ''; ?>"
+             id="read" role="tabpanel">
+
+            <?php if (empty($readBooks)) { ?>
+                <div class="text-center py-5">
+                    <i class="fas fa-check-circle fa-4x text-muted mb-3 d-block"></i>
+                    <h4 class="text-muted"><?php echo __('no_read_books'); ?></h4>
+                    <p class="text-muted"><?php echo __('no_read_books_desc'); ?></p>
+                </div>
+            <?php } else { ?>
+                <div class="row">
+                    <?php foreach ($readBooks as $rb) { ?>
+                    <div class="col-md-6 col-lg-4 mb-3">
+                        <div class="card h-100 shadow-sm read-card">
+                            <div class="card-body text-muted">
+                                <span class="badge bg-success mb-2">
+                                    <i class="fas fa-check me-1"></i><?php echo __('read_finished'); ?>
+                                </span>
+                                <h5><?php echo htmlspecialchars($rb['title'] ?: __('no_name_book')); ?></h5>
+                                <p class="text-muted"><?php echo htmlspecialchars($rb['author'] ?: __('incognito')); ?></p>
+                                <div>
+                                    <?php if (!empty($rb['file_type'])) { ?>
+                                        <span class="badge bg-secondary"><?php echo strtoupper($rb['file_type']); ?></span>
+                                    <?php } ?>
+                                </div>
+                                <small class="text-muted d-block mt-2">
+                                    <i class="fas fa-check-circle me-1"></i>
+                                    <?php echo __('read_finished_on'); ?>:
+                                    <?php echo !empty($rb['finished_at']) ? date('d.m.Y H:i', strtotime($rb['finished_at'])) : '—'; ?>
+                                </small>
+                            </div>
+                            <div class="card-footer bg-transparent">
+                                <a href="reader.php?id=<?php echo (int) $rb['id']; ?>"
+                                   class="btn btn-sm btn-primary">
+                                    <i class="fas fa-book-open me-1"></i><?php echo __('bookmark_read'); ?>
+                                </a>
+                                <a href="book_detail.php?id=<?php echo (int) $rb['id']; ?>"
+                                   class="btn btn-sm btn-outline-secondary"
+                                   title="<?php echo __('details'); ?>">
+                                    <i class="fas fa-info-circle"></i>
+                                </a>
+                                <button class="btn btn-sm btn-outline-success float-end unmark-read"
+                                        data-id="<?php echo (int) $rb['id']; ?>"
+                                        title="<?php echo __('mark_as_unread'); ?>">
+                                    <i class="fas fa-undo me-1"></i><?php echo __('mark_as_unread'); ?>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <?php } ?>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
 
 <!-- Стили -->
-<style>
-.annotation-card {
-    transition: all 0.2s ease;
-}
-.annotation-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-}
-.selected-text {
-    font-style: italic;
-    font-size: 0.95rem;
-    color: #333;
-    background-color: #f8f9fa;
-    padding: 10px 14px;
-    border-radius: 6px;
-    border-left: 4px solid #ffc107;
-}
-.note-content {
-    font-size: 0.9rem;
-    color: #555;
-    background: #f8f9fa;
-    padding: 8px 12px;
-    border-radius: 6px;
-    border-left: 3px solid #17a2b8;
-}
-.btn-group .btn {
-    border-radius: 4px;
-}
-.btn-group .btn:first-child {
-    border-radius: 4px 0 0 4px;
-}
-.btn-group .btn:last-child {
-    border-radius: 0 4px 4px 0;
-}
-.nav-tabs .nav-link {
-    color: #495057;
-}
-.nav-tabs .nav-link.active {
-    font-weight: 600;
-}
-@media (max-width: 768px) {
-    .btn-group {
-        width: 100%;
-    }
-    .btn-group .btn {
-        flex: 1;
-    }
-}
-</style>
+<link rel="stylesheet" href="<?php echo $basePath; ?>/css/bookmark.css">
 
 <!-- JavaScript -->
 <script>
@@ -646,6 +686,47 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 } else {
                     alert('Ошибка при удалении');
+                }
+            })
+            .catch(console.error);
+        });
+    });
+
+    // ===== СНЯТИЕ ОТМЕТКИ «ПРОЧИТАНО» (вкладка «Прочитанное») =====
+    document.querySelectorAll('.unmark-read').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            const id = this.dataset.id;
+            const fingerprint = getCookie('device_fp');
+
+            fetch('./api/bookmarks.php', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: new URLSearchParams({
+                    action: 'set_read',
+                    book_id: id,
+                    read: '0',
+                    fingerprint: fingerprint
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    const card = this.closest('.col-md-6, .col-lg-4');
+                    if (card) {
+                        card.style.opacity = '0';
+                        card.style.transition = 'opacity 0.3s';
+                        setTimeout(() => {
+                            card.remove();
+                            const remaining = document.querySelectorAll('#read .read-card').length;
+                            if (remaining === 0) {
+                                location.reload();
+                            }
+                        }, 300);
+                    }
+                } else {
+                    alert('<?php echo __('bookmark_error_'); ?>');
                 }
             })
             .catch(console.error);

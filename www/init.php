@@ -21,24 +21,14 @@ Logger::setLogFile(Config::getCacheDir() . '/system.log');
 
 SessionInitializer::initialize();
 
-
-
-// Определяем, в админке мы или нет
-//$isAdmin = strpos($_SERVER['SCRIPT_NAME'], '/admin/') !== false;
-//
-//if ($isAdmin) {
-//    session_name('ADMIN_SESSION');
-//} else {
-//    session_name('USER_SESSION');
-//}
-
-
 // Определяем идентификатор устройства
 if (isset($_COOKIE['device_fp'])) {
     $deviceId = $_COOKIE['device_fp'];
 } else {
-    $deviceId = $_SERVER['REMOTE_ADDR'];
+    // В CLI (cron) REMOTE_ADDR отсутствует — используем безопасный фолбэк.
+    $deviceId = $_SERVER['REMOTE_ADDR'] ?? 'cli';
 }
+
 define('DEVICE_ID', $deviceId);
 
 SessionManager::start();
@@ -58,12 +48,16 @@ $currentLang = $translator->getCurrentLanguage();
 
 // Устанавливаем локаль
 setlocale(LC_ALL, $currentLang . '_' . strtoupper($currentLang) . '.UTF-8');
-if ($currentLang === 'ru') {
+if ('ru' === $currentLang) {
     setlocale(LC_TIME, 'ru_RU.UTF-8');
 } else {
     setlocale(LC_TIME, 'en_US.UTF-8');
 }
 
-//my_log("init.php - Is admin: " . ($isAdmin ? 'yes' : 'no'));
-my_log("init.php - Session name: " . session_name());
-my_log("init.php - Final current language: " . $currentLang);
+// my_log("init.php - Is admin: " . ($isAdmin ? 'yes' : 'no'));
+
+$isDebug = Config::isDevelopment();
+if ($isDebug) {
+    my_log('init.php - Session name: ' . session_name());
+    my_log('init.php - Final current language: ' . $currentLang);
+}

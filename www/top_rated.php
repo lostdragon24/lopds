@@ -4,8 +4,8 @@
 define('LOPDS_ROOT', __DIR__);
 
 // Если это AJAX запрос, не используем кэш страниц
-if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) &&
-    strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+if (isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    && 'xmlhttprequest' == strtolower($_SERVER['HTTP_X_REQUESTED_WITH'])) {
     require_once 'config/config.php';
     require_once 'lib/Database.php';
     require_once 'lib/BookHelper.php';
@@ -18,39 +18,48 @@ if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) &&
     require_once 'lib/PageCache.php';
     require_once 'init.php';
 
-    // Начинаем кэширование страницы
+    // Начинаем кэширование страницы.
+    // Ключ обязательно включает пользователя: в HTML отображается состояние
+    // «в избранном», и общий ключ отдавал чужие закладки другим посетителям.
     $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
-    $pageCacheKey = 'top_rated_page_' . $page;
+    $pageCacheKey = 'top_rated_page_' . md5(DEVICE_ID) . '_' . $page;
     PageCache::start($pageCacheKey);
 }
 
 $db = Database::getInstance();
-$userIp = $_SERVER['REMOTE_ADDR'];
+$userIp = DEVICE_ID;
 $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
 
-//количество на странице для топа
+// количество на странице для топа
 $perPage = Config::getItemsPerPage();
 
 // ========== ПОЛУЧАЕМ ДАННЫЕ ИЗ КЭША ==========
 // Используем актуальный ключ
 $cacheKey = 'top_rated_data_v3'; // <-- Убедитесь, что это v3, а не v2
 $allBooks = Cache::get($cacheKey, 'statistics');
+$scriptPath = $_SERVER['SCRIPT_NAME'];
+$basePath = rtrim(dirname(dirname($scriptPath)), '/');
+
 
 // Добавляем отладку
-my_log("=== TOP RATED CACHE CHECK ===");
-my_log("Cache key: " . $cacheKey);
-my_log("Cache type: statistics");
-my_log("Cache hit: " . ($allBooks !== null ? "YES" : "NO"));
+if (Config::isDevelopment()) {
+    my_log('=== TOP RATED CACHE CHECK ===');
+    my_log('Cache key: ' . $cacheKey);
+    my_log('Cache type: statistics');
+    my_log('Cache hit: ' . (null !== $allBooks ? 'YES' : 'NO'));
+}
 
-if ($allBooks === null) {
-    my_log("Cache MISS - executing query");
+if (null === $allBooks) {
+    if (Config::isDevelopment()) {
+        my_log('Cache MISS - executing query');
+    }
 
     // ОПТИМИЗИРОВАННЫЙ ЗАПРОС С ИСПОЛЬЗОВАНИЕМ ИНДЕКСОВ
     $startTime = microtime(true);
 
-    if (Config::getDbType() === 'mysql') {
+    if ('mysql' === Config::getDbType()) {
         // MySQL версия с подзапросом
-        $sql = "SELECT
+        $sql = 'SELECT
                     b.id,
                     b.title,
                     b.author,
@@ -72,10 +81,10 @@ if ($allBooks === null) {
                 ) r_stats ON b.id = r_stats.book_id
                 WHERE r_stats.votes_count >= 1
                 ORDER BY r_stats.avg_rating DESC, r_stats.votes_count DESC, b.title
-                LIMIT 100";
+                LIMIT 100';
     } else {
         // SQLite версия
-        $sql = "SELECT
+        $sql = 'SELECT
                     b.id,
                     b.title,
                     b.author,
@@ -97,19 +106,22 @@ if ($allBooks === null) {
                 ) r_stats ON b.id = r_stats.book_id
                 WHERE r_stats.votes_count >= 1
                 ORDER BY r_stats.avg_rating DESC, r_stats.votes_count DESC, b.title
-                LIMIT 100";
+                LIMIT 100';
     }
 
     $stmt = $db->getConnection()->query($sql);
     $allBooks = $stmt->fetchAll();
     $queryTime = microtime(true) - $startTime;
-    my_log("Top rated query time: " . round($queryTime, 2) . " sec, found " . count($allBooks) . " books");
+    if (Config::isDevelopment()) {
+        my_log('Top rated query time: ' . round($queryTime, 2) . ' sec, found ' . count($allBooks) . ' books');
+    }
 
     // Кэшируем на 1 час
     Cache::set($cacheKey, $allBooks, 'statistics', 3600);
-    my_log("Cache SET: {$cacheKey}");
 } else {
-    my_log("Cache HIT - using cached data, books count: " . count($allBooks));
+    if (Config::isDevelopment()) {
+        my_log('Cache HIT - using cached data, books count: ' . count($allBooks));
+    }
 }
 
 // ========== ПОЛУЧАЕМ СТАТУС ИЗБРАННОГО ОДНИМ ЗАПРОСОМ ==========
@@ -141,14 +153,14 @@ $currentBooks = array_slice($allBooks, $offset, $perPage);
 $statsCacheKey = 'rating_stats_global_v2';
 $ratingStats = Cache::get($statsCacheKey, 'statistics');
 
-if ($ratingStats === null) {
-    $stmt = $db->getConnection()->query("
+if (null === $ratingStats) {
+    $stmt = $db->getConnection()->query('
         SELECT
             COUNT(DISTINCT book_id) as rated_books,
             COUNT(*) as total_ratings,
             COALESCE(AVG(rating), 0) as avg_rating
         FROM book_ratings
-    ");
+    ');
     $ratingStats = $stmt->fetch();
     Cache::set($statsCacheKey, $ratingStats, 'statistics', 3600);
 }
@@ -175,12 +187,12 @@ require 'templates/header.php';
         </div>
     </div>
     
-    <?php if (empty($allBooks)): ?>
+    <?php if (empty($allBooks)) { ?>
         <div class="alert alert-warning">
             <i class="fas fa-exclamation-triangle me-2"></i>
             <?php echo __('top_rated_empty'); ?>
         </div>
-    <?php else: ?>
+    <?php } else { ?>
         <!-- Статистика рейтингов -->
         <div class="row mb-4">
             <div class="col-md-4">
@@ -211,12 +223,12 @@ require 'templates/header.php';
                             $avgRounded = round($ratingStats['avg_rating'] * 2) / 2;
         $fullStars = floor($avgRounded);
         $halfStar = $avgRounded - $fullStars >= 0.5;
-        for ($i = 0; $i < $fullStars; $i++): ?>
+        for ($i = 0; $i < $fullStars; ++$i) { ?>
                                 <i class="fas fa-star text-warning"></i>
-                            <?php endfor; ?>
-                            <?php if ($halfStar): ?>
+                            <?php } ?>
+                            <?php if ($halfStar) { ?>
                                 <i class="fas fa-star-half-alt text-warning"></i>
-                            <?php endif; ?>
+                            <?php } ?>
                         </div>
                     </div>
                 </div>
@@ -251,23 +263,23 @@ require 'templates/header.php';
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($currentBooks as $index => $book):
+                            <?php foreach ($currentBooks as $index => $book) {
                                 $globalIndex = $offset + $index + 1;
-                                $avgRating = (float)$book['avg_rating'];
-                                $votes = (int)$book['votes_count'];
+                                $avgRating = (float) $book['avg_rating'];
+                                $votes = (int) $book['votes_count'];
                                 $isFavorite = isset($favoritesMap[$book['id']]);
                                 ?>
                                 <tr>
                                     <td class="text-center align-middle">
-                                        <?php if ($globalIndex <= 3): ?>
+                                        <?php if ($globalIndex <= 3) { ?>
                                             <span class="badge bg-warning text-dark rounded-circle p-2" style="width: 32px;">
                                                 <?php echo $globalIndex; ?>
                                             </span>
-                                        <?php else: ?>
+                                        <?php } else { ?>
                                             <span class="badge bg-secondary rounded-circle p-2" style="width: 32px;">
                                                 <?php echo $globalIndex; ?>
                                             </span>
-                                        <?php endif; ?>
+                                        <?php } ?>
                                     </td>
                                     <td class="align-middle">
                                         <div>
@@ -275,26 +287,26 @@ require 'templates/header.php';
                                                class="text-decoration-none fw-bold">
                                                 <?php echo htmlspecialchars(mb_substr($book['title'] ?: __('book_untitled'), 0, 60)) . (mb_strlen($book['title'] ?? '') > 60 ? '…' : ''); ?>
                                             </a>
-                                            <?php if (!empty($book['series'])): ?>
+                                            <?php if (!empty($book['series'])) { ?>
                                                 <div class="small text-muted">
                                                     <i class="fas fa-bookmark me-1"></i>
                                                     <?php echo htmlspecialchars(mb_substr($book['series'], 0, 40)); ?>
-                                                    <?php if (!empty($book['series_number'])): ?>
+                                                    <?php if (!empty($book['series_number'])) { ?>
                                                         <span class="badge bg-light text-dark border ms-1">#<?php echo $book['series_number']; ?></span>
-                                                    <?php endif; ?>
+                                                    <?php } ?>
                                                 </div>
-                                            <?php endif; ?>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                     <td class="align-middle">
-                                        <?php if (!empty($book['author'])): ?>
+                                        <?php if (!empty($book['author'])) { ?>
                                             <a href="index.php?field=author&q=<?php echo urlencode($book['author']); ?>" 
                                                class="text-decoration-none">
                                                 <?php echo htmlspecialchars(mb_substr($book['author'], 0, 30)); ?>
                                             </a>
-                                        <?php else: ?>
+                                        <?php } else { ?>
                                             <span class="text-muted"><?php echo __('book_unknown_author'); ?></span>
-                                        <?php endif; ?>
+                                        <?php } ?>
                                     </td>
                                     <td class="align-middle">
                                         <div class="d-flex align-items-center">
@@ -303,12 +315,12 @@ require 'templates/header.php';
                                                 <?php
                                                     $fullStars = floor($avgRating);
                                 $halfStar = $avgRating - $fullStars >= 0.5;
-                                for ($i = 0; $i < $fullStars; $i++): ?>
+                                for ($i = 0; $i < $fullStars; ++$i) { ?>
                                                     <i class="fas fa-star text-warning" style="font-size: 0.8em;"></i>
-                                                <?php endfor; ?>
-                                                <?php if ($halfStar): ?>
+                                                <?php } ?>
+                                                <?php if ($halfStar) { ?>
                                                     <i class="fas fa-star-half-alt text-warning" style="font-size: 0.8em;"></i>
-                                                <?php endif; ?>
+                                                <?php } ?>
                                             </div>
                                         </div>
                                     </td>
@@ -326,12 +338,14 @@ require 'templates/header.php';
                                                data-bs-toggle="tooltip">
                                                 <i class="fas fa-eye"></i>
                                             </a>
+                                            <?php if (Config::isDownloadEnabled()) { ?>
                                             <a href="./api/download.php?id=<?php echo $book['id']; ?>" 
                                                class="btn btn-outline-success" 
                                                title="<?php echo __('download'); ?>"
                                                data-bs-toggle="tooltip">
                                                 <i class="fas fa-download"></i>
                                             </a>
+                                            <?php } ?>
                                             <button class="btn <?php echo $isFavorite ? 'btn-danger' : 'btn-outline-danger'; ?> favorite-btn"
                                                     onclick="toggleFavorite(<?php echo $book['id']; ?>, this)"
                                                     data-book-id="<?php echo $book['id']; ?>"
@@ -341,23 +355,23 @@ require 'templates/header.php';
                                         </div>
                                     </td>
                                 </tr>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </tbody>
                     </table>
                 </div>
                 
                 <!-- Пагинация -->
-                <?php if ($totalPages > 1): ?>
+                <?php if ($totalPages > 1) { ?>
                 <div class="card-footer bg-white">
                     <nav aria-label="<?php echo __('pagination'); ?>">
                         <ul class="pagination justify-content-center mb-0">
-                            <?php if ($page > 1): ?>
+                            <?php if ($page > 1) { ?>
                                 <li class="page-item">
                                     <a class="page-link" href="?page=<?php echo $page - 1; ?>" aria-label="<?php echo __('previous'); ?>">
                                         <span aria-hidden="true">&laquo;</span>
                                     </a>
                                 </li>
-                            <?php endif; ?>
+                            <?php } ?>
                             
                             <?php
                             $startPage = max(1, $page - 2);
@@ -370,35 +384,35 @@ require 'templates/header.php';
                         }
                     }
 
-                    for ($i = $startPage; $i <= $endPage; $i++): ?>
+                    for ($i = $startPage; $i <= $endPage; ++$i) { ?>
                                 <li class="page-item <?php echo $i == $page ? 'active' : ''; ?>">
                                     <a class="page-link" href="?page=<?php echo $i; ?>"><?php echo $i; ?></a>
                                 </li>
-                            <?php endfor; ?>
+                            <?php } ?>
                             
-                            <?php if ($endPage < $totalPages): ?>
-                                <?php if ($endPage < $totalPages - 1): ?>
+                            <?php if ($endPage < $totalPages) { ?>
+                                <?php if ($endPage < $totalPages - 1) { ?>
                                     <li class="page-item disabled"><span class="page-link">...</span></li>
-                                <?php endif; ?>
+                                <?php } ?>
                                 <li class="page-item">
                                     <a class="page-link" href="?page=<?php echo $totalPages; ?>"><?php echo $totalPages; ?></a>
                                 </li>
-                            <?php endif; ?>
+                            <?php } ?>
                             
-                            <?php if ($page < $totalPages): ?>
+                            <?php if ($page < $totalPages) { ?>
                                 <li class="page-item">
                                     <a class="page-link" href="?page=<?php echo $page + 1; ?>" aria-label="<?php echo __('next'); ?>">
                                         <span aria-hidden="true">&raquo;</span>
                                     </a>
                                 </li>
-                            <?php endif; ?>
+                            <?php } ?>
                         </ul>
                     </nav>
                 </div>
-                <?php endif; ?>
+                <?php } ?>
             </div>
         </div>
-    <?php endif; ?>
+    <?php } ?>
     
     <div class="mt-4 text-center">
         <a href="index.php" class="btn btn-primary">
@@ -428,30 +442,8 @@ require 'templates/header.php';
     </div>
 </div>
 
-<style>
-.table-hover tbody tr:hover {
-    background-color: rgba(0,0,0,0.02);
-}
-.star-rating {
-    display: inline-block;
-    white-space: nowrap;
-}
-.badge.rounded-circle {
-    width: 32px;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.9rem;
-}
-.fa-spinner {
-    animation: spin 1s linear infinite;
-}
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-</style>
+
+<link rel="stylesheet" href="<?php echo $basePath; ?>/css/rated.css?v=<?php echo @filemtime(__DIR__ . '/css/rated.css'); ?>">
 
 <?php
 

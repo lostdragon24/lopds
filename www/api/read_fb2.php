@@ -10,7 +10,7 @@ $db = Database::getInstance();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     http_response_code(400);
-    die('Invalid book ID');
+    exit('Invalid book ID');
 }
 
 $bookId = intval($_GET['id']);
@@ -18,7 +18,7 @@ $book = $db->getBook($bookId);
 
 if (!$book) {
     http_response_code(404);
-    die('Book not found');
+    exit('Book not found');
 }
 
 $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
@@ -30,34 +30,48 @@ $basePath = rtrim(dirname(dirname($scriptPath)), '/');
 $content = getBookContent($book);
 if (!$content) {
     http_response_code(500);
-    die('Cannot read book file');
+    exit('Cannot read book file');
 }
 
 // Обработка кодировки
 $selectedEncoding = $_GET['encoding'] ?? $_COOKIE['reader_encoding'] ?? 'auto';
 $availableEncodings = [
-    'auto' => 'Автоопределение',
+    'auto' => __('auto_detection'),
     'utf-8' => 'UTF-8',
     'windows-1251' => 'Windows-1251',
     'koi8-r' => 'KOI8-R',
     'cp866' => 'CP866',
-    'iso-8859-5' => 'ISO-8859-5'
+    'iso-8859-5' => 'ISO-8859-5',
 ];
 
-if ($selectedEncoding !== 'auto') {
+if ('auto' !== $selectedEncoding) {
     $converted = @iconv($selectedEncoding, 'UTF-8//IGNORE', $content);
     if ($converted) {
         $content = $converted;
     }
 } else {
     $detected = mb_detect_encoding($content, ['UTF-8', 'Windows-1251', 'KOI8-R', 'CP866', 'ISO-8859-5'], true);
-    if ($detected && $detected !== 'UTF-8') {
+    if ($detected && 'UTF-8' !== $detected) {
         $content = mb_convert_encoding($content, 'UTF-8', $detected);
     }
 }
 
 $fontSize = isset($_COOKIE['reader_font_size']) ? intval($_COOKIE['reader_font_size']) : 100;
 $fontSize = max(70, min(200, $fontSize));
+$fontFamily = $_COOKIE['reader_font_family'] ?? 'default';
+$lineHeight = $_COOKIE['reader_line_height'] ?? '1.5';
+$margin = isset($_COOKIE['reader_margin']) ? intval($_COOKIE['reader_margin']) : 20;
+$deviceWidth = isset($_COOKIE['device_width']) && intval($_COOKIE['device_width']) > 0
+    ? intval($_COOKIE['device_width'])
+    : 800;
+
+$fontFamilyMap = [
+    'default'    => '"Georgia", "Times New Roman", serif',
+    'serif'      => '"Georgia", "Times New Roman", serif',
+    'sans-serif' => '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    'monospace'  => '"Courier New", Courier, monospace',
+];
+$fontFamilyCss = $fontFamilyMap[$fontFamily] ?? $fontFamilyMap['default'];
 
 $pages = splitIntoPages($content);
 $totalPages = count($pages);
@@ -85,12 +99,12 @@ try {
         $stmt->execute([
             ':fingerprint' => $fingerprint,
             ':book_id' => $bookId,
-            ':page_number' => $page
+            ':page_number' => $page,
         ]);
         $highlights = $stmt->fetchAll();
     }
 } catch (Exception $e) {
-    error_log("Error loading highlights: " . $e->getMessage());
+    error_log('Error loading highlights: ' . $e->getMessage());
 }
 
 // Применяем подсветки
@@ -98,6 +112,12 @@ if (!empty($highlights)) {
     foreach ($highlights as $highlight) {
         $selectedText = trim($highlight['selected_text']);
         $color = $highlight['color'] ?? 'yellow';
+        // Цвет приходит из БД — оставляем только безопасные символы,
+        // чтобы исключить разрыв атрибута class.
+        $color = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $color);
+        if ('' === $color) {
+            $color = 'yellow';
+        }
         $note = $highlight['note'] ?? '';
 
         if (empty($selectedText)) {
@@ -110,6 +130,9 @@ if (!empty($highlights)) {
     }
 }
 
+// Санитизация итогового HTML (защита от stored XSS из содержимого книги).
+$pageContent = SecurityHelper::getInstance()->sanitizeBookContent($pageContent);
+
 header('Content-Type: text/html; charset=utf-8');
 ?>
 
@@ -118,386 +141,32 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?php echo htmlspecialchars($book['title'] ?: "Без названия", ENT_QUOTES, 'UTF-8'); ?> - Чтение</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+    <title><?php echo htmlspecialchars($book['title'] ?: __('book_untitled'), ENT_QUOTES, 'UTF-8') . ' - ' . __('book_read'); ?></title>
 
+
+    <link rel="stylesheet" href="<?php echo $basePath; ?>/css/reader_fb2.css">
+    <style>
         body {
-            font-family: "Georgia", "Times New Roman", serif;
-            line-height: 1.8;
-            color: #2c3e50;
-            background: #fff;
-            padding: 30px 20px;
+            font-family: <?php echo $fontFamilyCss; ?>;
+            line-height: <?php echo htmlspecialchars($lineHeight, ENT_QUOTES, 'UTF-8'); ?>;
             font-size: <?php echo $fontSize; ?>%;
         }
-
         .reader-content {
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .book-header {
-            text-align: center;
-            margin-bottom: 2em;
-            padding-bottom: 1.5em;
-            border-bottom: 2px solid #e9ecef;
-        }
-
-        .book-title {
-            font-size: 2.2em;
-            font-weight: bold;
-            margin-bottom: 0.3em;
-            color: #1a2b3c;
-        }
-
-        .book-author {
-            font-size: 1.2em;
-            color: #6c757d;
-        }
-
-        /* ============================================
-           СТИЛИ ДЛЯ FB2 КОНТЕНТА
-           ============================================ */
-        .fb2-body p {
-            margin: 1.2em 0;
-            text-align: justify;
-            text-indent: 1.5em;
-        }
-
-        .fb2-body h1, .fb2-body h2, .fb2-body h3 {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            margin: 1.5em 0 0.8em 0;
-            font-weight: 600;
-            color: #1a2b3c;
-        }
-
-        .fb2-body h1 { font-size: 1.8em; }
-        .fb2-body h2 { font-size: 1.5em; }
-        .fb2-body h3 { font-size: 1.3em; }
-
-        /* ============================================
-           СТИЛИ ДЛЯ СТИХОВ
-           ============================================ */
-        .fb2-body .poem {
-            margin: 1.5em 0;
-            padding: 0.5em 1em;
-            background: #f8f9fa;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
-        }
-
-        .fb2-body .poem-title {
-            font-size: 1.1em;
-            font-weight: 600;
-            color: #2c3e50;
-            margin-bottom: 0.5em;
-            text-align: center;
-        }
-
-        .fb2-body .stanza {
-            margin: 0.8em 0;
-            padding: 0 0.5em;
-        }
-
-        .fb2-body .verse {
-            display: block;
-            padding: 0.1em 0;
-            line-height: 1.6;
-            font-family: "Georgia", "Times New Roman", serif;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-
-        /* Выравнивание для стихов (из атрибута align) */
-        .fb2-body .verse[align="left"] { text-align: left; }
-        .fb2-body .verse[align="center"] { text-align: center; }
-        .fb2-body .verse[align="right"] { text-align: right; }
-        .fb2-body .verse[align="justify"] { text-align: justify; }
-
-        /* Пустая строка в стихах */
-        .fb2-body .empty-line {
-            height: 1.2em;
-            display: block;
-        }
-
-        .fb2-body .subtitle {
-            font-size: 0.95em;
-            color: #6c757d;
-            text-align: center;
-            margin: 0.5em 0;
-        }
-
-        .fb2-body .epigraph {
-            margin: 1.5em 2em;
-            padding: 0.5em 1em;
-            font-style: italic;
-            color: #555;
-            border-left: 3px solid #ccc;
-        }
-
-        .fb2-body .cite {
-            font-style: italic;
-            margin: 1em 2em;
-            color: #555;
-        }
-
-        /* ============================================
-           ИЗОБРАЖЕНИЯ
-           ============================================ */
-        .fb2-image {
-            max-width: 90%;
-            max-height: 75vh;
-            width: auto;
-            height: auto;
-            margin: 20px auto;
-            display: block;
-            object-fit: contain;
-            border-radius: 4px;
-        }
-
-        .fb2-cover-container {
-            text-align: center;
-            margin: 20px auto;
-            padding: 10px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-
-        .fb2-cover-image {
-            max-width: 100%;
-            height: auto;
-            max-height: 75vh;
-            border-radius: 4px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-        }
-
-        /* Пагинация */
-        .pagination-info {
-            text-align: center;
-            margin: 30px 0 20px;
-            padding: 15px;
-            background: #f8f9fa;
-            border-radius: 50px;
-            font-size: 0.95em;
-        }
-
-        .pagination-info span {
-            display: inline-block;
-            padding: 5px 15px;
-            background: #fff;
-            border-radius: 30px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-        }
-
-        /* Подсветки */
-        .highlight-yellow { background-color: rgba(255, 245, 157, 0.5); border-bottom: 2px solid #fbc02d; cursor: pointer; }
-        .highlight-green { background-color: rgba(165, 214, 167, 0.5); border-bottom: 2px solid #43a047; cursor: pointer; }
-        .highlight-blue { background-color: rgba(144, 202, 249, 0.5); border-bottom: 2px solid #1e88e5; cursor: pointer; }
-        .highlight-pink { background-color: rgba(244, 143, 177, 0.5); border-bottom: 2px solid #d81b60; cursor: pointer; }
-        .highlight-orange { background-color: rgba(255, 204, 128, 0.5); border-bottom: 2px solid #fb8c00; cursor: pointer; }
-
-        /* Индикатор кодировки */
-        .encoding-indicator {
-            position: fixed;
-            bottom: 20px;
-            left: 20px;
-            background: rgba(0,0,0,0.8);
-            color: white;
-            padding: 8px 15px;
-            border-radius: 30px;
-            font-size: 0.9rem;
-            z-index: 1000;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-
-        .encoding-indicator:hover {
-            background: rgba(0,0,0,0.95);
-            transform: scale(1.05);
-        }
-
-        .encoding-indicator i {
-            margin-right: 8px;
-            color: #4CAF50;
-        }
-
-        .encoding-menu {
-            position: fixed;
-            bottom: 80px;
-            left: 20px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 5px 25px rgba(0,0,0,0.2);
-            padding: 15px;
-            z-index: 1001;
-            display: none;
-            min-width: 200px;
-        }
-
-        .encoding-menu.show {
-            display: block;
-            animation: slideUp 0.3s ease;
-        }
-
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .encoding-menu h6 {
-            margin: 0 0 10px 0;
-            padding-bottom: 8px;
-            border-bottom: 1px solid #eee;
-            color: #333;
-        }
-
-        .encoding-menu button {
-            display: block;
-            width: 100%;
-            padding: 8px 12px;
-            margin: 5px 0;
-            border: none;
-            background: #f8f9fa;
-            border-radius: 6px;
-            cursor: pointer;
-            text-align: left;
-            transition: all 0.2s ease;
-            color: #333;
-        }
-
-        .encoding-menu button:hover {
-            background: #e9ecef;
-        }
-
-        .encoding-menu button.active {
-            background: #007bff;
-            color: white;
-        }
-
-        /* Темная тема */
-        body.dark-theme {
-            background: #1a1a1a;
-            color: #e0e0e0;
-        }
-
-        body.dark-theme .book-title { color: #fff; }
-        body.dark-theme .book-author { color: #b0b0b0; }
-        body.dark-theme .fb2-body h1,
-        body.dark-theme .fb2-body h2,
-        body.dark-theme .fb2-body h3 { color: #fff; }
-        body.dark-theme .pagination-info { background: #2d2d2d; }
-        body.dark-theme .pagination-info span { background: #3d3d3d; color: #e0e0e0; }
-        body.dark-theme .fb2-body .poem { background: #2d2d2d; border-left-color: #66b0ff; }
-        body.dark-theme .fb2-body .poem-title { color: #e0e0e0; }
-        body.dark-theme .encoding-menu { background: #2d2d2d; }
-        body.dark-theme .encoding-menu h6 { color: #fff; border-bottom-color: #404040; }
-        body.dark-theme .encoding-menu button { background: #3d3d3d; color: #e0e0e0; }
-        body.dark-theme .encoding-menu button:hover { background: #4d4d4d; }
-        body.dark-theme .fb2-cover-container { background: #2d2d2d; }
-        body.dark-theme .fb2-body .epigraph { color: #b0b0b0; border-left-color: #404040; }
-        body.dark-theme .fb2-body .cite { color: #b0b0b0; }
-
-        /* Меню аннотаций */
-        .annotation-toolbar {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .anno-btn {
-            background: transparent;
-            border: none;
-            color: white;
-            padding: 6px 10px;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: all 0.2s;
-            font-size: 14px;
-        }
-
-        .anno-btn:hover {
-            background: rgba(255,255,255,0.2);
-            transform: scale(1.1);
-        }
-
-        .color-picker {
-            display: flex;
-            gap: 4px;
-            margin-left: 4px;
-            padding-left: 8px;
-            border-left: 1px solid rgba(255,255,255,0.3);
-        }
-
-        .color-btn {
-            width: 20px;
-            height: 20px;
-            border: 2px solid transparent;
-            border-radius: 50%;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .color-btn:hover {
-            border-color: white;
-            transform: scale(1.2);
-        }
-
-        /* Адаптивность */
-        @media (max-width: 768px) {
-            body {
-                padding: 15px 10px;
-                font-size: 90%;
-            }
-
-            .book-title {
-                font-size: 1.6em;
-            }
-
-            .fb2-body .poem {
-                padding: 0.3em 0.8em;
-            }
-
-            .fb2-body .verse {
-                font-size: 0.95em;
-            }
-
-            .fb2-body .epigraph {
-                margin: 1em 0.5em;
-                padding: 0.3em 0.8em;
-            }
-        }
-
-        @media (max-width: 480px) {
-            body {
-                padding: 10px 8px;
-                font-size: 85%;
-            }
-
-            .book-title {
-                font-size: 1.3em;
-            }
-
-            .fb2-body .verse {
-                font-size: 0.9em;
-            }
-
-            .fb2-body .poem {
-                padding: 0.2em 0.5em;
-                margin: 1em 0;
-            }
+            padding: 20px <?php echo 20 + $margin; ?>px;
         }
     </style>
-</head>
+    </head>
 <body>
+
+
     <div class="reader-content">
         <!-- Заголовок книги -->
-        <?php if ($page == 1): ?>
+        <?php if (1 == $page) { ?>
         <div class="book-header">
-            <div class="book-title"><?php echo htmlspecialchars($book['title'] ?: "Без названия", ENT_QUOTES, 'UTF-8'); ?></div>
-            <div class="book-author"><?php echo htmlspecialchars($book['author'] ?: "Неизвестен", ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="book-title"><?php echo htmlspecialchars($book['title'] ?: __('book_untitled'), ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="book-author"><?php echo htmlspecialchars($book['author'] ?: __('book_unknown_author'), ENT_QUOTES, 'UTF-8'); ?></div>
         </div>
-        <?php endif; ?>
+        <?php } ?>
 
         <!-- Содержимое страницы -->
         <div class="fb2-body">
@@ -506,7 +175,7 @@ header('Content-Type: text/html; charset=utf-8');
 
         <!-- Пагинация -->
         <div class="pagination-info">
-            <span>Страница <?php echo $page; ?> из <?php echo $totalPages; ?></span>
+            <span><?php echo __('page'); ?> <?php echo $page; ?> <?php echo __('of'); ?> <?php echo $totalPages; ?></span>
         </div>
     </div>
 
@@ -518,16 +187,19 @@ header('Content-Type: text/html; charset=utf-8');
 
     <!-- Меню выбора кодировки -->
     <div class="encoding-menu" id="encodingMenu">
-        <h6>Выберите кодировку:</h6>
-        <?php foreach ($availableEncodings as $enc => $name): ?>
+        <h6><?php echo __('select_encoding'); ?></h6>
+        <?php foreach ($availableEncodings as $enc => $name) { ?>
         <button onclick="changeEncoding('<?php echo $enc; ?>')"
                 class="<?php echo $enc === $selectedEncoding ? 'active' : ''; ?>">
             <?php echo $name; ?>
         </button>
-        <?php endforeach; ?>
+        <?php } ?>
     </div>
 
     <script>
+
+    document.cookie = "device_width=" + window.innerWidth + "; path=/; max-age=86400";
+
     // --- ПАГИНАЦИЯ ---
     window.parent.postMessage({
         type: 'pagination',
@@ -555,24 +227,161 @@ header('Content-Type: text/html; charset=utf-8');
     }
 
     // --- НАВИГАЦИЯ ---
-    window.addEventListener('message', function(event) {
-        if (event.data.type === 'navigate') {
-            if (event.data.direction === 'next' && <?php echo $page; ?> < <?php echo $totalPages; ?>) {
-                window.location.href = '?id=<?php echo $bookId; ?>&page=' + (<?php echo $page; ?> + 1) + '&encoding=<?php echo $selectedEncoding; ?>';
-            } else if (event.data.direction === 'prev' && <?php echo $page; ?> > 1) {
-                window.location.href = '?id=<?php echo $bookId; ?>&page=' + (<?php echo $page; ?> - 1) + '&encoding=<?php echo $selectedEncoding; ?>';
-            }
-        } else if (event.data.type === 'fontSize') {
-            document.cookie = 'reader_font_size=' + event.data.size + '; path=/';
-            window.location.reload();
-        } else if (event.data.type === 'theme') {
-            if (event.data.dark) {
-                document.body.classList.add('dark-theme');
-            } else {
-                document.body.classList.remove('dark-theme');
-            }
-        }
+
+function applyFontSize(size) {
+    // size в процентах (70-200)
+    document.body.style.fontSize = size + '%';
+}
+
+function applyFontFamily(family) {
+    const map = {
+        'default': '"Georgia", "Times New Roman", serif',
+        'serif': '"Georgia", "Times New Roman", serif',
+        'sans-serif': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        'monospace': '"Courier New", Courier, monospace'
+    };
+    const css = map[family] || map['default'];
+    document.body.style.fontFamily = css;
+
+    // Стихи тоже должны следовать шрифту
+    document.querySelectorAll('.verse').forEach(el => {
+        el.style.fontFamily = css;
     });
+}
+
+function applyLineHeight(height) {
+    // height приходит как строка: '1.2', '1.5', '1.8', '2.0'
+    document.body.style.lineHeight = height;
+
+    // Обновляем внутренние элементы, у которых line-height задан явно
+    document.querySelectorAll('.fb2-body p, .verse, .stanza').forEach(el => {
+        el.style.lineHeight = height;
+    });
+}
+
+function applyMargin(margin) {
+    const px = parseInt(margin, 10) || 0;
+    const container = document.querySelector('.reader-content');
+
+    if (container) {
+
+        // 1. Берем текущую ширину окна браузера (или screen.width, если нужен именно физический экран)
+        const currentWidth = window.innerWidth - 200;
+
+        // 2. Рассчитываем базовую ширину с учетом минимального системного отступа (например, 40px)
+        const baseWidth = currentWidth - 40;
+
+        // 3. Вычитаем пользовательский маргин с двух сторон, но не даем контенту сжаться меньше 300px
+        const newWidth = Math.max(300, baseWidth - 2 * px);
+
+        container.style.maxWidth = newWidth + 'px';
+        //container.style.paddingLeft = '0';
+        //container.style.paddingRight = '0';
+
+    const padding = 20 + px;
+    container.style.paddingLeft = padding + 'px';
+    container.style.paddingRight = padding + 'px';
+
+    }
+}
+
+function applyTheme(dark) {
+    if (dark) {
+        document.body.classList.add('dark-theme');
+    } else {
+        document.body.classList.remove('dark-theme');
+    }
+}
+
+
+// ============================================
+// СВАЙПЫ ДЛЯ МОБИЛЬНЫХ
+// ============================================
+let touchStartX = 0;
+let touchStartY = 0;
+const SWIPE_THRESHOLD = 50;  // минимальное расстояние свайпа, px
+
+document.addEventListener('touchstart', function(e) {
+    touchStartX = e.changedTouches[0].screenX;
+    touchStartY = e.changedTouches[0].screenY;
+}, { passive: true });
+
+document.addEventListener('touchend', function(e) {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    const dy = e.changedTouches[0].screenY - touchStartY;
+
+    // Игнорируем вертикальные свайпы (скролл)
+    if (Math.abs(dy) > Math.abs(dx)) return;
+
+    // Игнорируем свайпы, если пользователь выделял текст
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+
+    // Игнорируем, если тап был по кнопке / ссылке
+    if (e.target.closest('button, a, input, select, textarea')) return;
+
+    if (dx > SWIPE_THRESHOLD) {
+        // Свайп вправо - предыдущая страница
+        console.log('[FB2] Swipe right - prev page');
+        // Отправляем в родитель, чтобы он вызвал prevPage()
+        window.parent.postMessage({ type: 'swipe', direction: 'prev' }, '*');
+    } else if (dx < -SWIPE_THRESHOLD) {
+        // Свайп влево - следующая
+        console.log('[FB2] Swipe left - next page');
+        window.parent.postMessage({ type: 'swipe', direction: 'next' }, '*');
+    }
+}, { passive: true });
+
+
+    window.addEventListener('message', function(event) {
+    const data = event.data || {};
+
+    switch (data.type) {
+        case 'navigate':
+            if (data.direction === 'next' && <?php echo $page; ?> < <?php echo $totalPages; ?>) {
+                window.location.href = '?id=<?php echo $bookId; ?>&page=' + (<?php echo $page; ?> + 1) + '&encoding=<?php echo $selectedEncoding; ?>';
+            } else if (data.direction === 'prev' && <?php echo $page; ?> > 1) {
+                window.location.href = '?id=<?php echo $bookId; ?>&page=' + (<?php echo $page; ?> - 1) + '&encoding=<?php echo $selectedEncoding; ?>';
+            } else if (data.page) {
+                // Прямой переход на страницу (из панели аннотаций)
+                window.location.href = '?id=<?php echo $bookId; ?>&page=' + data.page + '&encoding=<?php echo $selectedEncoding; ?>';
+            }
+            break;
+
+        case 'init':
+            // Применяем все настройки сразу
+            if (data.fontSize) applyFontSize(data.fontSize);
+            if (data.fontFamily) applyFontFamily(data.fontFamily);
+            if (data.lineHeight) applyLineHeight(data.lineHeight);
+            if (data.margin) applyMargin(data.margin);
+            if (data.theme !== undefined) applyTheme(data.theme);
+            break;
+
+        case 'fontSize':
+            applyFontSize(data.size);
+            document.cookie = 'reader_font_size=' + data.size + '; path=/; max-age=31536000';
+            break;
+
+        case 'fontFamily':
+            applyFontFamily(data.family);
+            document.cookie = 'reader_font_family=' + data.family + '; path=/; max-age=31536000';
+            break;
+
+        case 'lineHeight':
+            applyLineHeight(data.height);
+            document.cookie = 'reader_line_height=' + data.height + '; path=/; max-age=31536000';
+            break;
+
+        case 'margin':
+            applyMargin(data.margin);
+            document.cookie = 'reader_margin=' + data.margin + '; path=/; max-age=31536000';
+            break;
+
+        case 'theme':
+            applyTheme(data.dark);
+            break;
+    }
+});
 
     // --- СОХРАНЕНИЕ ПРОГРЕССА ---
     function getCurrentPosition() {
@@ -642,33 +451,33 @@ header('Content-Type: text/html; charset=utf-8');
         btn.className = 'quick-bookmark-btn';
         btn.innerHTML = `
             <div class="annotation-toolbar">
-                <button class="anno-btn" data-type="quote" title="Цитата">
+                <button class="anno-btn" data-type="quote" title=<?php echo __('quote_q'); ?>>
                     <i class="fas fa-quote-left"></i>
-                    <span>Цитата</span>
+                    <span><?php echo __('quote_q'); ?></span>
                 </button>
-                <button class="anno-btn" data-type="note" title="Заметка">
+                <button class="anno-btn" data-type="note" title=<?php echo __('note_q'); ?>>
                     <i class="fas fa-sticky-note"></i>
-                    <span>Заметка</span>
+                    <span><?php echo __('note_q'); ?></span>
                 </button>
-                <button class="anno-btn" data-type="highlight" title="Подсветка">
+                <button class="anno-btn" data-type="highlight" title=<?php echo __('highlight_q'); ?>>
                     <i class="fas fa-highlighter"></i>
-                    <span>Подсветка</span>
+                    <span><?php echo __('highlight_q'); ?></span>
                 </button>
                 <div class="color-picker">
-                    <button class="color-btn" data-color="yellow" style="background:#fff59d" title="Жёлтый"></button>
-                    <button class="color-btn" data-color="green" style="background:#a5d6a7" title="Зелёный"></button>
-                    <button class="color-btn" data-color="blue" style="background:#90caf9" title="Синий"></button>
-                    <button class="color-btn" data-color="pink" style="background:#f48fb1" title="Розовый"></button>
-                    <button class="color-btn" data-color="orange" style="background:#ffcc80" title="Оранжевый"></button>
+                    <button class="color-btn" data-color="yellow" style="background:#fff59d" title=<?php echo __('highlight_yellow'); ?>"></button>
+                    <button class="color-btn" data-color="green" style="background:#a5d6a7" title=<?php echo __('highlight_green'); ?>></button>
+                    <button class="color-btn" data-color="blue" style="background:#90caf9" title=<?php echo __('highlight_blue'); ?>></button>
+                    <button class="color-btn" data-color="pink" style="background:#f48fb1" title=<?php echo __('highlight_pink'); ?>></button>
+                    <button class="color-btn" data-color="orange" style="background:#ffcc80" title=<?php echo __('highlight_orange'); ?>></button>
                 </div>
                 <span class="separator"></span>
-                <button class="anno-btn" data-action="search" title="Искать в книге">
+                <button class="anno-btn" data-action="search" title=<?php echo __('highlight_search_book'); ?>>
                     <i class="fas fa-search"></i>
-                    <span>Поиск</span>
+                    <span><?php echo __('search'); ?></span>
                 </button>
-                <button class="anno-btn" data-action="copy" title="Копировать">
+                <button class="anno-btn" data-action="copy" title=<?php echo __('highlight_copy'); ?>>
                     <i class="fas fa-copy"></i>
-                    <span>Копировать</span>
+                    <span><?php echo __('highlight_copy'); ?></span>
                 </button>
             </div>
         `;
@@ -731,9 +540,9 @@ header('Content-Type: text/html; charset=utf-8');
 
                 if (success) {
                     createAnnotation('highlight', selectedText, range, color);
-                    showNotification('🖍 Подсветка применена!', 'success');
+                    showNotification('<?php echo addslashes(__('highlighting_applied')); ?>', 'success');
                 } else {
-                    showNotification('Не удалось применить подсветку', 'error');
+                    showNotification('<?php echo addslashes(__('failed_highlighting')); ?>', 'error');
                 }
 
                 closeMenu(btn);
@@ -759,7 +568,7 @@ header('Content-Type: text/html; charset=utf-8');
 
                 if (action === 'copy') {
                     navigator.clipboard.writeText(selectedText).then(() => {
-                        showNotification('Текст скопирован!', 'success');
+                        showNotification('<?php echo addslashes(__('text_copied')); ?>', 'success');
                     }).catch(() => {
                         const textarea = document.createElement('textarea');
                         textarea.value = selectedText;
@@ -767,7 +576,7 @@ header('Content-Type: text/html; charset=utf-8');
                         textarea.select();
                         document.execCommand('copy');
                         textarea.remove();
-                        showNotification('Текст скопирован!', 'success');
+                        showNotification('<?php echo addslashes(__('text_copied')); ?>', 'success');
                     });
                     closeMenu(btn);
                     return;
@@ -783,10 +592,10 @@ header('Content-Type: text/html; charset=utf-8');
                 }
 
                 if (type === 'note') {
-                    const noteText = prompt('Введите заметку:', '');
+                    const noteText = prompt('<?php echo addslashes(__('enter_note')); ?>', '');
                     if (noteText !== null && noteText.trim() !== '') {
                         createAnnotation('note', selectedText, range, null, noteText.trim());
-                        showNotification('📝 Заметка добавлена!', 'success');
+                        showNotification('<?php echo addslashes(__('note_added')); ?>', 'success');
                     }
                     closeMenu(btn);
                     return;
@@ -794,7 +603,7 @@ header('Content-Type: text/html; charset=utf-8');
 
                 if (type === 'quote') {
                     createAnnotation('quote', selectedText, range);
-                    showNotification('💬 Цитата сохранена!', 'success');
+                    showNotification('<?php echo addslashes(__('quote_saved')); ?>', 'success');
                     closeMenu(btn);
                     return;
                 }
@@ -945,7 +754,10 @@ header('Content-Type: text/html; charset=utf-8');
                 page: <?php echo $page; ?>
             }, '*');
         }
-    }, 5000);
+    }, 30000);
+
+    window.parent.postMessage({ type: 'ready' }, '*');
+
     </script>
 
     <link rel="stylesheet" href="<?php echo $basePath; ?>/css/css/all.min.css">
@@ -956,28 +768,31 @@ header('Content-Type: text/html; charset=utf-8');
 exit;
 
 /**
- * Получить содержимое книги
+ * Получить содержимое книги.
  */
 function getBookContent($book)
 {
     if ($book['archive_path'] && $book['archive_internal_path']) {
         $zip = new ZipArchive();
-        if ($zip->open($book['archive_path']) === true) {
+        if (true === $zip->open($book['archive_path'])) {
             $content = $zip->getFromName($book['archive_internal_path']);
             $zip->close();
+
             return $content;
         }
+
         return false;
     }
+
     return @file_get_contents($book['file_path']);
 }
 
 /**
- * Разбить FB2 на страницы с сохранением форматирования
+ * Разбить FB2 на страницы с сохранением форматирования.
  */
 function splitIntoPages($content)
 {
-    error_log("=== START splitIntoPages (improved) ===");
+    error_log('=== START splitIntoPages (improved) ===');
 
     $images = [];
     $coverId = null;
@@ -985,7 +800,7 @@ function splitIntoPages($content)
     // 1. БЕЗОПАСНЫЙ СБОР КАРТИНОК
     libxml_use_internal_errors(true);
     $dom = new DOMDocument();
-    $dom->loadXML($content, LIBXML_NOENT | LIBXML_XINCLUDE | LIBXML_NOERROR | LIBXML_NOWARNING);
+    $dom->loadXML($content, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
 
     $binaryTags = $dom->getElementsByTagName('binary');
     foreach ($binaryTags as $binary) {
@@ -994,10 +809,10 @@ function splitIntoPages($content)
         $base64Data = preg_replace('/\s+/', '', $binary->nodeValue);
         $data = base64_decode($base64Data);
 
-        if ($id && $data !== false && strlen($data) > 0) {
+        if ($id && false !== $data && strlen($data) > 0) {
             $images[$id] = [
                 'mime' => $mimeType ?: 'image/jpeg',
-                'base64' => base64_encode($data)
+                'base64' => base64_encode($data),
             ];
         }
     }
@@ -1010,7 +825,7 @@ function splitIntoPages($content)
             $href = $coverImageTags->item(0)->getAttribute('href');
             if (empty($href)) {
                 foreach ($coverImageTags->item(0)->attributes as $attr) {
-                    if (strpos($attr->nodeName, 'href') !== false) {
+                    if (false !== strpos($attr->nodeName, 'href')) {
                         $href = $attr->nodeValue;
                         break;
                     }
@@ -1032,7 +847,7 @@ function splitIntoPages($content)
     } else {
         $bodyHtml = $content;
         $binPos = strpos($bodyHtml, '<binary');
-        if ($binPos !== false) {
+        if (false !== $binPos) {
             $bodyHtml = substr($bodyHtml, 0, $binPos);
         }
     }
@@ -1146,9 +961,11 @@ function splitIntoPages($content)
                 $imageId = ltrim($hrefMatch[1], '#');
                 if (isset($images[$imageId])) {
                     $img = $images[$imageId];
+
                     return '<img src="data:' . $img['mime'] . ';base64,' . $img['base64'] . '" alt="Иллюстрация" class="fb2-image" loading="lazy">';
                 }
             }
+
             return '';
         }, $page);
     }
@@ -1157,7 +974,7 @@ function splitIntoPages($content)
     // 8. ОБЛОЖКА НА ПЕРВУЮ СТРАНИЦУ
     if ($coverId && isset($images[$coverId]) && !empty($pages)) {
         $coverSrcSubstring = 'data:' . $images[$coverId]['mime'] . ';base64,';
-        if (strpos($pages[0], $coverSrcSubstring) === false) {
+        if (false === strpos($pages[0], $coverSrcSubstring)) {
             $coverHtml = '<div class="fb2-cover-container">';
             $coverHtml .= '<img src="data:' . $images[$coverId]['mime'] . ';base64,' . $images[$coverId]['base64'] . '" alt="Обложка" class="fb2-cover-image">';
             $coverHtml .= '</div>';
@@ -1165,8 +982,8 @@ function splitIntoPages($content)
         }
     }
 
-    error_log("Pages created: " . count($pages));
-    error_log("=== END splitIntoPages ===");
+    error_log('Pages created: ' . count($pages));
+    error_log('=== END splitIntoPages ===');
 
     return $pages;
 }

@@ -752,61 +752,67 @@
         }
 
         initializeFavoriteButtons() {
-            const selector = '.favorite-btn, .favorite-btn-mini, [data-favorite-button]';
+    // Обработчик вешается ОДИН РАЗ на document
+    if (document.body.dataset.favoriteDelegateAttached === 'true') return;
 
-            document.querySelectorAll(selector).forEach(button => {
-                if (button.dataset.favoriteInitialized === 'true') return;
+    document.body.addEventListener('click', (e) => {
+        const button = e.target.closest('.favorite-btn, .favorite-btn-mini, [data-favorite-button]');
+        if (!button) return;
 
-                button.removeAttribute('onclick');
+        e.preventDefault();
+        e.stopPropagation();
 
-                const bookId = button.dataset.bookId;
-                if (bookId && this.favoriteManager.isFavorite(bookId)) {
-                    this.favoriteManager.updateButtonUI(button, true);
-                }
+        if (button.disabled) return;
 
-                button.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
+        const bookId = button.dataset.bookId;
+        if (!bookId || isNaN(parseInt(bookId))) return;
 
-                    if (button.disabled) return;
+        // Определяем текущее состояние из класса кнопки
+        const isCurrentlyFavorite =
+            button.classList.contains('btn-danger') ||
+            button.classList.contains('active') ||
+            button.querySelector('i.fas.fa-heart') !== null;
 
-                    const bookId = button.dataset.bookId;
-                    if (bookId && !isNaN(parseInt(bookId))) {
-                        this.favoriteManager.toggle(parseInt(bookId), button);
-                    }
-                });
+        this.favoriteManager.toggle(parseInt(bookId), button);
+    });
 
-                button.dataset.favoriteInitialized = 'true';
-            });
+    document.body.dataset.favoriteDelegateAttached = 'true';
+
+    // проставляем UI для уже существующих кнопок при загрузке
+    document.querySelectorAll('.favorite-btn, .favorite-btn-mini').forEach(button => {
+        const bookId = button.dataset.bookId;
+        if (bookId && this.favoriteManager.isFavorite(bookId)) {
+            this.favoriteManager.updateButtonUI(button, true);
         }
+    });
+}
 
-        initializeRatingStars() {
-            document.querySelectorAll('.rating-star').forEach(star => {
-                if (star.dataset.ratingInitialized === 'true') return;
+initializeRatingStars() {
+    if (document.body.dataset.ratingDelegateAttached === 'true') return;
 
-                const container = star.closest('[data-book-id]');
-                if (container) {
-                    const bookId = container.dataset.bookId;
-                    if (bookId) {
-                        const userRating = this.ratingManager.getUserRating(bookId);
-                        if (userRating > 0) {
-                            this.ratingManager.updateUserStars(userRating);
-                        }
-                    }
-                }
+    const attach = () => {
+        document.querySelectorAll('.rating-star:not([data-hover-attached])').forEach(star => {
+            star.dataset.hoverAttached = 'true';
 
-                star.addEventListener('mouseenter', (e) => {
-                    const rating = parseInt(star.dataset.rating);
-                    this.ratingManager.highlightStars(rating);
-                });
-
-                star.addEventListener('mouseleave', () => {
-                    this.ratingManager.resetStars();
-                });
-
-                star.dataset.ratingInitialized = 'true';
+            star.addEventListener('mouseenter', () => {
+                this.ratingManager.highlightStars(parseInt(star.dataset.rating));
             });
-        }
+
+            star.addEventListener('mouseleave', () => {
+                this.ratingManager.resetStars();
+            });
+        });
+    };
+
+    // Привязываем сразу + следим за новыми звёздами (если появятся)
+    attach();
+
+    const observer = new MutationObserver(attach);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    document.body.dataset.ratingDelegateAttached = 'true';
+}
+
 
         initializeBackToTop() {
             const backToTop = document.getElementById('btn-back-to-top');
@@ -851,7 +857,7 @@
         uiManager = new UIManager();
     });
 
-// ============ наблюдатель за видимостью
+// ============ наблюдать за видимостью
 
 document.addEventListener('DOMContentLoaded', function() {
     if ('IntersectionObserver' in window) {
@@ -959,8 +965,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-
-
 // Плавная загрузка карточек
 document.addEventListener('DOMContentLoaded', function() {
     const cards = document.querySelectorAll('.book-card');
@@ -975,7 +979,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 50 * index);
     });
 });
-
 
 // Показываем/скрываем дополнительную информацию в зависимости от вида
 function toggleListMeta(view) {
@@ -993,6 +996,263 @@ function toggleListMeta(view) {
         });
     }
 }
+
+// ============================================
+// ОБЩИЕ ХЕЛПЕРЫ САЙТА
+// ============================================
+
+// Безопасное экранирование HTML
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = (str == null) ? '' : str;
+    return div.innerHTML;
+}
+
+// Смена языка (POST-формой)
+function changeLanguage(lang) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = (window.BASE_PATH || '') + '/change-language.php';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'lang';
+    input.value = lang;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Обработка ошибки загрузки обложки
+function handleCoverError(img, height = 400) {
+    if (img.getAttribute('data-error-handled') === 'true') return;
+    img.setAttribute('data-error-handled', 'true');
+    img.style.display = 'none';
+    const parent = img.parentNode;
+    let placeholder = parent.querySelector('.cover-placeholder');
+    if (!placeholder) {
+        placeholder = document.createElement('div');
+        placeholder.className = 'bg-light d-flex align-items-center justify-content-center rounded cover-placeholder';
+        placeholder.style.cssText = `width:100%; height:${height}px;`;
+        if (height >= 300) {
+            placeholder.innerHTML = `
+                <div class="text-center">
+                    <i class="fas fa-book text-muted mb-3" style="font-size: 4rem;"></i>
+                    <p class="text-muted mb-0">${window.TRANSLATIONS?.['book_no_cover'] || 'Нет обложки'}</p>
+                </div>
+            `;
+        } else {
+            placeholder.innerHTML = `<small class="text-muted">${window.TRANSLATIONS?.['book_no_cover'] || 'Нет обложки'}</small>`;
+        }
+        parent.appendChild(placeholder);
+    }
+    placeholder.style.display = 'flex';
+}
+
+// Переключатель тёмной/светлой темы
+(function initThemeToggle() {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setup);
+    } else {
+        setup();
+    }
+
+    function setup() {
+        const toggleBtn = document.getElementById('themeToggleNav');
+        const icon = document.getElementById('themeIconNav');
+
+        if (!toggleBtn) {
+            return;
+        }
+
+        const savedTheme = localStorage.getItem('theme') || 'light';
+
+        function setTheme(theme) {
+            if (theme === 'dark') {
+                document.body.classList.add('dark-theme');
+                if (icon) icon.className = 'fas fa-sun';
+                toggleBtn.style.borderColor = '#ffc107';
+                toggleBtn.style.color = '#ffc107';
+            } else {
+                document.body.classList.remove('dark-theme');
+                if (icon) icon.className = 'fas fa-moon';
+                toggleBtn.style.borderColor = 'rgba(255,255,255,0.3)';
+                toggleBtn.style.color = '#fff';
+            }
+            localStorage.setItem('theme', theme);
+            document.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: theme } }));
+        }
+
+        setTheme(savedTheme);
+
+        toggleBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const currentTheme = document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            setTheme(newTheme);
+        });
+
+        document.addEventListener('themeChanged', function(e) {
+            const theme = e.detail.theme;
+            if (theme === 'dark') {
+                if (icon) icon.className = 'fas fa-sun';
+                toggleBtn.style.borderColor = '#ffc107';
+                toggleBtn.style.color = '#ffc107';
+            } else {
+                if (icon) icon.className = 'fas fa-moon';
+                toggleBtn.style.borderColor = 'rgba(255,255,255,0.3)';
+                toggleBtn.style.color = '#fff';
+            }
+        });
+    }
+})();
+
+// Отпечаток устройства (fingerprint)
+(async function initFingerprint() {
+    async function getFingerprint() {
+        try {
+            const data = {
+                screen: screen.width + 'x' + screen.height + 'x' + screen.colorDepth,
+                language: navigator.language,
+                platform: navigator.platform,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                cpuCores: navigator.hardwareConcurrency || 0,
+                memory: navigator.deviceMemory || 0,
+                touchPoints: navigator.maxTouchPoints || 0,
+                audio: await withTimeout(getAudioFingerprint(), 2000, 'audio_timeout'),
+                canvas: await withTimeout(getCanvasFingerprint(), 1000, 'canvas_timeout'),
+                webgl: await withTimeout(getWebGLFingerprint(), 1000, null),
+            };
+
+            const str = JSON.stringify(data);
+            const hash = await cryptoHash(str);
+            return 'fp_' + hash.slice(0, 32);
+        } catch (error) {
+            console.warn('Fingerprint generation failed, using fallback:', error);
+            return 'fp_fallback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+    }
+
+    function withTimeout(promise, ms, fallback) {
+        return Promise.race([
+            promise,
+            new Promise(resolve => setTimeout(() => resolve(fallback), ms))
+        ]).catch(() => fallback);
+    }
+
+    async function cryptoHash(str) {
+        if (window.crypto && window.crypto.subtle) {
+            try {
+                const encoder = new TextEncoder();
+                const data = encoder.encode(str);
+                const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch (error) {
+                console.warn('Crypto hash failed:', error);
+            }
+        }
+
+        let hash = 5381;
+        for (let i = 0; i < str.length; i++) {
+            hash = (hash * 33) ^ str.charCodeAt(i);
+        }
+        return (hash >>> 0).toString(16);
+    }
+
+    async function getCanvasFingerprint() {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 200;
+            canvas.height = 50;
+            const ctx = canvas.getContext('2d');
+
+            ctx.font = '18pt Arial';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#f60';
+            ctx.fillRect(0, 0, 200, 50);
+            ctx.fillStyle = '#069';
+            ctx.fillText('FingerprintTest', 2, 35);
+            ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+            ctx.fillText('CanvasTest', 4, 45);
+
+            return canvas.toDataURL().slice(-64);
+        } catch (e) {
+            console.warn('Canvas fingerprint failed:', e);
+            return 'canvas_error';
+        }
+    }
+
+    async function getWebGLFingerprint() {
+        try {
+            const canvas = document.createElement('canvas');
+            const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (!gl) return null;
+
+            const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+            if (debugInfo) {
+                return {
+                    vendor: gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL),
+                    renderer: gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+                };
+            }
+            return null;
+        } catch (e) {
+            console.warn('WebGL fingerprint failed:', e);
+            return null;
+        }
+    }
+
+    async function getAudioFingerprint() {
+        try {
+            const AudioContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            if (!AudioContext) return "not_supported";
+
+            const context = new AudioContext(1, 44100, 44100);
+            const oscillator = context.createOscillator();
+            oscillator.type = "triangle";
+            oscillator.frequency.setValueAtTime(10000, context.currentTime);
+
+            const compressor = context.createDynamicsCompressor();
+            compressor.threshold.setValueAtTime(-50, context.currentTime);
+            compressor.knee.setValueAtTime(40, context.currentTime);
+            compressor.ratio.setValueAtTime(12, context.currentTime);
+            compressor.attack.setValueAtTime(0, context.currentTime);
+            compressor.release.setValueAtTime(0.25, context.currentTime);
+
+            oscillator.connect(compressor);
+            compressor.connect(context.destination);
+            oscillator.start(0);
+
+            const renderedBuffer = await context.startRendering();
+            const audioData = renderedBuffer.getChannelData(0);
+
+            let hash = 0;
+            for (let i = 4000; i < 4500; i++) {
+                hash += Math.abs(audioData[i]);
+            }
+            return hash.toString();
+        } catch (e) {
+            console.warn('Audio fingerprint failed:', e);
+            return "audio_error";
+        }
+    }
+
+    let fingerprint = localStorage.getItem('device_fingerprint');
+
+    if (!fingerprint) {
+        fingerprint = await getFingerprint();
+        localStorage.setItem('device_fingerprint', fingerprint);
+    }
+
+    document.cookie = 'device_fp=' + fingerprint + '; path=/; max-age=' + (365 * 24 * 3600 * 10);
+    window.DEVICE_FINGERPRINT = fingerprint;
+})();
+
+
+    // ========== ЭКСПОРТ ОБЩИХ ХЕЛПЕРОВ ==========
+    window.escapeHtml = escapeHtml;
+    window.changeLanguage = changeLanguage;
+    window.handleCoverError = handleCoverError;
 
 
 })();

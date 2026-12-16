@@ -14,6 +14,9 @@ $cacheStats = Cache::getStats();
 $dbStats = $db->getCollectionStats();
 $dbCacheStats = $db->getCacheStats();
 
+$scriptPath = $_SERVER['SCRIPT_NAME'];
+$basePath = rtrim(dirname(dirname($scriptPath)), '/');
+
 require 'templates/header.php';
 ?>
 
@@ -25,7 +28,7 @@ require 'templates/header.php';
     
     <div class="row">
         <!-- Статистика APCu -->
-        <?php if (isset($cacheStats['apcu'])): ?>
+        <?php if (isset($cacheStats['apcu'])) { ?>
         <div class="col-md-6 mb-4">
             <div class="card h-100 shadow-sm">
                 <div class="card-header bg-primary text-white">
@@ -82,10 +85,10 @@ require 'templates/header.php';
                 </div>
             </div>
         </div>
-        <?php endif; ?>
+        <?php } ?>
         
         <!-- Статистика кэша БД -->
-        <?php if (!empty($dbCacheStats)): ?>
+        <?php if (!empty($dbCacheStats)) { ?>
         <div class="col-md-6 mb-4">
             <div class="card h-100 shadow-sm">
                 <div class="card-header bg-success text-white">
@@ -134,7 +137,7 @@ require 'templates/header.php';
                 </div>
             </div>
         </div>
-        <?php endif; ?>
+        <?php } ?>
     </div>
     
     <!-- Информация о системе -->
@@ -158,11 +161,11 @@ require 'templates/header.php';
                                 <tr>
                                     <th><?php echo __('cache_apcu_enabled'); ?></th>
                                     <td>
-                                        <?php if (extension_loaded('apcu') && apcu_enabled()): ?>
+                                        <?php if (extension_loaded('apcu') && apcu_enabled()) { ?>
                                             <span class="badge bg-success"><?php echo __('yes'); ?></span>
-                                        <?php else: ?>
+                                        <?php } else { ?>
                                             <span class="badge bg-danger"><?php echo __('no'); ?></span>
-                                        <?php endif; ?>
+                                        <?php } ?>
                                     </td>
                                 </tr>
                             </table>
@@ -184,21 +187,21 @@ require 'templates/header.php';
                                 <tr>
                                     <th><?php echo __('cache_enabled'); ?></th>
                                     <td>
-                                        <?php if (Config::isCacheEnabled()): ?>
+                                        <?php if (Config::isCacheEnabled()) { ?>
                                             <span class="badge bg-success"><?php echo __('yes'); ?></span>
-                                        <?php else: ?>
+                                        <?php } else { ?>
                                             <span class="badge bg-danger"><?php echo __('no'); ?></span>
-                                        <?php endif; ?>
+                                        <?php } ?>
                                     </td>
                                 </tr>
                                 <tr>
                                     <th><?php echo __('cache_page_cache'); ?></th>
                                     <td>
-                                        <?php if (Config::isPageCache()): ?>
+                                        <?php if (Config::isPageCache()) { ?>
                                             <span class="badge bg-success"><?php echo __('yes'); ?></span>
-                                        <?php else: ?>
+                                        <?php } else { ?>
                                             <span class="badge bg-danger"><?php echo __('no'); ?></span>
-                                        <?php endif; ?>
+                                        <?php } ?>
                                     </td>
                                 </tr>
                             </table>
@@ -216,7 +219,7 @@ require 'templates/header.php';
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
-                            <a href="?action=clear_cache" 
+                            <a href="admin/index.php?action=cache_clear" 
                                class="btn btn-warning" 
                                onclick="return confirm('<?php echo __('cache_clear_confirm'); ?>')">
                                 <i class="fas fa-trash-alt me-2"></i>
@@ -244,22 +247,17 @@ require 'templates/header.php';
     </div>
     
     <?php
-    if (isset($_GET['action']) && $_GET['action'] === 'clear_cache') {
-        Cache::clear();
-        if (method_exists($db, 'clearCache')) {
-            $db->clearCache();
-        }
+    if (isset($_GET['cleared'])) {
         echo '<div class="alert alert-success mt-3">';
         echo '<i class="fas fa-check-circle me-2"></i>';
         echo __('cache_cleared');
         echo '</div>';
-        echo '<script>setTimeout(function() { location.href = "cache_stats.php"; }, 1000);</script>';
     }
 ?>
 </div>
 
 <!-- Дополнительная информация о кэше -->
-<?php if (isset($_GET['debug'])): ?>
+<?php if (isset($_GET['debug'])) { ?>
 <div class="container mt-4">
     <div class="card">
         <div class="card-header bg-warning">
@@ -277,59 +275,16 @@ require 'templates/header.php';
     echo "\n=== DB STATS ===\n";
     print_r($dbStats);
     echo "\n=== CONFIG ===\n";
-    echo "isCacheEnabled(): " . (Config::isCacheEnabled() ? 'true' : 'false') . "\n";
-    echo "USE_APCU: " . (Config::isUseApcu() ? 'true' : 'false') . "\n";
-    echo "CACHE_TTL: " . Config::isCacheTtl() . "\n";
-    echo "PAGE_CACHE_ENABLED: " . (Config::isPageCache() ? 'true' : 'false') . "\n";
+    echo 'isCacheEnabled(): ' . (Config::isCacheEnabled() ? 'true' : 'false') . "\n";
+    echo 'USE_APCU: ' . (Config::isUseApcu() ? 'true' : 'false') . "\n";
+    echo 'CACHE_TTL: ' . Config::isCacheTtl() . "\n";
+    echo 'PAGE_CACHE_ENABLED: ' . (Config::isPageCache() ? 'true' : 'false') . "\n";
     ?></pre>
         </div>
     </div>
 </div>
-<?php endif; ?>
+<?php } ?>
 
-<style>
-.table th {
-    width: 60%;
-    font-weight: 500;
-    color: #495057;
-}
-.table td {
-    width: 40%;
-}
-.progress {
-    border-radius: 12px;
-    overflow: hidden;
-}
-.progress-bar {
-    transition: width 0.6s ease;
-    font-weight: 600;
-}
-.badge {
-    font-size: 0.9rem;
-    padding: 0.5rem 0.75rem;
-}
-.card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-}
-@media (max-width: 768px) {
-    .table th {
-        width: 50%;
-    }
-    .table td {
-        width: 50%;
-    }
-    .btn {
-        width: 100%;
-        margin: 5px 0 !important;
-    }
-    .d-flex {
-        flex-direction: column;
-    }
-}
-</style>
+<link rel="stylesheet" href="<?php echo $basePath; ?>/css/cache_stats.css?v=<?php echo @filemtime(__DIR__ . '/css/cache_stats.css'); ?>">
 
 <?php require 'templates/footer.php'; ?>

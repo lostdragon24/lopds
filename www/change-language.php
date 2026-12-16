@@ -2,34 +2,51 @@
 
 // change-language.php
 
-// Сначала определяем, из админки ли запрос
+// Сначала определяем, из админки ли запрос.
+// Сам change-language.php лежит в корне, поэтому SCRIPT_NAME никогда не
+// содержит /admin/. Админку определяем по:
+//   1) явному scope=admin (его шлёт js/admin-common.js),
+//   2) same-origin referer'у, ведущему в /admin/.
+// Referer используется только для выбора имени сессии, поэтому подделка
+// чужого хоста отсекается проверкой origin.
 $referer = $_SERVER['HTTP_REFERER'] ?? '';
-$isFromAdmin = strpos($referer, '/admin/') !== false;
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+$isFromAdmin = false !== strpos($scriptName, '/admin/');
 
-// Устанавливаем имя сессии ДО её запуска
-if ($isFromAdmin) {
-    session_name('ADMIN_SESSION');
-} else {
-    session_name('USER_SESSION');
+if (!$isFromAdmin && '' !== $referer) {
+    $refHost = parse_url($referer, PHP_URL_HOST);
+    $refPath = parse_url($referer, PHP_URL_PATH) ?: '';
+    $curHost = $_SERVER['HTTP_HOST'] ?? '';
+    $sameHost = ('' === $refHost || '' === $curHost
+        || 0 === strcasecmp($refHost, $curHost));
+    if ($sameHost && false !== strpos($refPath, '/admin/')) {
+        $isFromAdmin = true;
+    }
 }
 
-// Теперь запускаем сессию
-require_once __DIR__.'/lib/SessionManager.php';
-require_once __DIR__.'/lib/SessionInitializer.php';
+if ('admin' === ($_POST['scope'] ?? '')) {
+    $isFromAdmin = true;
+}
 
-SessionInitializer::initialize();
+// Устанавливаем имя сессии ДО её запуска
+session_name($isFromAdmin ? 'ADMIN_SESSION' : 'USER_SESSION');
+
+// Теперь запускаем сессию. SessionManager::start() стартует с уже
+// установленным именем (SessionInitializer здесь не используется —
+// он определяет имя только по SCRIPT_NAME и перезаписал бы выбор).
+require_once __DIR__ . '/lib/SessionManager.php';
 SessionManager::start();
 
-error_log("=== change-language.php called ===");
-error_log("Referer: " . $referer);
-error_log("Is from admin: " . ($isFromAdmin ? 'yes' : 'no'));
-error_log("Session name: " . session_name());
-error_log("POST data: " . print_r($_POST, true));
-error_log("Session before: " . print_r($_SESSION, true));
+error_log('=== change-language.php called ===');
+error_log('Referer: ' . $referer);
+error_log('Is from admin: ' . ($isFromAdmin ? 'yes' : 'no'));
+error_log('Session name: ' . session_name());
+error_log('POST data: ' . print_r($_POST, true));
+error_log('Session before: ' . print_r($_SESSION, true));
 
 if (isset($_POST['lang'])) {
     $lang = $_POST['lang'];
-    error_log("Attempting to change language to: " . $lang);
+    error_log('Attempting to change language to: ' . $lang);
 
     // Сохраняем язык в сессию
     $_SESSION['user_lang'] = $lang;
@@ -54,22 +71,23 @@ if (isset($_POST['lang'])) {
     Cache::invalidateByType('statistics');
     Cache::invalidateByType('search_results');
     Cache::invalidateByType('book_data');
+    Cache::invalidateByType('opds_feeds');
 
-    my_log("Cache cleared after language change to: " . $lang);
+    my_log('Cache cleared after language change to: ' . $lang);
 
     // Принудительно сохраняем сессию
     session_write_close();
 
-    my_log("Session after save: " . print_r($_SESSION, true));
+    my_log('Session after save: ' . print_r($_SESSION, true));
 
     // Возвращаемся обратно
     $redirect = $referer ?: '/';
-    my_log("Redirecting to: " . $redirect);
+    my_log('Redirecting to: ' . $redirect);
 
     header('Location: ' . $redirect);
     exit;
 }
 
-my_log("No lang in POST, redirecting to /");
+my_log('No lang in POST, redirecting to /');
 header('Location: /');
 exit;
