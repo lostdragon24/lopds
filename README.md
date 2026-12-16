@@ -299,16 +299,11 @@ LIMIT 10;
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_read.png)           |Встроенная читалка - чтение прямо в браузере|
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/book_bokmark_and_citats.png)|Закладки и цитаты                           |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/favorites.png)            |Избранное - личная коллекция                |
-<<<<<<< HEAD
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/ratings.png)|Система рейтингов - оценка книг             |
-=======
-|[](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/ratings.png)|Система рейтингов - оценка книг             |
->>>>>>> 8e9ff718eb95ae73e5277a855c04037279b7e403
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/bookmarks.png)            |Система закладок - при онлайн чтении        |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/citats.png)              |Цитаты - избранные цитаты...                |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/stats.png)                |Статистика коллекции                        |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dashboard.png)      |Главная страница - панели управления        |
-<<<<<<< HEAD
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_settings.png)      |Основные настройки        |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_book_edit.png)      |Управление книгами        |
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_book_edit2.png)      |Редактирование данных книги        |
@@ -317,20 +312,6 @@ LIMIT 10;
 |![](https://raw.githubusercontent.com/lostdragon24/lopds/refs/heads/main/doc/admin_dedup_book.png)      |Дедупликация книг        |
 
 
-=======
-
-### Десктоп-клиент (Qt/C++)
-
-Нативное приложение на Qt6 для удобного управления:
-
-
-|Интерфейс                                       |Описание                                    |
-|------------------------------------------------|--------------------------------------------|
-|![](https://i.postimg.cc/6ppyqTJd/book1.png)      |Главное окно программы                      |
-|![](https://i.postimg.cc/kggBGD3y/scanner-book.png)|Интерфейс сканера - управление сканированием|
-|![](https://i.postimg.cc/GmmHt9wx/settings-book.png)|Окно настроек - конфигурация                |
-|![](https://i.postimg.cc/Z55Cn0tc/reader-book.png)|Встроенная читалка FB2                      |
->>>>>>> 8e9ff718eb95ae73e5277a855c04037279b7e403
 
 ### 🔍 Борьба с дубликатами
 
@@ -346,8 +327,6 @@ LIMIT 10;
   Удаляются только записи в БД, одиночные файлы вне архивов переносятся в /Панель управления/Осиротевшие файлы.   
   **Дедупликация авторов** \- поиск похожих (Толстой Лев, Толстой Л.Н и т.д.) и объединение.   
   Книги не удаляются, переносятся в объеденённого автора.
-  **Дедупликация серий** \- поиск похожих серий и их объединение.   
-  Книги не удаляются.
   
 ### Оптимизация базы данных
 
